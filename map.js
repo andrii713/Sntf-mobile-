@@ -4,7 +4,7 @@ const PLACES = [ // x, z, название, важность (1 видно вс�
   [-40, -27, 'Патрия', 2], [-89, -5, 'Дом Бодеску', 2], [16, -177, 'Лицей Гоголя', 2], [149, -79, 'Рынок', 1], [28, 90, 'Паспортный стол', 2], [-113, 63, 'Moldtelecom', 2], [183, -214, 'Oliva', 3], [121, -120, 'Moldcell', 3], [238, -364, 'Bomba', 3], [180, -422, 'Колокольня', 2]
 ];
 const FONT = '600 13px Inter,Roboto,sans-serif';
-export function bigMap({ plaza, edge, hero, car, rotated, onToggle }) {
+export function bigMap({ plaza, edge, hero, car, rotated, onToggle, marks }) {
   const box = document.querySelector('#city'), el = document.querySelector('#citymap'), c = el.getContext('2d'), X = edge.map((p) => p[0]), Z = edge.map((p) => p[1]), mid = [(Math.min(...X) + Math.max(...X)) / 2, (Math.min(...Z) + Math.max(...Z)) / 2], span = [Math.max(...X) - Math.min(...X), Math.max(...Z) - Math.min(...Z)];
   for (const [x, z, name, rank, color] of plaza.places ?? []) { const old = PLACES.find((p) => p[2] === name); if (old) [old[0], old[1]] = [x, z]; else PLACES.push([x, z, name, rank, color]); }
   PLACES.sort((a, b) => a[3] - b[3]);
@@ -16,8 +16,9 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle }) {
     c.save(); c.translate(w / 2 - cx * k, h / 2 - cz * k); const border = () => { c.beginPath(); for (const [x, z] of edge) c.lineTo(x * k, z * k); c.closePath(); };
     border(); c.fillStyle = '#4b4f59'; c.fill(); c.save(); border(); c.clip(); plaza.draw(c, k, cx, cz, Math.hypot(w, h) / k); c.restore(); border(); c.strokeStyle = '#e9c3a8'; c.lineWidth = 2; c.stroke(); c.restore();
     { const [x, y] = to(car.position.x, car.position.z); c.save(); c.translate(x, y); c.rotate(-car.heading); c.fillStyle = '#e0452f'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-4.5, -8.5, 9, 17, 3); c.fill(); c.stroke(); c.restore(); }
+    const live = marks(); for (const m of live) if (!m.name) { const [x, y] = to(m.x, m.z); c.fillStyle = m.color; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 6, y - 6, 12, 12, 3); c.fill(); c.stroke(); }
     const [hx, hy] = to(hero.position.x, hero.position.z), taken = [[hx - 14, hy - 14, hx + 14, hy + 14]]; c.font = FONT; c.textBaseline = 'middle'; c.lineJoin = 'round';
-    for (const [x, z, name, rank, color = '#ffd9bd'] of PLACES) {
+    for (const [x, z, name, rank, color = '#ffd9bd'] of [...live.filter((m) => m.name).map((m) => [m.x, m.z, m.name, 1, m.color]), ...PLACES]) {
       const [px, py] = to(x, z); if (px < -80 || px > w + 80 || py < -20 || py > h + 20) continue;
       c.fillStyle = color; c.strokeStyle = '#17191f'; c.lineWidth = 2; c.beginPath(); c.arc(px, py, 5, 0, 7); c.stroke(); c.fill();
       const t = c.measureText(name).width, tries = [[px + 9, py], [px - 9 - t, py], [px - t / 2, py - 15], [px - t / 2, py + 15]], spot = tries.find(([a, b]) => a > 2 && a + t < w - 2 && taken.every((q) => a > q[2] || a + t < q[0] || b - 8 > q[3] || b + 8 < q[1])); taken.push([px - 6, py - 6, px + 6, py + 6]);

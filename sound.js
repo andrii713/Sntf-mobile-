@@ -1,5 +1,5 @@
 // Звуки игры: шаги, удары, двери, город. Громкость каждой группы настраивается и хранится в телефоне
-const FILES = { step: 5, hit: 3, soft: 3, swish: 2, dooropen: 0, doorclose: 0, click: 0 }; // число вариантов, 0 — один файл без номера
+const FILES = { step: 5, hit: 3, soft: 3, swish: 2, dooropen: 0, doorclose: 0, click: 0, pick: 0, good: 0, talk: 0 }; // число вариантов, 0 — один файл без номера
 const KEY = 'sntf-sound', DEFAULT = { all: 80, city: 60, steps: 70, car: 80 };
 let levels = { ...DEFAULT }; try { const v = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k in DEFAULT) if (v[k] >= 0 && v[k] <= 100) levels[k] = v[k]; } catch { /* память закрыта */ }
 let ctx = null, all, city, fx, bed = null; const bank = {}, last = {}, listeners = [];

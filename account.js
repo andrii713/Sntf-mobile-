@@ -110,4 +110,5 @@ export function startAccount(game) { // game: get() — что сохранит�
     if (location.search) history.replaceState(null, '', location.pathname);
     canGoogle = Boolean(set.external?.google); user = data.session?.user ?? null; if (failed) say('Вход отменён'); if (user) await enter(); waiting = false; show();
   } catch (e) { console.warn(e); waiting = false; offline = true; choosing = false; say('Нет связи, прогресс сохранится только в телефоне'); show(); } })();
+  return { save: () => save(true) };
 }

@@ -3,10 +3,11 @@ import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js?v=24';
 import { makePeople } from './people.js?v=23';
 import { buildXmas } from './xmas.js?v=23';
-import { bigMap } from './map.js?v=24';
+import { bigMap } from './map.js?v=25';
+import { makeQuests } from './quest.js?v=25';
 import { makeCar, carSound } from './car.js?v=20';
-import { startAccount } from './account.js?v=20';
-import { sound } from './sound.js?v=20';
+import { startAccount } from './account.js?v=25';
+import { sound } from './sound.js?v=25';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -950,7 +951,10 @@ function update(dt) {
 
 // Мини-карта: площадь сверху, рамка показывает край
 const map = document.querySelector('#map').getContext('2d');
-const cityMap = bigMap({ plaza, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
+const quests = makeQuests({ scene, plaza, hero, sound, onTalk(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); },
+  playerName() { const n = document.querySelector('#who').textContent; return n.includes('_') ? n.split('_')[0] : ''; },
+  pay(sum) { money += sum; moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; } });
+const cityMap = bigMap({ plaza, marks: () => quests.marks(), edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, k = 3; // точек на метр
   map.setTransform(1, 0, 0, 1, 0, 0);
@@ -970,6 +974,7 @@ function drawMap() {
   if (!driving) { map.save(); map.translate(car.position.x * k, car.position.z * k); map.rotate(-car.heading); map.fillStyle = '#e0452f'; map.fillRect(-3, -7, 6, 14); map.restore(); }
   map.fillStyle = '#ffc83d'; // манекен
   map.beginPath(); map.arc(dummy.root.position.x * k, dummy.root.position.z * k, 8, 0, Math.PI * 2); map.fill();
+  for (const m of quests.marks()) { let x = m.x - hero.position.x, z = m.z - hero.position.z; const l = Math.max(Math.abs(x), Math.abs(z)) * k / 100; if (l > 1) { if (!m.name) continue; x /= l; z /= l; } map.fillStyle = m.color; map.strokeStyle = '#fff'; map.lineWidth = 3; map.beginPath(); map.arc((hero.position.x + x) * k, (hero.position.z + z) * k, 9, 0, 7); map.fill(); map.stroke(); }
   map.translate(hero.position.x * k, hero.position.z * k);
   map.rotate(Math.PI - hero.rotation.y);
   map.fillStyle = '#fff';
@@ -978,14 +983,15 @@ function drawMap() {
 
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
-startAccount({
+const account = startAccount({
   begin() { inMenu = false; sound.town(); }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...(person && { person }) };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...(person && { person }), quests: quests.get() };
   },
   set(s) {
+    quests.set(s.quests);
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1068,7 +1074,8 @@ renderer.setAnimationLoop((now) => {
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
-  daylight(dt); xmas.update(dt, hero.position.x, hero.position.z, canvas.height);
+  quests.look(camera);
+  quests.update(dt, driving || Boolean(pick)); daylight(dt); xmas.update(dt, hero.position.x, hero.position.z, canvas.height);
   plaza.trees(camera, hero.position.x, hero.position.z);
   if (cityMap.open) return; // под картой город не рисуется
   renderer.render(scene, camera);
