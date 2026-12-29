@@ -29,7 +29,7 @@ const TIRED_SPEED = 0.7;   // устал: еле идёт
 const TIRED_CLIP_SPEED = 0.6;
 
 const canvas = document.querySelector('#scene');
-const loading = document.querySelector('#loading'), HERO_SIZE = 2773588; clearInterval(window.loadTimer); window.loadShow(0.2);
+const loading = document.querySelector('#loading'); clearInterval(window.loadTimer); window.loadShow(0.2);
 { const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -99,7 +99,7 @@ hero.position.set(...HERO_START);
 hero.rotation.y = Math.PI + START_YAW; // спиной к камере
 const headMats = [];      // голова и волосы: прячем в виде от первого лица
 const bones = {};
-let face = null;          // сетка лица с морганием и улыбкой
+let face = [];            // сетки лица с морганием и улыбкой
 scene.add(hero);
 let mixer = null;
 // Каждое движение разделено на ноги (таз, поясница, ноги) и верх (грудь, руки, голова):
@@ -134,23 +134,30 @@ function splitClips(mixer, clips, legs, upper, idleName) {
 const layers = (name) => [legs[name], upper[name], upper[name + 'W']].filter(Boolean);
 const setRate = (name, rate) => layers(name).forEach((a) => a.setEffectiveTimeScale(rate));
 const restart = (name, time) => layers(name).forEach((a) => { a.reset().play(); a.time = time; });
-new THREE.GLTFLoader().load('models/hero.glb?v=hero-12', (gltf) => {
-  gltf.scene.traverse((o) => {
-    if (o.isMesh) {
-      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
-      if (/head|hair/.test(o.material.name)) headMats.push(o.material);
-      if (/head/.test(o.material.name)) face = o;
-    }
+// Персонажи: тело у каждого своё, движения общие. Герой SNTF только у владельца игры (правило стоит и в базе)
+const PERSONS = { sntf: 'SNTF', m1: 'Джинсовка', m2: 'Кепка', m3: 'Футболка', m4: 'Клетчатая рубашка', f1: 'Серая футболка', f2: 'Короткая стрижка' };
+let person = '', vip = false, wanted = '', worn = '', eyeRest = []; const bodies = new Map(), loader = new THREE.GLTFLoader(), got = { moves: 0, body: 0 };
+const progress = (part) => (e) => { if (!loading.isConnected) return; got[part] = e.loaded; window.loadShow(0.2 + 0.79 * Math.min(1, (got.moves + got.body) / 1.75e6)); };
+const fetchGlb = (name, onProgress) => new Promise((ok, bad) => loader.load(`models/persons/${name}.glb?v=1`, ok, onProgress, bad));
+const moves = fetchGlb('moves', progress('moves')).then((g) => g.animations);
+const body = (id) => { if (!bodies.has(id)) { const p = fetchGlb(id, progress('body')); p.catch(() => bodies.delete(id)); bodies.set(id, p); } return bodies.get(id); };
+async function wear(id) { // надеть тело персонажа на героя
+  wanted = id; const [clips, gltf] = await Promise.all([moves, body(id)]);
+  if (wanted !== id || worn === id || driving) return;
+  for (const o of [...hero.children]) hero.remove(o);
+  for (const o of [legs, upper, bones]) for (const k in o) delete o[k];
+  headMats.length = 0; face = []; worn = id; const root = gltf.scene;
+  root.traverse((o) => {
+    if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; if (/head|hair/.test(o.material.name)) headMats.push(o.material); if (o.morphTargetDictionary) face.push(o); }
     if (o.isBone) bones[o.name.replace(/^Bip01[_ ]/, '')] = o;
   });
-  hero.add(gltf.scene);
-  mixer = new THREE.AnimationMixer(gltf.scene);
-  splitClips(mixer, gltf.animations, legs, upper, 'Idle');
-  loading.remove();
-}, (e) => window.loadShow(0.2 + 0.79 * Math.min(1, e.loaded / HERO_SIZE)), (err) => {
-  console.error(err);
-  loading.textContent = 'Не загрузилось. Обнови страницу';
-});
+  const tall = root.userData.tall ??= bones.Pelvis.position.y; // ход таза записан в долях высоты
+  eyeRest = [bones.LEye, bones.REye].filter(Boolean).map((b) => [b, b.userData.rest ??= b.quaternion.clone()]);
+  hero.add(root); mixer = new THREE.AnimationMixer(root);
+  splitClips(mixer, clips.map((c) => new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => { if (!t.name.endsWith('.position')) return t; const n = t.clone(); n.values = n.values.map((v) => v * tall); return n; }))), legs, upper, 'Idle');
+}
+{ let first = 'm1'; try { first = JSON.parse(localStorage.getItem('sntf-save'))?.s?.person; } catch { /* память закрыта */ } if (!PERSONS[first]) first = 'm1';
+  wear(first).then(() => loading.remove(), (err) => { console.error(err); loading.textContent = 'Не загрузилось. Обнови страницу'; }); }
 
 // Управление: клавиатура, кнопки и джойстик
 const keys = {};
@@ -665,13 +672,14 @@ function alive(dt) {
   turnBone(bones.Head, lookY * 0.4, lookX * 0.45);
   bones.Head?.updateMatrixWorld(true);
   if (clock > nextEye) { nextEye = clock + 0.6 + Math.random() * 2.2; eyeX = (Math.random() - 0.5) * 0.22; eyeY = (Math.random() - 0.5) * 0.08; }
+  for (const [b, q] of eyeRest) b.quaternion.copy(q);
   turnBone(bones.LEye, eyeX + lookY * 0.15, eyeY);
   turnBone(bones.REye, eyeX + lookY * 0.15, eyeY);
   if (clock > nextBlink) { blink = 1; nextBlink = clock + 1.8 + Math.random() * 3.5; }
   blink = Math.max(0, blink - dt / 0.17);
   smile = THREE.MathUtils.damp(smile, Math.abs(toCam) < 0.6 && dist < 1.4 ? 0.35 : 0, 2, dt);
-  if (face) {
-    const m = face.morphTargetInfluences, d = face.morphTargetDictionary;
+  for (const f of face) {
+    const m = f.morphTargetInfluences, d = f.morphTargetDictionary;
     m[d.Blink] = Math.sin(blink * Math.PI);
     m[d.Smile] = smile;
   }
@@ -968,12 +976,14 @@ function drawMap() {
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
 startAccount({
-  begin() { inMenu = false; },
+  begin() { inMenu = false; }, person: () => person, driving: () => driving, pick: openPick,
+  setVip(v) { vip = v; if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...(person && { person }) };
   },
   set(s) {
+    if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
     if (driving) return;
@@ -982,12 +992,43 @@ startAccount({
   }
 });
 
+// Выбор персонажа: он стоит на площади перед театром, пальцем его можно крутить
+const pickEl = document.querySelector('#pick'), facesEl = document.querySelector('#faces'), pickName = document.querySelector('#pickname'), pickOk = document.querySelector('#picked'), spin = document.querySelector('#spin');
+let pick = null, turnTo = 0;
+function openPick(done) {
+  if (driving) return;
+  pick = { done, id: person || (vip ? 'sntf' : 'm1'), pos: hero.position.clone(), rot: hero.rotation.y, yaw, pitch, zoom };
+  hero.position.set(...HERO_START); hero.rotation.y = heading = turnTo = START_YAW; yaw = START_YAW; pitch = 0; zoom = VIEWS[0];
+  const ids = Object.keys(PERSONS).filter((k) => k !== 'sntf' || vip); facesEl.classList.toggle('four', ids.length > 6);
+  facesEl.replaceChildren(...ids.map((k) => { const b = document.createElement('button'), i = new Image(); b.dataset.id = k; b.setAttribute('aria-label', PERSONS[k]); i.src = `faces/${k}.webp`; i.alt = ''; b.append(i); b.addEventListener('click', () => tryOn(k)); return b; }));
+  pickEl.hidden = false; gameEl.classList.add('menu-open'); tryOn(pick.id);
+}
+async function tryOn(id) {
+  pick.id = id; pickName.textContent = PERSONS[id]; for (const b of facesEl.children) b.setAttribute('aria-pressed', b.dataset.id === id);
+  pickOk.disabled = true; pickOk.textContent = 'Загружаю…';
+  try { await wear(id); } catch { if (pick?.id === id) { pickName.textContent = 'Нет связи, нажми ещё раз'; pickOk.textContent = 'Готово'; } return; }
+  if (pick?.id === id) { pickOk.disabled = false; pickOk.textContent = 'Готово'; }
+}
+pickOk.addEventListener('click', () => {
+  if (!pick) return; const p = pick; pick = null; person = p.id; pickEl.hidden = true; gameEl.classList.remove('menu-open');
+  hero.position.copy(p.pos); hero.rotation.y = p.rot; yaw = p.yaw; heading = p.rot; pitch = p.pitch; zoom = p.zoom;
+  for (const [k, g] of bodies) if (k !== person) { bodies.delete(k); g.then(({ scene: o }) => o.traverse((m) => { if (!m.isMesh) return; m.geometry.dispose(); m.skeleton?.dispose(); for (const t of Object.values(m.material)) if (t?.isTexture) t.dispose(); m.material.dispose(); }), () => {}); }
+  p.done();
+});
+{ let id = null, at = 0; spin.addEventListener('pointerdown', (e) => { id = e.pointerId; spin.setPointerCapture(id); at = rotated.matches ? e.clientY : e.clientX; });
+  spin.addEventListener('pointermove', (e) => { if (e.pointerId !== id) return; const v = rotated.matches ? e.clientY : e.clientX; turnTo += (v - at) * 0.012; at = v; });
+  for (const t of ['pointerup', 'pointercancel']) spin.addEventListener(t, (e) => { if (e.pointerId === id) id = null; }); }
+function pickCamera() {
+  hero.rotation.y = heading = turnTo; const s = Math.sin(START_YAW), c = Math.cos(START_YAW), [x, , z] = HERO_START, wide = Math.min(0.85, camera.aspect * 0.4);
+  camera.position.set(x + s * 2.7 + c * wide, 1.15, z + c * 2.7 - s * wide); camera.lookAt(x + c * wide, 0.93, z - s * wide);
+}
+
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (inMenu && ++warm > 30) return;
+  if (inMenu && !pick && ++warm > 30) return;
   // Короткая заминка в момент попадания делает удар весомее
   const slow = hitStop > 0 ? 0.08 : slowMo > 0 ? 0.3 : 1;
   if (hitStop <= 0) slowMo = Math.max(0, slowMo - dt);
@@ -999,6 +1040,7 @@ renderer.setAnimationLoop((now) => {
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
+  if (pick) pickCamera();
   plaza.trees(camera, hero.position.x, hero.position.z);
   renderer.render(scene, camera);
   drawMap();
