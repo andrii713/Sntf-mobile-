@@ -22,3 +22,4 @@
 - Playable characters (`models/persons/m1-m4, f1-f2`): Male_Adult_12, 17, 16, Delivery_Male_01, Female_Adult_08, 13 from Microsoft Rocketbox, MIT, converted by ch-bas/rocketbox-threejs (MIT); modified (two face shapes kept). `moves.glb`: the motions listed above, separated from the body.
 - Sounds: `step*`, `hit*`, `soft*`, `click` from Kenney Impact Sounds and Interface Sounds, CC0. `city`, `dooropen`, `doorclose`, `swish*` from Oculus Audio Pack 1 (Meta-open-sound, https://github.com/facebookincubator/Meta-open-sound), CC BY 4.0, trimmed and converted to mp3.
 - Ded Moroz (`models/santa.glb`): "Santa Claus" by Grab3D (https://grab3d.com/models/characters/santa-claus/), CC0, simplified; idle, talk and wave motions from Microsoft Rocketbox (MIT), retargeted. Sounds `pick`, `good`, `talk`: Kenney Interface Sounds, CC0.
+- Ded Moroz voice (`ded_*`): generated with ElevenLabs, voice "Ivan Ivanovich - New Year Storyteller".

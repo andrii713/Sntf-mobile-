@@ -4,10 +4,10 @@ import { buildSquare } from './square.js?v=24';
 import { makePeople } from './people.js?v=23';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
-import { makeQuests } from './quest.js?v=26';
+import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=20';
 import { startAccount } from './account.js?v=26';
-import { sound } from './sound.js?v=25';
+import { sound } from './sound.js?v=27';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;

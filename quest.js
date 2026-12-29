@@ -5,7 +5,7 @@ const left = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'подарок' : 
 
 export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk, onChange, spine }) {
   const { C } = plaza.frames, [sx, sz] = C.xz(3.5, 62), root = new T.Group(); root.position.set(sx, 0, sz); scene.add(root); plaza.circles.push([sx, sz, 0.45]);
-  const home = Math.atan2(-C.rx, -C.rz); root.rotation.y = home; let s = { state: 'new', got: [] }, intro = 0, introEnd = 0, mixer = null, acts = {}, now = '', talking = false, clock = 0;
+  const home = Math.atan2(-C.rx, -C.rz); root.rotation.y = home; let s = { state: 'new', got: [] }, intro = 0, introEnd = 0, said = 0, mixer = null, acts = {}, now = '', talking = false, clock = 0;
   const red = new T.MeshStandardMaterial({ color: 0xa5161c, roughness: 0.85, side: T.DoubleSide }), fur = new T.MeshStandardMaterial({ color: 0xf1f2f5, roughness: 1 }), gold = new T.MeshStandardMaterial({ color: 0xe2ad3c, roughness: 0.4, metalness: 0.5, emissive: 0x3a2500 });
   const part = (g, m, x, y, z, to = root) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
   new T.GLTFLoader().load('models/santa.glb?v=2', (gltf) => {
@@ -44,14 +44,15 @@ export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk,
   const count = () => s.got.length, done = () => count() === GIFTS.length;
   function show() { gifts.forEach((g, i) => { g.visible = s.state === 'on' && !s.got.includes(i); }); mark.visible = s.state === 'new' || s.state === 'on' && done(); goal.hidden = s.state === 'done'; goal.textContent = s.state === 'new' ? 'Подойди к Деду Морозу у ёлки' : done() ? 'Отнеси мешок Деду Морозу' : `Подарки в мешке: ${count()} из ${GIFTS.length}`; }
   function talk() {
-    show(); talking = true; onTalk(true); box.hidden = false; sound.play('talk', 0.5); const name = playerName(), hi = name ? `Привет, ${name}! ` : 'Привет! '; let a, b = '', then = null;
-    if (s.state === 'new') { text.textContent = `${hi}Выручай: я растерял 8 подарков на площади и в парке. Возьми мой мешок на спину, собери их и принеси мне. Дам ${REWARD} лей.`; a = 'Взять мешок'; b = 'Потом'; then = () => { s = { state: 'on', got: [] }; sound.play('good', 0.6); onChange(); }; act('talk'); }
-    else if (s.state === 'on' && done()) { text.textContent = `Вот это да, полный мешок! Спасибо, теперь дети не останутся без подарков. Держи ${REWARD} лей.`; a = 'Отдать мешок'; then = () => { s = { state: 'done', got: [] }; pay(REWARD); sound.play('good', 0.8); onChange(); }; act('wave'); }
-    else if (s.state === 'on') { text.textContent = `Осталось найти ${left(GIFTS.length - count())}. Открой карту, там видно, где они лежат.`; a = 'Иду искать'; act('talk'); }
-    else { text.textContent = 'Спасибо, что помог с подарками! С наступающим тебя!'; a = 'С наступающим!'; act('wave'); }
+    show(); talking = true; onTalk(true); box.hidden = false; const name = playerName(); let a, b = '', then = null, line;
+    if (s.state === 'new') { text.textContent = `Хо-хо-хо! Здравствуй, ${name || 'дружок'}! Выручай дедушку: растерял я 8 подарков на площади и в парке. Возьми мой мешок на спину, собери их и принеси мне. А я в долгу не останусь, дам ${REWARD} лей!`; line = 'ded_start'; a = 'Взять мешок'; b = 'Потом'; then = () => { s = { state: 'on', got: [] }; sound.play('good', 0.6); onChange(); }; act('talk'); }
+    else if (s.state === 'on' && done()) { text.textContent = `Вот это да, полный мешок! Спасибо тебе, теперь дети не останутся без подарков. Держи ${REWARD} лей!`; line = 'ded_finish'; a = 'Отдать мешок'; then = () => { s = { state: 'done', got: [] }; pay(REWARD); sound.play('good', 0.8); onChange(); }; act('wave'); }
+    else if (s.state === 'on') { text.textContent = `Ещё не все нашёл? Осталось ${left(GIFTS.length - count())}. Загляни на карту, там видно, где они лежат.`; line = 'ded_search'; a = 'Иду искать'; act('talk'); }
+    else { text.textContent = 'Спасибо, что помог дедушке! С наступающим Новым годом!'; line = 'ded_after'; a = 'С наступающим!'; act('wave'); }
+    const my = ++said; sound.say(line).then((sec) => { if (sec) setTimeout(() => { if (talking && my === said) act('idle'); }, sec * 1000); });
     yes.textContent = a; no.hidden = !b; no.textContent = b; yes.onclick = () => { then?.(); close(); }; no.onclick = close;
   }
-  function close() { talking = false; box.hidden = true; onTalk(false); act('idle'); show(); }
+  function close() { talking = false; sound.hush(); box.hidden = true; onTalk(false); act('idle'); show(); }
   talkBtn.addEventListener('click', talk); addEventListener('keydown', (e) => { if (e.code === 'KeyT' && !talkBtn.hidden && !e.target.matches?.('input')) talk(); }); show();
   return {
     get() { return { gifts: { ...s, got: [...s.got] } }; },
@@ -63,7 +64,7 @@ export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk,
       if (!talking) return; const dx = hero.position.x - sx, dz = hero.position.z - sz, a = Math.atan2(dx, dz) + 0.62; camera.position.set(sx + Math.sin(a) * 2.2, 1.6, sz + Math.cos(a) * 2.2); camera.lookAt(sx, 1.16, sz);
     },
     update(dt, busy, hidden) {
-      clock += dt; carry(dt, hidden); if (intro > 0 && (intro = (introEnd - performance.now()) / 1000) <= 0) { intro = 0; onTalk(false); act('idle'); } const d = Math.hypot(hero.position.x - sx, hero.position.z - sz); if (d < 70) mixer?.update(dt); root.visible = d < 170;
+      clock += dt; carry(dt, hidden); if (intro > 0 && (intro = (introEnd - performance.now()) / 1000) <= 0) { intro = 0; onTalk(false); act('idle'); } const d = Math.hypot(hero.position.x - sx, hero.position.z - sz); if (d < 70) mixer?.update(dt); if (d < 22 && sound.ctx) sound.ready(s.state === 'new' ? 'ded_start' : s.state === 'done' ? 'ded_after' : done() ? 'ded_finish' : 'ded_search'); root.visible = d < 170;
       const want = d < 7 ? Math.atan2(hero.position.x - sx, hero.position.z - sz) : home, turn = Math.atan2(Math.sin(want - root.rotation.y), Math.cos(want - root.rotation.y)); root.rotation.y += turn * Math.min(1, dt * 3);
       mark.position.y = 2.75 + Math.sin(clock * 3) * 0.07; const hide = busy || talking || intro > 0 || d > 3; if (talkBtn.hidden !== hide) talkBtn.hidden = hide;
       if (s.state === 'on') gifts.forEach((g, i) => { if (!g.visible) return; g.userData.box.position.y = 0.65 + Math.sin(clock * 2.2 + i) * 0.08; g.userData.box.rotation.y = clock * 1.1 + i; if (Math.hypot(hero.position.x - g.position.x, hero.position.z - g.position.z) < 1.35) { s.got.push(i); sound.play('pick', 0.8); if (done()) sound.play('good', 0.6); show(); onChange(); } });
