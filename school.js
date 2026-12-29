@@ -4,7 +4,7 @@ import * as T from './lib/three.js';
 
 const SCHOOLS = [
   { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
-  { name: 'AvtoKris', color: '#1c4fa8', wall: [935.4, -850.3], n: [-0.67, -0.74], poly: [1122, -686, Math.PI / 2], gate: [1008, -770], way: [[1034, -975], [761, -520], [1083, -603], [762, -548], [816, -800]] }
+  { name: 'AvtoKris', color: '#1c4fa8', wall: [935.4, -850.3], n: [-0.67, -0.74], poly: [1122, -686, Math.PI / 2], gate: [1008, -770], way: [[761, -520], [800, -500], [236, -419], [800, -400]] }
 ];
 const mat = (color, extra) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 const flatMat = (color, extra) => new T.MeshBasicMaterial({ color, side: T.DoubleSide, ...extra });
