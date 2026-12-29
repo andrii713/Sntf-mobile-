@@ -1,16 +1,16 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=61';
-import { makePeople } from './people.js?v=61';
-import { makeAnimals } from './animals.js?v=61';
+import { buildSquare } from './square.js?v=62';
+import { makePeople } from './people.js?v=62';
+import { makeAnimals } from './animals.js?v=62';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=61';
+import { buildSchools, makeSchool } from './school.js?v=62';
 import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
-import { makeCar, carSound } from './car.js?v=26';
+import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=61';
-import { parks } from './fill.js?v=61';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=62';
+import { parks } from './fill.js?v=62';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
