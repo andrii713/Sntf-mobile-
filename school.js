@@ -43,7 +43,11 @@ function house(scene, plaza, S) {
   }
 }
 
+// асфальтовый подъезд от улицы к полигону
+const DRIVES = [[[-189.7, -1246], [-147.4, -1272.3], [-146.2, -1269.6]], [[1008, -770], [1091, -688]]];
 export function buildSchools(scene, plaza) {
+  const asphalt = mat(0x45484f);
+  for (const line of DRIVES) for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], m = new T.Mesh(new T.PlaneGeometry(8, Math.hypot(bx - ax, bz - az) + 5), asphalt); m.rotation.set(-Math.PI / 2, 0, Math.atan2(bx - ax, bz - az)); m.position.set((ax + bx) / 2, 0.015 + i * 0.001, (az + bz) / 2); scene.add(m); }
   return SCHOOLS.map((S) => { house(scene, plaza, S); return [S.wall[0] + S.n[0] * 4.5, S.wall[1] + S.n[1] * 4.5, S.name, 1, S.color]; });
 }
 
