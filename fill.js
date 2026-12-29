@@ -1,7 +1,7 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import { serviceSetup, buildService } from './service.js?v=64';
-import DATA from './fill-data.js?v=64';
+import { serviceSetup, buildService } from './service.js?v=65';
+import DATA from './fill-data.js?v=65';
 
 export function buildFill(scene, kit) {
   const { Builder, Frame, M, solid, post, shine } = kit;
@@ -11,7 +11,7 @@ export function buildFill(scene, kit) {
   land.build(scene);
   const box4 = (f, a, b, c, d) => [f.xz(a, d), f.xz(b, d), f.xz(b, c), f.xz(a, c)];
   const word = (f, i, u0, u1, y0, y1, w) => { const k = Math.min(0.5, (u1 - u0) / (y1 - y0) / 16), a = 1 - (i + 0.98) / 8, b = 1 - (i + 0.02) / 8; B.quad('evname', [f.at(u0, y0, w), f.at(u1, y0, w), f.at(u1, y1, w), f.at(u0, y1, w)], [[0.5 - k, a], [0.5 + k, a], [0.5 + k, b], [0.5 - k, b]], 0xffffff); };
-  const car = (x, z, rx, rz, col, taxi) => { const f = new Frame(B, x, z, rx, rz);
+  const car = (x, z, rx, rz, col, taxi) => { return; const f = new Frame(B, x, z, rx, rz);
     f.prism([[-2.1, 0.3], [2.1, 0.3], [2.1, 0.75], [1.1, 0.92], [-2, 0.95]], -0.86, 0.86, col, 'metal'); f.prism([[-1.75, 0.94], [1.0, 0.92], [0.35, 1.42], [-1.2, 1.44]], -0.76, 0.76, 0x222b32, 'metal'); f.box(-1.15, 0.3, 1.41, 1.47, -0.74, 0.74, col, 'metal');
     for (const u of [-1.35, 1.35]) for (const s of [-1, 1]) f.prism([0, 1, 2, 3, 4, 5, 6, 7].map((k) => [u + Math.cos(k * 0.7854) * 0.32, 0.32 + Math.sin(k * 0.7854) * 0.32]), s * 0.8 - 0.1, s * 0.8 + 0.1, 0x17181a);
     for (const s of [-0.62, 0.62]) { f.box(2.08, 2.13, 0.55, 0.72, s - 0.18, s + 0.18, 0xf4f1e4); f.box(-2.1, -2.03, 0.62, 0.8, s - 0.18, s + 0.18, 0xa8201f); }
