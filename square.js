@@ -1,8 +1,10 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
 import D from './square-data.js?v=31';
-import { buildStation } from './station.js?v=35';
-import S2 from './station-data.js?v=35';
+import { buildStation } from './station.js?v=36';
+import S2 from './station-data.js?v=36';
+import { buildDistricts } from './districts.js?v=36';
+import S3 from './districts-data.js?v=36';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -288,7 +290,7 @@ export function buildSquare(scene) {
 
   // ---------- Земля ----------
   const C0 = (u, w) => new Frame(B, -17.2, -82.9, 0.592, -0.806).xz(u, w);
-  B.flat('yard', [[-430, 430], [1300, 430], [1300, -1300], [-430, -1300]], 0, new T.Color().setRGB(1.32, 1.26, 1.14), 0.2);
+  B.flat('yard', [[-1250, 760], [1300, 760], [1300, -1600], [-1250, -1600]], 0, new T.Color().setRGB(1.32, 1.26, 1.14), 0.2);
   for (const a of areas) if (a.kind === 'grass') B.flat('grass', a.poly, 0, 0xffffff, 0.35);
   B.flat('grass', [C0(-108, 12), C0(-79, 12), C0(-79, 43), C0(-108, 41)], 0, 0xffffff, 0.35); // под ёлками у дома Бодеску
   const ribbon = (mat, line, w, color, k) => {
@@ -858,6 +860,7 @@ export function buildSquare(scene) {
     const [x, z] = K.xz(-24, -5); spots.broad.push([x, z, 1.75]); post(x, z, 0.5);
   }
   for (const [x, z, s, k] of S2.trees) { spots[k ? 'fir' : 'broad'].push([x, z, s]); post(x, z, 0.3 * s); } // деревья у дороги и автовокзала
+  for (const t of S3) for (const [x, z, s, k] of t.trees) { spots[k ? 'fir' : 'broad'].push([x, z, s]); post(x, z, 0.3 * s); }
   const foliage = (needles) => { // веточка с листьями, прозрачный фон
     const el = layer(256, 256, 'rgba(0,0,0,0)', (c) => {
       c.clearRect(0, 0, 256, 256); c.lineCap = 'round';
@@ -1064,16 +1067,16 @@ export function buildSquare(scene) {
   const kiosk = (u, w, i, c) => { const [x, z] = C.xz(u, w); if (!free(x, z, 1.9, true)) return; const f = new Frame(B, x, z, -C.rx, -C.rz); f.box(-1.7, 1.7, 0, 0.9, -1.1, 1.1, c); f.box(-1.6, 1.6, 0.9, 2.2, -1, 1, 0x55656f, 'metal'); for (const s of [-1.65, 0, 1.65]) f.box(s - 0.06, s + 0.06, 0.9, 2.2, 0.98, 1.08, 0xf0f0ee); f.box(-1.9, 1.9, 2.2, 2.75, -1.25, 1.5, 0xf0f0ee); sign(f, i, -1.5, 1.5, 2.26, 2.69, 1.53); solid([f.xz(-1.7, 1.1), f.xz(1.7, 1.1), f.xz(1.7, -1.1), f.xz(-1.7, -1.1)]); };
   kiosk(52, 79.5, 6, 0x7a4a2c); kiosk(70, 79, 8, 0x3f7a4c); kiosk(-50, 91, 9, 0xb5762a); kiosk(96, 76, 11, 0xa8332c);
   B.build(scene);
-  buildStation(scene, { Builder, Frame, M, layer, texture, pairs, solid, post, shine, roads, areas, ribbons: (b, list) => {
+  const kit = { Builder, Frame, M, layer, texture, pairs, solid, post, shine, roads, areas, ribbons: (b, list) => {
     const strip = (mat, line, w, k) => { for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue; const n = Math.ceil(l / 60), rx = (bx - ax) / l, rz = (bz - az) / l, h = w / 2, P = (s, t) => [ax + rx * s - rz * t, az + rz * s + rx * t]; for (let j = 0; j < n; j++) { const s = l * j / n - (j ? 0 : i > 1 ? w * 0.18 : 0), e = l * (j + 1) / n + (j < n - 1 ? 0 : i < line.length - 1 ? w * 0.18 : 0); b.flat(mat, [P(s, -h), P(e, -h), P(e, h), P(s, h)], 0, 0xffffff, k); } } };
     for (const r of list) if (r.w > 6) strip('walk', r.line, r.w + 5, 0.4); for (const r of list) strip('tar', r.line, r.w, 0.2);
-  } });
+  } }; buildStation(scene, kit); const towns = buildDistricts(scene, kit);
 
   // ---------- Для игры: стены, камера, мини-карта ----------
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
   return {
-    roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
-    places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [960, -635, 'Evimall', 1, '#ffc247'], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3]],
+    towns, roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
+    places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [960, -635, 'Evimall', 1, '#ffc247'], [-774, 306, '8-й квартал', 1, '#3ddc84'], [-423, -1100, 'БАМ', 1, '#3ddc84'], [-434, -1037, 'ТЦ Bum', 2], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3]],
     resolve(p) {
       const R = 0.38;
       for (let pass = 0; pass < 2; pass++) for (const s of near(p.x, p.z, R)) {

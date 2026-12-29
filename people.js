@@ -2,17 +2,19 @@
 // Живут только рядом с героем: ушедшие далеко появляются в другом месте, где их не видно.
 import * as T from './lib/three.js';
 import WAY from './walk-data.js';
-import S2 from './station-data.js?v=35';
+import S2 from './station-data.js?v=36';
+import S3 from './districts-data.js?v=36';
+const MORE = [...S2.walks, ...S3.flatMap((t) => t.walks)];
 
 const WHO = ['female04', 'male03', 'female15', 'male07', 'female07', 'male13', 'female09', 'male02', 'female14', 'male11', 'female12', 'male14'];
 const COUNT = 20, NEAR = 10, FAR = 64; // сколько людей; ближе NEAR не появляются; дальше FAR уходят
 const SPEED = { f: 1.31, m: 1.39 };    // скорость шага, под которую записано движение
 export const nodes = [], next = [];
 for (let i = 0; i < WAY.points.length; i += 2) { nodes.push([WAY.points[i], WAY.points[i + 1]]); next.push([]); }
-for (const w of S2.walks) for (let i = 0; i < w.length; i += 2) { nodes.push([w[i], w[i + 1]]); next.push([]); } // тротуары у автовокзала
+for (const w of MORE) for (let i = 0; i < w.length; i += 2) { nodes.push([w[i], w[i + 1]]); next.push([]); } // тротуары у автовокзала
 const TREE = [44, -52.9], crosses = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((TREE[0] - a[0]) * dx + (TREE[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - TREE[0], a[1] + dz * t - TREE[1]) < 5.6; }; // дорожки сквозь ёлку закрыты
 for (let i = 0; i < WAY.links.length; i += 2) { if (crosses(nodes[WAY.links[i]], nodes[WAY.links[i + 1]])) continue; next[WAY.links[i]].push(WAY.links[i + 1]); next[WAY.links[i + 1]].push(WAY.links[i]); }
-{ let n = nodes.length - S2.walks.reduce((s, w) => s + w.length / 2, 0); for (const w of S2.walks) for (let i = 0; i < w.length / 2; i++, n++) if (i && Math.hypot(nodes[n][0] - nodes[n - 1][0], nodes[n][1] - nodes[n - 1][1]) < 40) { next[n].push(n - 1); next[n - 1].push(n); } }
+{ let n = nodes.length - MORE.reduce((s, w) => s + w.length / 2, 0); for (const w of MORE) for (let i = 0; i < w.length / 2; i++, n++) if (i && Math.hypot(nodes[n][0] - nodes[n - 1][0], nodes[n][1] - nodes[n - 1][1]) < 40) { next[n].push(n - 1); next[n - 1].push(n); } }
 const rand = (a, b) => a + Math.random() * (b - a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function copy(source) { // копия с общими сеткой и картинкой, но своими костями
@@ -35,9 +37,11 @@ export function makePeople(scene, plaza) {
   WHO.forEach((name, i) => loader.load(`models/people/${name}.glb?v=1`, (g) => { add(g, name); if (i < COUNT - WHO.length) add(g, name); }, undefined, (e) => console.error(e)));
   const seen = new T.Vector3(), step = new T.Vector3();
   const visible = (camera, x, z) => { seen.set(x, 1, z).project(camera); return seen.z < 1 && Math.abs(seen.x) < 1.1 && Math.abs(seen.y) < 1.2; };
+  let close = [], cx = 1e9, cz = 0; // дорожки рядом с героем: искать людям место по всему городу слишком долго
   const place = (p, camera, hero, first) => {
+    if (Math.hypot(hero.x - cx, hero.z - cz) > 6) { cx = hero.x; cz = hero.z; close = []; nodes.forEach(([x, z], i) => { if (next[i].length && Math.abs(x - cx) < FAR && Math.abs(z - cz) < FAR) close.push(i); }); } if (!close.length) return;
     for (let k = 0; k < 60; k++) {
-      const i = Math.floor(Math.random() * nodes.length), [x, z] = nodes[i], d = Math.hypot(x - hero.x, z - hero.z);
+      const i = close[Math.floor(Math.random() * close.length)], [x, z] = nodes[i], d = Math.hypot(x - hero.x, z - hero.z);
       if (d < NEAR || d > FAR - 8 || !first && d < 48 && visible(camera, x, z) || !next[i].length) continue;
       if (people.some((q) => q.on && Math.hypot(q.root.position.x - x, q.root.position.z - z) < 3)) continue;
       p.from = i; p.to = next[i][Math.floor(Math.random() * next[i].length)]; p.root.position.set(x, 0, z);
