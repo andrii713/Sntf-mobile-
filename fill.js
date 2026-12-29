@@ -1,7 +1,7 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import { serviceSetup, buildService } from './service.js?v=70';
-import DATA from './fill-data.js?v=70';
+import { serviceSetup, buildService } from './service.js?v=71';
+import DATA from './fill-data.js?v=71';
 
 export function buildFill(scene, kit) {
   const { Builder, Frame, M, solid, post, shine } = kit;
@@ -32,6 +32,7 @@ export function buildFill(scene, kit) {
 
   // ---------- Дворы ----------
   for (const [kind, x, z, rx, rz, n] of DATA.yard) { const f = new Frame(B, x, z, rx, rz);
+    if (kind === 0) continue; // гаражи убраны
     if (kind === 0) { B.flat('tar', box4(f, -13, 13, -5, 5), 0.004, 0xd9d5cc, 0.2); f.box(-12.8, 12.8, 0, 2.5, -4.6, 0.6, 0xa9a59b); f.box(-13, 13, 2.5, 2.68, -4.8, 0.8, 0x55585a); for (let k = 0; k < 8; k++) { const u = -11.2 + k * 3.2, c = [0x6b4a38, 0x4a5f52, 0x55606a, 0x7d4038, 0x3f5670][(n + k * 3) % 5]; f.box(u - 1.25, u + 1.25, 0.05, 2.2, 0.6, 0.67, c, 'metal'); f.box(u - 0.02, u + 0.02, 0.05, 2.2, 0.67, 0.7, 0x1d1f22); f.box(u + 0.1, u + 0.35, 1, 1.12, 0.67, 0.73, 0xb9bcbd); } solid(box4(f, -12.8, 12.8, -4.6, 0.6), true); }
     else if (kind === 1) { B.flat('tar', box4(f, -13, 13, -6.5, 6.5), 0.004, 0xe4e1da, 0.2); for (let k = 0; k < 10; k++) { const u = -12.5 + k * 2.7; B.flat('paint', box4(f, u - 0.06, u + 0.06, -6, -1), 0.012, 0xffffff); if (k < 9 && (n >> k) % 2) car(...f.xz(u + 1.35, -3.5), f.nx, f.nz, [0xd9dcdd, 0x22252a, 0x8d9296, 0x9b2327, 0x27467c, 0xf0f0ec, 0x5b6166][(n + k * 5) % 7]); } lamp(f, 12.6, 5.9); }
     else { B.flat('paver', box4(f, -6, 6, -6, 6), 0.012, 0xddd6ca, 0.35); f.round(0, 0, 0, 0.5, 2.7, 2.7, 0xb9ab8f, 14); f.round(0, 0, 0.5, 0.62, 2.45, 2.3, 0x5a4030, 14); for (let k = 0; k < 22; k++) { const a = k * 2.4, r = 0.35 + (k % 7) * 0.27; f.round(Math.cos(a) * r, Math.sin(a) * r, 0.6, 0.95, 0.12, 0.2, [0xd8434f, 0xf2c53d, 0xffffff, 0xb65bb0][k % 4], 5); } post(x, z, 2.75);

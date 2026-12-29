@@ -1,6 +1,6 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import D from './station-data.js?v=70';
+import D from './station-data.js?v=71';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
@@ -35,8 +35,11 @@ export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, 
   // ---------- Дома ----------
   for (const [n, flat] of D.homes) {
     const p = pairs(flat); if (p.some(([x, z]) => { const dx = x - 935.4, dz = z + 850.3, a = -0.74 * dx + 0.67 * dz, b = -0.67 * dx - 0.74 * dz; return Math.abs(a) < 14 && b > -44 && b < 8; })) continue; // тут здание с AvtoKris
-    const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length, big = n > 4, u = (cx - gx) * dx + (cz - gz) * dz, w = -(cx - gx) * dz + (cz - gz) * dx; solid(p, true);
-    const shop = !big && u > -140 && u < 75 && w > -190 && w < 0, mat = big ? 'panel' : shop ? 'shop' : n > 1 ? 'stucco' : 'house', fh = big ? 2.85 : shop ? 3.4 : n > 1 ? 3.4 : 3, h = 0.6 + n * fh + 0.4, col = big ? pick(n > 5 ? [0xe6e8e6, 0xd6e0e8, 0xeae2cf, 0xdfe5e2] : [0xd2d0c8, 0xc9cdcb, 0xd9d2c2]) : pick([0xd9ccb4, 0xe4dcc9, 0xcfc6b4, 0xdad5cc]), v = Math.floor(rnd() * 4) / 4;
+    const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length, big = n > 4, u = (cx - gx) * dx + (cz - gz) * dz, w = -(cx - gx) * dz + (cz - gz) * dx;
+    const shop = !big && u > -140 && u < 75 && w > -190 && w < 0;
+    if (n < 2 && !shop) continue; // низкие коробки убраны, магазины остаются
+    solid(p, true);
+    const mat = big ? 'panel' : shop ? 'shop' : n > 1 ? 'stucco' : 'house', fh = big ? 2.85 : shop ? 3.4 : n > 1 ? 3.4 : 3, h = 0.6 + n * fh + 0.4, col = big ? pick(n > 5 ? [0xe6e8e6, 0xd6e0e8, 0xeae2cf, 0xdfe5e2] : [0xd2d0c8, 0xc9cdcb, 0xd9d2c2]) : pick([0xd9ccb4, 0xe4dcc9, 0xcfc6b4, 0xdad5cc]), v = Math.floor(rnd() * 4) / 4;
     p.forEach((b, i) => { const a = p[(i || p.length) - 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (l < 0.1) return; const k = l < 1.9 ? 0.01 : Math.max(1, Math.round(l / (big ? 3 : shop ? 4 : 2.8))) / 4, y0 = shop ? 0 : 0.6, y1 = shop ? 3.2 : h - 0.4;
       if (y0) B.quad('plain', [[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], y0, b[1]], [a[0], y0, a[1]]], [[0, 0], [0, 0], [0, 0], [0, 0]], 0x8b867d);
       B.quad(mat, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]], shop ? [[0, 0], [k, 0], [k, 0.25], [0, 0.25]] : [[v, 0], [v + k, 0], [v + k, n / 4], [v, n / 4]], shop ? 0xffffff : col); });
