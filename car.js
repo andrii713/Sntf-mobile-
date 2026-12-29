@@ -167,6 +167,11 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     p.x = root.position.x + u * c + f * s; p.z = root.position.z - u * s + f * c; return true;
   };
   car.place = (u, f) => { const s = Math.sin(car.heading), c = Math.cos(car.heading); return [root.position.x + u * c + f * s, root.position.z - u * s + f * c]; }; // точка рядом с машиной: u — влево, f — вперёд
+  car.restore = (px, pz, h) => { // поставить на сохранённое место
+    x = px; z = pz; heading = car.heading = h; late = 0; awake = 2;
+    if (unit) { unit.reset({ x, y: 0, z, yaw: h + Math.PI }); read(); } else { at.set(x, CAR.height, z); turn.setFromAxisAngle(UP, h); }
+    at0.copy(at); turn0.copy(turn); pose();
+  };
   car.tank = CAR.tank; pose();
   return car;
 }

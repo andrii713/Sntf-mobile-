@@ -3,6 +3,7 @@ import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js';
 import { makePeople } from './people.js';
 import { makeCar, carSound } from './car.js';
+import { startAccount } from './account.js';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -29,7 +30,7 @@ const TIRED_CLIP_SPEED = 0.6;
 
 const canvas = document.querySelector('#scene');
 const loading = document.querySelector('#loading'), HERO_SIZE = 2773588; clearInterval(window.loadTimer); window.loadShow(0.2);
-{ const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('button')) box.hidden = true; }); }
+{ const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -963,6 +964,22 @@ function drawMap() {
   map.fillStyle = '#fff';
   map.beginPath(); map.moveTo(0, -18); map.lineTo(14, 16); map.lineTo(0, 8); map.lineTo(-14, 16); map.fill();
 }
+
+// Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
+const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
+startAccount({
+  get() {
+    const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view };
+  },
+  set(s) {
+    if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
+    if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
+    if (driving) return;
+    if (s.car?.every((v) => okNum(v, -2000, 2000))) { const p = new THREE.Vector3(s.car[0], 0, s.car[1]); keepInside(p); car.restore(p.x, p.z, s.car[2]); }
+    if (s.hero?.every((v) => okNum(v, -2000, 2000))) { const p = new THREE.Vector3(s.hero[0], 0, s.hero[1]); keepInside(p); plaza.resolve(p); car.push(p); hero.position.copy(p); hero.rotation.y = heading = s.hero[2]; yaw = s.hero[2] + Math.PI; }
+  }
+});
 
 let last = performance.now();
 renderer.setAnimationLoop((now) => {

@@ -4,7 +4,7 @@
 - Guard, PunchL, PunchR, Kick, Kick2, Kick3, Back, BackStop, RunJump motions: Open Motion Project by ACCAD / The Ohio State University, CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), https://accad.osu.edu/research/motion-lab/mocap-system-and-data. Modified: trimmed, retargeted, torso lean reduced. **The credit must stay visible in the game.**
 - Walk, TiredWalk and TiredIdle motions: "Heavyset", "Depressed" and "Drunk" from the 100STYLE dataset by Ian Mason, CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/), https://zenodo.org/records/8127870. Modified: one cycle, retargeted. **The credit must stay visible in the game.**
 - Training dummy (model, reactions, fall; recoloured), fist pose, JumpStart, JumpLand, Super, CrouchIdle and CrouchWalk motions: Universal Animation Library by Quaternius, CC0.
-- three.js, MIT. HUD icons: Lucide, ISC.
+- three.js, MIT. supabase-js (`lib/supabase.js`), MIT. HUD icons: Lucide, ISC.
 
 - Boxer in the game (`models/boxer.glb`): Sports_Male_01 from Microsoft Rocketbox, MIT, see `models/LICENSE-Microsoft-Rocketbox.md`; modified (gloves, shorts, boots). Reactions and fall: Quaternius, CC0. Guard, punches, block and step back: ACCAD, CC BY 3.0. Walk, side steps and tired stance: 100STYLE by Ian Mason, CC BY 4.0. Same links and changes as above.
 - Hero HitHead, HitChest and Fall: Quaternius, CC0.
