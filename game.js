@@ -1,7 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js';
-import { makePeople } from './people.js';
+import { buildSquare } from './square.js?v=21';
+import { makePeople } from './people.js?v=21';
+import { buildXmas } from './xmas.js?v=21';
 import { makeCar, carSound } from './car.js?v=20';
 import { startAccount } from './account.js?v=20';
 import { sound } from './sound.js?v=20';
@@ -78,7 +79,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
 }
 
 // Свет
-scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x6b6660, 0.75));
+const ambient = new THREE.HemisphereLight(0xdfeaf5, 0x6b6660, 0.75); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff0dc, 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -87,7 +88,7 @@ sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
 
 // Площадь Василе Александри в Бельцах
-const plaza = buildSquare(scene);
+const plaza = buildSquare(scene), xmas = buildXmas(scene, plaza);
 const people = makePeople(scene, plaza);
 const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
 let driving = false, lookAway = 0, driveYaw = 0;
@@ -1034,6 +1035,18 @@ function footsteps() {
   }
 }
 
+// День и ночь. Круг: 8 минут день, 8 минут ночь, между ними минута сумерек. В настройках можно оставить что-то одно
+const DAY = 480, DUSK = 60, FOG_DAY = new THREE.Color(SKY), FOG_NIGHT = new THREE.Color(0x0b0e18), SUN = new THREE.Color(0xfff0dc), MOON = new THREE.Color(0x8ea8e0); let night = -1, clockAt = DAY + DUSK, timeMode = 'auto';
+try { timeMode = localStorage.getItem('sntf-time') || 'auto'; } catch { /* память закрыта */ }
+const timeButtons = [...document.querySelectorAll('[data-time]')], showTime = () => timeButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.time === timeMode));
+for (const b of timeButtons) b.addEventListener('click', () => { timeMode = b.dataset.time; showTime(); try { localStorage.setItem('sntf-time', timeMode); } catch { /* память закрыта */ } }); showTime();
+function daylight(dt) {
+  clockAt = (clockAt + dt) % (2 * (DAY + DUSK)); const t = clockAt, auto = t < DAY ? 0 : t < DAY + DUSK ? (t - DAY) / DUSK : t < 2 * DAY + DUSK ? 1 : 1 - (t - 2 * DAY - DUSK) / DUSK;
+  const goal = timeMode === 'day' ? 0 : timeMode === 'night' ? 1 : auto; const v = night < 0 ? goal : night + Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - night)); if (v === night) return; night = v;
+  const k = v * v * (3 - 2 * v), mix = THREE.MathUtils.lerp; scene.backgroundIntensity = mix(1, 0.035, k); scene.environmentIntensity = mix(0.75, 0.06, k); ambient.intensity = mix(0.75, 0.24, k); sun.intensity = mix(3, 0.22, k); sun.color.copy(SUN).lerp(MOON, k); scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, k);
+  const lit = plaza.materials.shopname; if (lit) { lit.emissive.set(0xffffff); lit.emissiveMap = lit.map; lit.emissiveIntensity = 0.75 * k; } xmas.night(k);
+}
+
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
@@ -1052,6 +1065,7 @@ renderer.setAnimationLoop((now) => {
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
+  daylight(dt); xmas.update(dt, hero.position.x, hero.position.z, canvas.height);
   plaza.trees(camera, hero.position.x, hero.position.z);
   renderer.render(scene, camera);
   drawMap();

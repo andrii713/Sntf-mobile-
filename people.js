@@ -8,7 +8,8 @@ const COUNT = 20, NEAR = 10, FAR = 64; // сколько людей; ближе 
 const SPEED = { f: 1.31, m: 1.39 };    // скорость шага, под которую записано движение
 const nodes = [], next = [];
 for (let i = 0; i < WAY.points.length; i += 2) { nodes.push([WAY.points[i], WAY.points[i + 1]]); next.push([]); }
-for (let i = 0; i < WAY.links.length; i += 2) { next[WAY.links[i]].push(WAY.links[i + 1]); next[WAY.links[i + 1]].push(WAY.links[i]); }
+const TREE = [44, -52.9], crosses = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((TREE[0] - a[0]) * dx + (TREE[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - TREE[0], a[1] + dz * t - TREE[1]) < 5.6; }; // дорожки сквозь ёлку закрыты
+for (let i = 0; i < WAY.links.length; i += 2) { if (crosses(nodes[WAY.links[i]], nodes[WAY.links[i + 1]])) continue; next[WAY.links[i]].push(WAY.links[i + 1]); next[WAY.links[i + 1]].push(WAY.links[i]); }
 const rand = (a, b) => a + Math.random() * (b - a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 function copy(source) { // копия с общими сеткой и картинкой, но своими костями

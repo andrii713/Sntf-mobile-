@@ -282,6 +282,7 @@ export function buildSquare(scene) {
   const solids = [], circles = []; // через что нельзя пройти
   const solid = (poly, big) => { const X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]); solids.push({ poly, big, box: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }); };
   const post = (x, z, r) => circles.push([x, z, r]);
+  const lamps = [], shine = (p) => lamps.push(p); // где ночью горят фонари
 
   // ---------- Земля ----------
   const C0 = (u, w) => new Frame(B, -17.2, -82.9, 0.592, -0.806).xz(u, w);
@@ -555,7 +556,7 @@ export function buildSquare(scene) {
     f.box(-3.6, 3.6, 0, 0.06, 10.8, 13, st); B.flat('paver', [f.xz(-6, 13), f.xz(6, 13), f.xz(6, 36), f.xz(-6, 36)], 0, 0xf2efe9);
     B.flat('paver', [f.xz(-1.6, 13), f.xz(1.6, 13), f.xz(1.6, 36), f.xz(-1.6, 36)], 0.012, new T.Color().setRGB(1.05, 0.58, 0.5));
     for (const s of [-1, 1]) { // шары-фонари, вазоны, живая изгородь, лавки
-      for (const w of [4.4, 9]) { const u = s * 4.3; f.round(u, w, 0, 3.9, 0.07, 0.05, 0xdfe2e3, 8, 'metal'); for (const [a, b, y] of [[-0.45, 0, 3.7], [0.45, 0, 3.7], [0, 0, 4.15]]) { f.round(u + a, w + b, y - 0.2, y, 0.08, 0.2, 0xf3f4f2, 10); f.round(u + a, w + b, y, y + 0.22, 0.2, 0.06, 0xf3f4f2, 10); } f.box(u - 0.45, u + 0.45, 3.42, 3.48, w - 0.03, w + 0.03, 0xdfe2e3, 'metal'); post(...f.xz(u, w), 0.15); }
+      for (const w of [4.4, 9]) { const u = s * 4.3; f.round(u, w, 0, 3.9, 0.07, 0.05, 0xdfe2e3, 8, 'metal'); for (const [a, b, y] of [[-0.45, 0, 3.7], [0.45, 0, 3.7], [0, 0, 4.15]]) { f.round(u + a, w + b, y - 0.2, y, 0.08, 0.2, 0xf3f4f2, 10); f.round(u + a, w + b, y, y + 0.22, 0.2, 0.06, 0xf3f4f2, 10); } f.box(u - 0.45, u + 0.45, 3.42, 3.48, w - 0.03, w + 0.03, 0xdfe2e3, 'metal'); post(...f.xz(u, w), 0.15); shine(f.at(u, 4, w)); }
       f.round(s * 3.9, 7, 0.9, 1.5, 0.35, 0.55, 0xa98a68, 8); const q = f.xz(s * 3.9, 7); potted.push([q[0], q[1], 0.6, 1.4]);
       const a = Math.min(s * 5.2, s * 20), b = Math.max(s * 5.2, s * 20); f.box(a, b, 0, 1.15, 11.6, 12.6, 0xffffff, 'hedge', 0.8); solid([f.xz(a, 12.6), f.xz(b, 12.6), f.xz(b, 11.6), f.xz(a, 11.6)]); B.flat('grass', [f.xz(a, 0.5), f.xz(b, 0.5), f.xz(b, 11.6), f.xz(a, 11.6)], 0, 0xffffff, 0.35);
       for (const w of [17, 23]) { const u = s * 6.4; f.box(u - 0.25, u + 0.25, 0.4, 0.48, w - 1, w + 1, 0x8f5a36); for (const e of [-0.8, 0.8]) f.box(u - 0.2, u + 0.2, 0, 0.4, w + e - 0.05, w + e + 0.05, 0x2f3336); solid([f.xz(u - 0.3, w + 1), f.xz(u + 0.3, w + 1), f.xz(u + 0.3, w - 1), f.xz(u - 0.3, w - 1)]); }
@@ -645,7 +646,7 @@ export function buildSquare(scene) {
       const lawn = [[s * 20.5, 13.6], [s * 20.5, 19.4], [s * 37, 19.4], [s * 37, 13.6]]; if (s > 0) lawn.reverse(); flat('grass', lawn, 0.02, 0xffffff, 0.35); curb(lawn); for (const w of [13.9, 18.5]) { const [u0, u1] = o(20.8, 36.7); F.box(u0, u1, 0, 0.7, w, w + 0.6, 0xffffff, 'hedge'); solid([F.xz(u0, w + 0.6), F.xz(u1, w + 0.6), F.xz(u1, w), F.xz(u0, w)]); }
       for (const [u, w, k] of [[22.5, 16.4, 1.5], [29.5, 16.6, 1.35], [35.6, 16.4, 1.45]]) groves.push([...F.xz(s * u, w), k]);
       // фонари с шарами
-      { const u = s * 5.6, w = 9.4, k = 0x26282a; F.round(u, w, 0, 0.6, 0.2, 0.12, k, 8, 'metal'); F.round(u, w, 0.6, 4.1, 0.07, 0.05, k, 8, 'metal'); F.box(u - 0.8, u + 0.8, 3.55, 3.62, w - 0.03, w + 0.03, k, 'metal'); F.box(u - 0.03, u + 0.03, 3.55, 3.62, w - 0.8, w + 0.8, k, 'metal'); for (const [a, b, y] of [[0.75, 0, 3.6], [-0.75, 0, 3.6], [0, 0.75, 3.6], [0, -0.75, 3.6], [0, 0, 4.1]]) { F.round(u + a, w + b, y, y + 0.17, 0.08, 0.17, 0xf1efe6, 8); F.round(u + a, w + b, y + 0.17, y + 0.34, 0.17, 0.05, 0xf1efe6, 8); } post(...F.xz(u, w), 0.2); }
+      shine(F.at(s * 5.6, 3.95, 9.4)); { const u = s * 5.6, w = 9.4, k = 0x26282a; F.round(u, w, 0, 0.6, 0.2, 0.12, k, 8, 'metal'); F.round(u, w, 0.6, 4.1, 0.07, 0.05, k, 8, 'metal'); F.box(u - 0.8, u + 0.8, 3.55, 3.62, w - 0.03, w + 0.03, k, 'metal'); F.box(u - 0.03, u + 0.03, 3.55, 3.62, w - 0.8, w + 0.8, k, 'metal'); for (const [a, b, y] of [[0.75, 0, 3.6], [-0.75, 0, 3.6], [0, 0.75, 3.6], [0, -0.75, 3.6], [0, 0, 4.1]]) { F.round(u + a, w + b, y, y + 0.17, 0.08, 0.17, 0xf1efe6, 8); F.round(u + a, w + b, y + 0.17, y + 0.34, 0.17, 0.05, 0xf1efe6, 8); } post(...F.xz(u, w), 0.2); }
     }
     // сквер перед памятником: живая изгородь и цветы по кругу
     { const p = [[183, -341], [204, -355], [220, -332], [200, -318]], q = p.reduce((s, a, i) => s + p[(i || 4) - 1][0] * a[1] - a[0] * p[(i || 4) - 1][1], 0) > 0 ? p.reverse() : p, m = [201.8, -336.5], k = (t) => q.map(([x, z]) => [m[0] + (x - m[0]) * t, m[1] + (z - m[1]) * t]); solid(q);
@@ -814,7 +815,7 @@ export function buildSquare(scene) {
     // клумбы посередине, фонари, лавки и урны
     const bed = (u0, u1, k) => { curb(u0, u1, -1.5, 1.5); flat('grass', [[u0, -1.45], [u1, -1.45], [u1, 1.45], [u0, 1.45]], 0.05, 0xffffff, 0.35); for (const s of [-1, 1]) f.box(u0 + 0.5, u1 - 0.5, 0, 0.55, s * 1.05 - 0.25, s * 1.05 + 0.25, 0xffffff, 'hedge'); for (let i = 0; i < 26; i++) { const u = between(u0 + 0.7, u1 - 0.7), w = between(-0.6, 0.6); f.box(u - 0.08, u + 0.08, 0.05, between(0.2, 0.42), w - 0.08, w + 0.08, [0xc02733, 0xf0bb22, 0xeeeae0][(i + k) % 3]); } solid([f.xz(u0, 1.5), f.xz(u1, 1.5), f.xz(u1, -1.5), f.xz(u0, -1.5)]); };
     for (let u = 6, k = 0; u < 84; u += 13.5, k++) bed(u, u + 10, k); for (let u = 124, k = 0; u < 196; u += 13.5, k++) bed(u, u + 10, k);
-    const lamp = (u, w) => { f.round(u, w, 0, 0.5, 0.12, 0.08, 0x23272a, 8, 'metal'); f.round(u, w, 0.5, 5.2, 0.05, 0.045, 0x23272a, 8, 'metal'); f.round(u, w, 5.2, 5.32, 0.05, 0.28, 0x23272a, 10, 'metal'); f.round(u, w, 5.14, 5.2, 0.24, 0.24, 0xf4efdc, 10); post(...f.xz(u, w), 0.14); };
+    const lamp = (u, w) => { f.round(u, w, 0, 0.5, 0.12, 0.08, 0x23272a, 8, 'metal'); f.round(u, w, 0.5, 5.2, 0.05, 0.045, 0x23272a, 8, 'metal'); f.round(u, w, 5.2, 5.32, 0.05, 0.28, 0x23272a, 10, 'metal'); f.round(u, w, 5.14, 5.2, 0.24, 0.24, 0xf4efdc, 10); post(...f.xz(u, w), 0.14); shine(f.at(u, 5.05, w)); };
     const seat = (u, w) => { const s = Math.sign(w), g = new Frame(B, ...f.xz(u, w), f.rx * -s, f.rz * -s), o = 0x4a2f25; for (const t of [-0.8, 0.8]) { g.box(t - 0.03, t + 0.03, 0, 0.44, -0.25, 0.25, 0x26292b, 'metal'); g.box(t - 0.03, t + 0.03, 0.44, 0.92, -0.3, -0.24, 0x26292b, 'metal'); } for (let i = 0; i < 4; i++) g.box(-1, 1, 0.44, 0.48, -0.22 + i * 0.12, -0.12 + i * 0.12, o); for (const y of [0.58, 0.74]) g.box(-1, 1, y, y + 0.1, -0.26, -0.22, o); solid([g.xz(-1, 0.28), g.xz(1, 0.28), g.xz(1, -0.3), g.xz(-1, -0.3)]); g.box(1.35, 1.8, 0, 1.15, -0.25, 0.2, 0x34393f, 'metal'); g.box(1.4, 1.75, 0.82, 1, 0.2, 0.21, 0x101214); post(...g.xz(1.57, 0), 0.32); };
     for (let u = 5; u < 90; u += 14) for (const s of [-1, 1]) { seat(u, s * 6.9); lamp(u + 7, s * 7.2); } for (let u = 122; u < 200; u += 14) for (const s of [-1, 1]) { seat(u, s * 5.7); lamp(u + 7, s * 6); }
     // мемориал Высоцкого: белая стена полукругом, чёрные плиты, рама и бронзовая гитара
@@ -1051,9 +1052,9 @@ export function buildSquare(scene) {
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); const web = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x23272b, transparent: true, opacity: 0.8 })); web.matrixAutoUpdate = false; scene.add(web);
   }
   // ---------- Фонари, лавки, урны, киоски ----------
-  const mast = (x, z) => { if (!free(x, z, 0.5, true)) return; const f = new Frame(B, x, z, C.rx, C.rz); f.round(0, 0, 0, 1.2, 0.17, 0.14, 0x8f979b, 8, 'metal'); f.round(0, 0, 1.2, 9, 0.11, 0.07, 0xa9b0b3, 8, 'metal'); for (const s of [-1, 1]) { f.prism([[0, 8.2], [s * 1.6, 10.2], [s * 2.6, 10.7], [s * 2.6, 10.8], [s * 1.55, 10.32], [0, 8.5]][s > 0 ? 'slice' : 'reverse'](), -0.04, 0.04, 0xa9b0b3, 'metal'); f.box(Math.min(s * 2.4, s * 3.1), Math.max(s * 2.4, s * 3.1), 10.66, 10.8, -0.13, 0.13, 0xd9dddf, 'metal'); } post(x, z, 0.2); };
+  const mast = (x, z) => { if (!free(x, z, 0.5, true)) return; const f = new Frame(B, x, z, C.rx, C.rz); f.round(0, 0, 0, 1.2, 0.17, 0.14, 0x8f979b, 8, 'metal'); f.round(0, 0, 1.2, 9, 0.11, 0.07, 0xa9b0b3, 8, 'metal'); for (const s of [-1, 1]) { f.prism([[0, 8.2], [s * 1.6, 10.2], [s * 2.6, 10.7], [s * 2.6, 10.8], [s * 1.55, 10.32], [0, 8.5]][s > 0 ? 'slice' : 'reverse'](), -0.04, 0.04, 0xa9b0b3, 'metal'); f.box(Math.min(s * 2.4, s * 3.1), Math.max(s * 2.4, s * 3.1), 10.66, 10.8, -0.13, 0.13, 0xd9dddf, 'metal'); } post(x, z, 0.2); for (const s of [-1, 1]) shine(f.at(s * 2.8, 10.5, 0)); };
   for (let u = -190; u < 140; u += 27) { mast(...C.xz(u, 49.5)); mast(...C.xz(u + 13, 80)); }
-  const lantern = (u, w) => { const [x, z] = C.xz(u, w); if (!free(x, z, 0.4, true)) return; const f = new Frame(B, x, z, C.rx, C.rz), c = 0x2b2a2a; f.round(0, 0, 0, 0.5, 0.16, 0.1, c, 8, 'metal'); f.round(0, 0, 0.5, 4.2, 0.07, 0.05, c, 8, 'metal'); f.box(-0.75, 0.75, 3.75, 3.82, -0.03, 0.03, c, 'metal'); for (const s of [-1, 1]) { f.round(s * 0.72, 0, 3.8, 4.02, 0.09, 0.2, 0xe8c58b, 8); f.round(s * 0.72, 0, 4.02, 4.22, 0.2, 0.08, 0xe8c58b, 8); } post(x, z, 0.16); };
+  const lantern = (u, w) => { const [x, z] = C.xz(u, w); if (!free(x, z, 0.4, true)) return; const f = new Frame(B, x, z, C.rx, C.rz), c = 0x2b2a2a; f.round(0, 0, 0, 0.5, 0.16, 0.1, c, 8, 'metal'); f.round(0, 0, 0.5, 4.2, 0.07, 0.05, c, 8, 'metal'); f.box(-0.75, 0.75, 3.75, 3.82, -0.03, 0.03, c, 'metal'); for (const s of [-1, 1]) { f.round(s * 0.72, 0, 3.8, 4.02, 0.09, 0.2, 0xe8c58b, 8); f.round(s * 0.72, 0, 4.02, 4.22, 0.2, 0.08, 0xe8c58b, 8); } post(x, z, 0.16); shine(f.at(0, 4.05, 0)); };
   for (const u of [-30, -17, 5, 24, 38]) lantern(u, 19.5); for (const u of [-38, -12, 12, 34]) lantern(u, 41);
   const bench = (u, w, back) => { const [x, z] = C.xz(u, w); if (!free(x, z, 1.1, true)) return; const f = new Frame(B, x, z, C.rx * back, C.rz * back), wood = 0x9a6137; for (const s of [-0.8, 0.8]) { f.box(s - 0.04, s + 0.04, 0, 0.42, -0.22, 0.24, 0x2f3336); f.box(s - 0.04, s + 0.04, 0.42, 0.9, -0.26, -0.2, 0x2f3336); } for (let i = 0; i < 4; i++) f.box(-1, 1, 0.42, 0.46, -0.2 + i * 0.115, -0.11 + i * 0.115, wood); for (const y of [0.56, 0.72]) f.box(-1, 1, y, y + 0.11, -0.24, -0.2, wood); solid([f.xz(-1, 0.25), f.xz(1, 0.25), f.xz(1, -0.25), f.xz(-1, -0.25)]); const b = f.xz(1.7, 0); new Frame(B, ...b, 1, 0).round(0, 0, 0, 0.75, 0.2, 0.25, 0x3f6f9e, 10); post(...b, 0.25); };
   for (let u = -68; u < 125; u += 8.5) { bench(u - 0.1, 48.2, 1); } for (let u = -60; u < 130; u += 17) bench(u, 83, -1); for (const u of [-14, 2, 26]) bench(u, 30, 1);
@@ -1064,7 +1065,7 @@ export function buildSquare(scene) {
   // ---------- Для игры: стены, камера, мини-карта ----------
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
   return {
-    solids, circles, trees,
+    solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
     resolve(p) {
       const R = 0.38;
       for (let pass = 0; pass < 2; pass++) for (const s of near(p.x, p.z, R)) {
