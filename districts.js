@@ -20,6 +20,7 @@ export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs
     // дома
     const tones = bam ? [0xf0f1ed, 0xe3e6e6, 0xeee9da, 0xe9ece9] : [0xd6cfbf, 0xcbc8bf, 0xd9d3c4, 0xc3c4bf], longest = (p) => { let e = null; p.forEach((b, i) => { const f = Frame.edge(B, p[(i || p.length) - 1], b); if (!e || f.len > e.len) e = f; }); return e; };
     const house = (n, flat) => {
+      if (n < 2) return; // низкие коробки убраны
       if (flat[0] === -204.1 && flat[1] === -1107.6) return; // тут теперь автошкола
       const p = pairs(flat); if (p.some(([x, z]) => { const dx = x - 935.4, dz = z + 850.3, a = -0.74 * dx + 0.67 * dz, b = -0.67 * dx - 0.74 * dz; return Math.abs(a) < 14 && b > -44 && b < 8; })) return; // тут здание с AvtoKris
       const big = n > 4, school = n === 3, mat = big ? 'panel' : n > 1 ? 'stucco' : 'house', fh = big ? 2.85 : school ? 3.6 : 3.2, h = 0.7 + n * fh + 0.4, col = big ? pick(tones) : pick([0xd9ccb4, 0xe4dcc9, 0xcfc6b4, 0xdad5cc]), v = Math.floor(rnd() * 4) / 4; solid(p, true);
