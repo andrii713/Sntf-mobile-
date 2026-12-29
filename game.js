@@ -1,8 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=22';
-import { makePeople } from './people.js?v=22';
-import { buildXmas } from './xmas.js?v=22';
+import { buildSquare } from './square.js?v=23';
+import { makePeople } from './people.js?v=23';
+import { buildXmas } from './xmas.js?v=23';
 import { makeCar, carSound } from './car.js?v=20';
 import { startAccount } from './account.js?v=20';
 import { sound } from './sound.js?v=20';
@@ -1035,13 +1035,14 @@ function footsteps() {
   }
 }
 
-// День и ночь. Круг: 8 минут день, 8 минут ночь, между ними минута сумерек. В настройках можно оставить что-то одно
-const DAY = 480, DUSK = 60, FOG_DAY = new THREE.Color(SKY), FOG_NIGHT = new THREE.Color(0x0b0e18), SUN = new THREE.Color(0xfff0dc), MOON = new THREE.Color(0x8ea8e0); let night = -1, clockAt = DAY + DUSK, timeMode = 'auto';
+// День и ночь по общим для всех часам: 2 секунды — минута в игре, сутки 48 минут. Темнеет с 17 до 18, светает с 6 до 7. В настройках можно оставить что-то одно
+const clockEl = document.querySelector('#clock'), FOG_DAY = new THREE.Color(SKY), FOG_NIGHT = new THREE.Color(0x0b0e18), SUN = new THREE.Color(0xfff0dc), MOON = new THREE.Color(0x8ea8e0); let night = -1, clockText = '', timeMode = 'auto';
 try { timeMode = localStorage.getItem('sntf-time') || 'auto'; } catch { /* память закрыта */ }
 const timeButtons = [...document.querySelectorAll('[data-time]')], showTime = () => timeButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.time === timeMode));
 for (const b of timeButtons) b.addEventListener('click', () => { timeMode = b.dataset.time; showTime(); try { localStorage.setItem('sntf-time', timeMode); } catch { /* память закрыта */ } }); showTime();
 function daylight(dt) {
-  clockAt = (clockAt + dt) % (2 * (DAY + DUSK)); const t = clockAt, auto = t < DAY ? 0 : t < DAY + DUSK ? (t - DAY) / DUSK : t < 2 * DAY + DUSK ? 1 : 1 - (t - 2 * DAY - DUSK) / DUSK;
+  const m = Math.floor(Date.now() / 2000) % 1440, h = (Date.now() / 120000) % 24, auto = h >= 18 || h < 6 ? 1 : h < 7 ? 7 - h : h < 17 ? 0 : h - 17;
+  const text = timeMode === 'auto' ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : ''; if (text !== clockText) { clockText = text; clockEl.textContent = text; }
   const goal = timeMode === 'day' ? 0 : timeMode === 'night' ? 1 : auto; const v = night < 0 ? goal : night + Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - night)); if (v === night) return; night = v;
   const k = v * v * (3 - 2 * v), mix = THREE.MathUtils.lerp; scene.backgroundIntensity = mix(1, 0.035, k); scene.environmentIntensity = mix(0.75, 0.06, k); ambient.intensity = mix(0.75, 0.24, k); sun.intensity = mix(3, 0.22, k); sun.color.copy(SUN).lerp(MOON, k); scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, k);
   const lit = plaza.materials.shopname; if (lit) { lit.emissive.set(0xffffff); lit.emissiveMap = lit.map; lit.emissiveIntensity = 0.75 * k; } xmas.night(k);
