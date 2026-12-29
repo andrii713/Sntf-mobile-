@@ -1,17 +1,17 @@
 // 8-й квартал и БАМ: улицы и дома по карте OpenStreetMap, к каждому ведёт дорога без домов. Далеко от камеры не рисуются
 import * as T from './lib/three.js';
-import DATA from './districts-data.js?v=37';
+import DATA from './districts-data.js?v=38';
 
 export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, logo }) {
   const NAMES = [['CENTRUL COMERCIAL BUM', '', '#ffffff'], ['BUM', '#c3202b', '#ffffff'], ['Linella', '#d3202c', '#ffffff'], ['FARMACIE', '#1f7a45', '#ffffff'], ['ALIMENTARA', '#27508f', '#ffffff'], ['ȘCOALĂ', '', '#5b3a2a'], ['CARTIERUL 8', '#27508f', '#ffffff'], ['BAM', '#27508f', '#ffffff']];
   M.dname = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, transparent: true, alphaTest: 0.4, side: T.DoubleSide, map: texture(layer(1024, 1024, '#fff', (c) => NAMES.forEach(([t, b, k], i) => { c.clearRect(0, i * 128, 1024, 128); if (b) { c.fillStyle = b; c.fillRect(0, i * 128, 1024, 128); } c.fillStyle = k; c.font = (i ? 'bold 96px' : 'bold 72px') + ' Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 512, i * 128 + 68, 980); })), true, true) });
   let seed = 4021; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, pick = (a) => a[Math.floor(rnd() * a.length)];
-  return DATA.map((D) => {
+  return DATA.flatMap((D) => {
     const group = new T.Group(); scene.add(group); const [cx, cz] = D.c, bam = D.key === 'bam', B = new Builder(M, (x, z) => D.key + Math.floor(x / 160) + '_' + Math.floor(z / 160));
     const name = (f, i, u0, u1, y0, y1, w) => { const k = Math.min(0.5, (u1 - u0) / (y1 - y0) / 16), a = 1 - (i + 0.98) / 8, b = 1 - (i + 0.02) / 8; B.quad('dname', [f.at(u0, y0, w), f.at(u1, y0, w), f.at(u1, y1, w), f.at(u0, y1, w)], [[0.5 - k, a], [0.5 + k, a], [0.5 + k, b], [0.5 - k, b]], 0xffffff); };
     const glass = (f, u0, u1, y0, y1, w, n, bar = 0xd8dcdc, tone = 0x3f5563) => { f.box(u0, u1, y0, y1, w - 0.1, w, tone, 'metal'); for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; f.box(u - 0.05, u + 0.05, y0, y1, w, w + 0.08, bar); } };
     // земля и дороги
-    const s = D.r + 60; B.flat('grass', [[cx - s, cz - s], [cx + s, cz - s], [cx + s, cz + s], [cx - s, cz + s]], 0, 0xffffff, 0.35);
+    { const p = pairs(D.poly), x = p.map((q) => q[0]), z = p.map((q) => q[1]), s = 60, a = Math.min(...x) - s, b = Math.max(...x) + s, c = Math.min(...z) - s, e = Math.max(...z) + s; for (let u = a; u < b; u += 200) for (let w = c; w < e; w += 200) { const u1 = Math.min(b, u + 200), w1 = Math.min(e, w + 200); if (bam && u + 100 > -300 && w + 100 > -860) continue; B.flat('grass', [[u, w], [u1, w], [u1, w1], [u, w1]], 0, 0xffffff, 0.35); } }
     { const [ax, az, bx, bz] = D.link, f = Frame.edge(B, [ax, az], [bx, bz]), l = f.len / 2; B.flat('grass', [f.xz(-l + 26, -48), f.xz(l, -48), f.xz(l, 48), f.xz(-l + 26, 48)], 0, 0xffffff, 0.35); }
     const mine = D.roads.map(([kind, w, f]) => ({ kind, w, line: pairs(f) })); ribbons(B, mine); roads.push(...mine);
     const near = (x, z, skip) => { let best = null; for (const r of mine) { if (r === skip || r.w < 6) continue; for (let i = 1; i < r.line.length; i++) { const a = r.line[i - 1], b = r.line[i], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))), qx = a[0] + ex * t, qz = a[1] + ez * t, d = Math.hypot(x - qx, z - qz) - r.w / 2; if (!best || d < best.d) best = { d, x: qx, z: qz }; } } return best; };
@@ -61,6 +61,6 @@ export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs
     // щит с названием района при въезде и ограждения там, где улица кончается
     { const [ax, az, bx, bz] = D.link, f = Frame.edge(B, [ax, az], [bx, bz]), q = new Frame(B, ...f.xz(f.len / 2 - 25, 8.6), -f.nx, -f.nz), i = bam ? 7 : 6; for (const g of [q, new Frame(B, q.x, q.z, f.nx, f.nz)]) name(g, i, -2.6, 2.6, 2, 3.2, 0.07); q.box(-2.7, 2.7, 1.9, 3.3, -0.05, 0.05, 0x27508f); for (const u of [-2.2, 2.2]) { q.round(u, 0, 0, 1.9, 0.06, 0.06, 0x9aa1a5, 6, 'metal'); post(...q.xz(u, 0), 0.12); } }
     for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 3, z + uz * 3, -uz, ux), L = w / 2 + 2; for (let u = -L; u < L - 0.1; u += 2.2) { const e = Math.min(L, u + 2.1); f.prism([[u, 0], [e, 0], [e, 0.3], [u, 0.3]], -0.32, 0.32, 0xb9b7b0); for (let k = 0, q = u; q < e - 0.05; k++, q += 0.42) f.box(q, Math.min(e, q + 0.42), 0.3, 0.95, -0.14, 0.14, k % 2 ? 0xf0efea : 0xc4262e); } solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
-    B.build(group); return { group, x: cx, z: cz, r: D.r };
+    B.build(group); return group.children.map((m) => { m.geometry.computeBoundingSphere(); const q = m.geometry.boundingSphere; return { m, x: q.center.x, z: q.center.z, r: q.radius }; });
   });
 }
