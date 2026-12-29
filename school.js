@@ -4,7 +4,7 @@ import * as T from './lib/three.js';
 
 const SCHOOLS = [
   { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
-  { name: 'AvtoKris', color: '#1c4fa8', wall: [946.1, -849.95], n: [0.707, -0.707], poly: [1122, -686, Math.PI / 2], gate: [1008, -770], way: [[1034, -975], [761, -520], [1083, -603], [762, -548], [816, -800]] }
+  { name: 'AvtoKris', color: '#1c4fa8', wall: [935.4, -850.3], n: [-0.67, -0.74], poly: [1122, -686, Math.PI / 2], gate: [1008, -770], way: [[1034, -975], [761, -520], [1083, -603], [762, -548], [816, -800]] }
 ];
 const mat = (color, extra) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
 const flatMat = (color, extra) => new T.MeshBasicMaterial({ color, side: T.DoubleSide, ...extra });
@@ -32,12 +32,14 @@ function house(scene, plaza, S) {
     box(1.8, 0.12, 2, 9.9, 3.55, -4, 0x8a8f93); for (let i = 0; i < 14; i++) box(1.5, 0.1, 0.36, 9.9, 3.4 - i * 0.24, -2.85 + i * 0.3, 0x8a8f93);
     for (let i = 0; i < 6; i++) box(0.08, 1, 0.08, 10.75, 4.05 - Math.max(0, i - 1) * 0.8, -4.8 + i * 1.1, 0xb9bec2);
     solid(-9.1, 10.8, -11.1, -1.9);
-  } else { // большая стеклянная школа: три этажа стекла, навес, флаги
-    box(17, 8.4, 9, 0, 4.2, -7.5, 0x2f6f9e, 0x10283c); for (let x = -8.5; x <= 8.6; x += 1.7) box(0.12, 8.4, 0.12, x, 4.2, -2.96, 0xe9eef2); for (let y = 0; y <= 8.5; y += 2.8) box(17.3, 0.22, 9.3, 0, y + 0.05, -7.5, 0xe9eef2);
-    box(17.8, 0.9, 9.8, 0, 9, -7.5, 0x1c4fa8); sign(board(14, 1.9, '#1c4fa8', '#ffffff', ['AVTO KRIS', 'ȘCOALA AUTO · CATEGORIA B'], 0.8), 0, 10.4, -2.55);
-    box(7, 0.25, 2.6, 0, 3.1, -1.8, 0xe2342b); for (const x of [-3.3, 3.3]) box(0.16, 3, 0.16, x, 1.5, -0.7, 0xd7dce0); box(2.4, 2.7, 0.2, 0, 1.35, -2.9, 0x0e1c28, 0x221c0a);
-    for (const x of [-9.6, 9.6]) { box(0.14, 7, 0.14, x, 3.5, -1, 0xd7dce0); box(1.5, 0.9, 0.05, x + 0.8, 6.4, -1, x < 0 ? 0x1c4fa8 : 0xe2342b); }
-    solid(-8.6, 8.6, -12.1, -2.9);
+  } else { // длинное светлое здание (Local 50) по настоящему адресу, AvtoKris — вход с торца от дороги
+    box(22, 6.6, 40, 0, 3.3, -20, 0xe6e2d8); box(22.5, 0.35, 40.5, 0, 6.75, -20, 0x9da3a7); box(12, 0.8, 40.6, 0, 7.3, -20, 0xb6bbbe); box(22.1, 0.7, 40.1, 0, 0.35, -20, 0x8b867d);
+    for (const x of [-11.05, 11.05]) for (let z = -4; z >= -36; z -= 4) box(0.12, 1.7, 2.2, x, 2.6, z, 0x243746, 0x0c1822);
+    for (const x of [-8.2, -5, 5, 8.2]) box(2.4, 2, 0.12, x, 2.1, 0.04, 0x243746, 0x0c1822);
+    box(2.6, 2.8, 0.16, 0, 1.4, 0.06, 0x0e1c28, 0x221c0a); box(6, 0.22, 2, 0, 3.15, 1, 0xe2342b); for (const x of [-2.8, 2.8]) box(0.14, 3.1, 0.14, x, 1.55, 1.85, 0xd7dce0);
+    sign(board(13, 1.9, '#1c4fa8', '#ffffff', ['AVTO KRIS', 'ȘCOALA AUTO · CATEGORIA B'], 0.8), 0, 4.9, 0.1);
+    const l = board(6, 1.2, '#1f7a3d', '#ffffff', ['LOCAL 50'], 0.8); l.rotation.y = -Math.PI / 2; sign(l, -11.15, 4.9, -12);
+    solid(-11, 11, -40, 0);
   }
 }
 
