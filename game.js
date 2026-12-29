@@ -446,7 +446,7 @@ let money = 50;
 function earn(sum) {
   money += sum;
   moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей';
-  gainEl.textContent = '+' + sum + ' лей';
+  gainEl.textContent = (sum < 0 ? '−' : '+') + Math.abs(sum) + ' лей';
   gainEl.classList.remove('show'); void gainEl.offsetWidth; gainEl.classList.add('show');
 }
 function hurtHero(dx, dz) {
