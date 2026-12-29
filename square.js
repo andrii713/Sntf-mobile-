@@ -1066,6 +1066,7 @@ export function buildSquare(scene) {
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
   return {
     solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
+    places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2]],
     resolve(p) {
       const R = 0.38;
       for (let pass = 0; pass < 2; pass++) for (const s of near(p.x, p.z, R)) {
@@ -1084,14 +1085,14 @@ export function buildSquare(scene) {
       });
       return Math.max(0.1, free);
     },
-    draw(ctx, k, x, z) { // мини-карта: только то, что рядом с героем
+    draw(ctx, k, x, z, R = 60) { // мини-карта: только то, что рядом с героем
       const path = (p, open) => { ctx.beginPath(); p.forEach((q, i) => i ? ctx.lineTo(q[0] * k, q[1] * k) : ctx.moveTo(q[0] * k, q[1] * k)); if (!open) ctx.closePath(); };
-      const far = (p) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } return x < a - 60 || x > b + 60 || z < c - 60 || z > d + 60; };
+      const far = (p) => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const q of p) { a = Math.min(a, q[0]); b = Math.max(b, q[0]); c = Math.min(c, q[1]); d = Math.max(d, q[1]); } return x < a - R || x > b + R || z < c - R || z > d + R; };
       for (const a of areas) if (a.kind === 'grass' && !far(a.poly)) { path(a.poly); ctx.fillStyle = '#4c6b45'; ctx.fill(); }
       ctx.lineJoin = 'round';
       for (const r of roads) if (!far(r.line)) { path(r.line, true); ctx.strokeStyle = r.kind === 'pedestrian' ? '#8f8a80' : /foot|path|steps/.test(r.kind) ? '#6f7178' : '#30333a'; ctx.lineWidth = r.w * k; ctx.stroke(); }
       path(square); ctx.fillStyle = '#a39c90'; ctx.fill(); path(pool); ctx.fillStyle = '#4c9ac2'; ctx.fill();
-      for (const s of solids) if (s.big && x > s.box[0] - 60 && x < s.box[1] + 60 && z > s.box[2] - 60 && z < s.box[3] + 60) { path(s.poly); ctx.fillStyle = '#d3d7da'; ctx.fill(); }
+      for (const s of solids) if (s.big && x > s.box[0] - R && x < s.box[1] + R && z > s.box[2] - R && z < s.box[3] + R) { path(s.poly); ctx.fillStyle = '#d3d7da'; ctx.fill(); }
     }
   };
 }

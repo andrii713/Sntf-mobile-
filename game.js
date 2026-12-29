@@ -1,8 +1,9 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=23';
+import { buildSquare } from './square.js?v=24';
 import { makePeople } from './people.js?v=23';
 import { buildXmas } from './xmas.js?v=23';
+import { bigMap } from './map.js?v=24';
 import { makeCar, carSound } from './car.js?v=20';
 import { startAccount } from './account.js?v=20';
 import { sound } from './sound.js?v=20';
@@ -949,6 +950,7 @@ function update(dt) {
 
 // Мини-карта: площадь сверху, рамка показывает край
 const map = document.querySelector('#map').getContext('2d');
+const cityMap = bigMap({ plaza, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, k = 3; // точек на метр
   map.setTransform(1, 0, 0, 1, 0, 0);
@@ -1068,6 +1070,7 @@ renderer.setAnimationLoop((now) => {
   if (pick) pickCamera(); else if (!driving) footsteps();
   daylight(dt); xmas.update(dt, hero.position.x, hero.position.z, canvas.height);
   plaza.trees(camera, hero.position.x, hero.position.z);
+  if (cityMap.open) return; // под картой город не рисуется
   renderer.render(scene, camera);
   drawMap();
 });
