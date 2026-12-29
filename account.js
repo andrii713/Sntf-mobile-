@@ -12,12 +12,12 @@ export function startAccount(game) { // game: get() — что сохранит�
   const say = (t) => { note.textContent = t; $('#account-note').textContent = t; };
   let waiting = false; try { waiting = Boolean(localStorage.getItem('sntf-mobile-auth')) || new URLSearchParams(location.search).has('code'); } catch { /* память закрыта */ } // уже входил: кнопки не мелькают
   const me = $('#me'), hello = () => {
-    const known = Boolean(user && nick); me.hidden = true; if (known) { $('#hello').textContent = nick; $('#face').textContent = [...nick][0].toUpperCase(); }
+    const known = Boolean(user && nick); me.hidden = true; $('#leave').hidden = !user || waiting; if (known) { $('#hello').textContent = nick; $('#face').textContent = [...nick][0].toUpperCase(); }
     play.lastElementChild.textContent = waiting ? 'Вхожу…' : 'Играть'; play.disabled = waiting;
   };
   const show = () => {
     who.textContent = user ? nick || 'без ника' : 'гость'; hello();
-    if (user || waiting) choosing = false; for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle || !choosing && start.contains(b); mail.hidden = !choosing; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; play.hidden = !form.hidden || choosing;
+    if (user || waiting) choosing = false; for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle || !choosing && start.contains(b); mail.hidden = !choosing; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; if (!form.hidden) $('#leave').hidden = true; play.hidden = !form.hidden || choosing;
   };
   const letters = (v) => { v = v.replace(/[^A-Za-zА-Яа-яЁёЇїІіЄєҐґĂăÂâÎîȘșȚțŞşŢţ]/g, ''); return v.charAt(0).toUpperCase() + v.slice(1); };
   const clean = (n) => n.split('_').map(letters).join('_');
@@ -55,7 +55,7 @@ export function startAccount(game) { // game: get() — что сохранит�
   const any = (a) => a[Math.floor(Math.random() * a.length)];
   $('#dice').addEventListener('click', () => { nameIn.value = any(first); lastIn.value = any(last); preview(); });
   for (const el of [nameIn, lastIn]) el.addEventListener('input', () => { if (el === nameIn && /[_ ]$/.test(el.value) && letters(el.value).length > 1) lastIn.focus(); const v = letters(el.value); if (v !== el.value) el.value = v; preview(); });
-  $('#switch').addEventListener('click', () => out.click());
+  $('#switch').addEventListener('click', () => out.click()); $('#leave').addEventListener('click', () => { $('#leave').disabled = play.disabled = true; $('#leave').textContent = 'Выхожу…'; out.click(); });
   const go = () => { // нет персонажа: сначала выбор, потом город. Переходы через темноту
     if (playing) return; playing = true; const shade = $('#shade'), dark = (then) => { shade.style.zIndex = 56; shade.classList.add('on'); setTimeout(() => { then(); shade.classList.remove('on'); }, 720); };
     const town = () => dark(() => { start.hidden = true; $('#game').classList.remove('menu-open'); game.begin(); });
