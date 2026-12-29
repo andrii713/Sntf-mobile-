@@ -40,7 +40,7 @@ export function startAccount(game) { // game: get() — что сохранит�
   });
   for (const b of google) b.addEventListener('click', async () => {
     if (inApp) { say('Здесь Google не пускает. Нажми ⋮ и выбери «Открыть в браузере», потом войди.'); return; }
-    await save(true); say('Открываю Google…'); const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }); if (error) say('Не получилось войти');
+    say('Открываю Google…'); for (let i = 0; !sb && i < 40; i++) await new Promise((ok) => setTimeout(ok, 250)); if (!sb) { say('Нет связи, попробуй ещё раз'); return; } await save(true); const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }); if (error) say('Не получилось войти');
   });
   const names = ['Bujor', 'Raut', 'Balti', 'Soroca', 'Codru', 'Placinta', 'Mamaliga', 'Vulpe', 'Lup', 'Zimbru', 'Nistru', 'Haiduc'];
   $('#dice').addEventListener('click', () => { nickIn.value = names[Math.floor(Math.random() * names.length)] + Math.floor(10 + Math.random() * 990); });
