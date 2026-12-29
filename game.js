@@ -3,7 +3,7 @@ import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js';
 import { makePeople } from './people.js';
 import { makeCar, carSound } from './car.js';
-import { startAccount } from './account.js?v=18';
+import { startAccount } from './account.js?v=19';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -162,7 +162,7 @@ async function wear(id) { // надеть тело персонажа на ге�
 // Управление: клавиатура, кнопки и джойстик
 const keys = {};
 const CODES = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyF: 'hit', KeyC: 'crouch', KeyE: 'ride', KeyH: 'horn', KeyL: 'lights' };
-addEventListener('keydown', (e) => { if (CODES[e.code]) { if (!e.repeat && !keys[CODES[e.code]]) pressAction(CODES[e.code]); keys[CODES[e.code]] = true; e.preventDefault(); } });
+addEventListener('keydown', (e) => { if (e.target.matches?.('input')) return; if (CODES[e.code]) { if (!e.repeat && !keys[CODES[e.code]]) pressAction(CODES[e.code]); keys[CODES[e.code]] = true; e.preventDefault(); } });
 addEventListener('keyup', (e) => { if (CODES[e.code]) keys[CODES[e.code]] = false; });
 const buttons = document.querySelectorAll('[data-key]');
 // Стрелки и педали: палец можно перевести с одной на другую, не отрывая

@@ -7,7 +7,7 @@ const store = { get() { try { return JSON.parse(localStorage.getItem(LOCAL)) || 
 const inApp = /TikTok|musical_ly|Bytedance|trill|Instagram|FBAN|FBAV|Telegram|; wv\)/i.test(navigator.userAgent); // Google не пускает из встроенных браузеров
 
 export function startAccount(game) { // game: get() — что сохранить, set(s) — восстановить
-  const start = $('#start'), note = $('#start-note'), google = [...document.querySelectorAll('.google')], play = $('#play'), mail = $('.mail'), form = $('#nickform'), nameIn = $('#name1'), lastIn = $('#name2'), who = $('#who'), out = $('#signout'), del = $('#delete');
+  const start = $('#start'), note = $('#start-note'), google = [...document.querySelectorAll('.google')], play = $('#play'), mail = $('.mail'), who = $('#who'), out = $('#signout'), del = $('#delete');
   let sb = null, user = null, nick = '', playing = false, sent = '', busy = false, canGoogle = true, choosing = false, offline = false;
   const say = (t) => { note.textContent = t; $('#account-note').textContent = t; };
   let waiting = false; try { waiting = Boolean(localStorage.getItem('sntf-mobile-auth')) || new URLSearchParams(location.search).has('code'); } catch { /* память закрыта */ } // уже входил: кнопки не мелькают
@@ -17,12 +17,18 @@ export function startAccount(game) { // game: get() — что сохранит�
   };
   const show = () => {
     who.textContent = user ? nick || 'без ника' : 'гость'; hello();
-    if (user || waiting) choosing = false; for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle || !choosing && start.contains(b); mail.hidden = !choosing; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; if (!form.hidden) $('#leave').hidden = true; play.hidden = !form.hidden || choosing;
+    if (user || waiting) choosing = false; for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle || !choosing && start.contains(b); mail.hidden = !choosing; out.hidden = del.hidden = !user; const naming = Boolean(user) && !nick && !waiting; if (naming) { $('#leave').hidden = true; if (kind !== 'name') { mode('name'); box.hidden = false; } } play.hidden = naming || choosing;
   };
   const letters = (v) => { v = v.replace(/[^A-Za-zА-Яа-яЁёЇїІіЄєҐґĂăÂâÎîȘșȚțŞşŢţ]/g, ''); return v.charAt(0).toUpperCase() + v.slice(1); };
   const clean = (n) => n.split('_').map(letters).join('_');
-  const NAME = /^[^_]{2,12}_[^_]{2,14}$/, full = () => `${letters(nameIn.value)}_${letters(lastIn.value)}`;
-  const preview = () => { const n = full(); say(NAME.test(n) ? `В игре: ${n}` : 'Придумай имя и фамилию, например Andrei_Rusu'); };
+  const NAME = /^[^_]{2,12}_[^_]{2,14}$/, box = $('#mailbox'), mnote = $('#mailnote'), mgo = $('#mailgo'), pass = $('#pass'), m1 = $('#m1'), m2 = $('#m2'), tell = (t) => { mnote.textContent = t; }, full = () => `${letters(m1.value)}_${letters(m2.value)}`;
+  let kind = ''; const REMEMBER = 'Запомни пароль: восстановить его нельзя';
+  const mode = (k) => { // new: регистрация, in: вход, name: имя после Google
+    kind = k; const isNew = k === 'new', name = k === 'name'; $('#tabnew').setAttribute('aria-pressed', isNew); $('#tabin').setAttribute('aria-pressed', k === 'in');
+    $('#tabnew').hidden = $('#tabin').hidden = $('#mailpass').hidden = name; $('#mailtitle').hidden = !name; $('#dice').hidden = k === 'in'; $('#mailclose').setAttribute('aria-label', name ? 'Выйти из профиля' : 'Закрыть');
+    mgo.textContent = name ? 'Готово' : isNew ? 'Создать аккаунт' : 'Войти'; pass.placeholder = isNew ? 'Пароль, от 8 знаков' : 'Пароль'; pass.autocomplete = isNew ? 'new-password' : 'current-password'; if (name) preview(); else tell(isNew ? REMEMBER : '');
+  };
+  const preview = () => { const n = full(); if (kind === 'name') tell(NAME.test(n) ? `В игре: ${n}` : 'Придумай имя и фамилию, например Andrei_Rusu'); };
   const save = async (now) => {
     if (!playing) return; const s = game.get(); if (!s) return; const text = JSON.stringify(s);
     store.set({ uid: user?.id ?? null, at: Date.now(), s }); if (!user || !nick || text === sent || busy && !now) return;
@@ -36,44 +42,45 @@ export function startAccount(game) { // game: get() — что сохранит�
     else { // имя из регистрации
       const n = user.user_metadata?.nick; let busyName = false;
       if (NAME.test(n || '') && clean(n) === n) { const { error: e } = await sb.from('players').insert({ id: user.id, nick: n, save: game.get() ?? {} }); if (!e) { nick = n; say('Готово, теперь всё сохраняется'); } else busyName = true; }
-      if (!nick) { if (busyName) say(`${n} уже занят, поменяй имя или фамилию`); else preview(); }
+      if (!nick) { show(); mode('name'); box.hidden = false; if (busyName) tell(`${n} уже занято, поменяй имя или фамилию`); }
     }
     show();
   };
-  form.addEventListener('submit', async (e) => {
-    e.preventDefault(); const n = full(); if (nick || !NAME.test(n)) { say('Имя и фамилия: только буквы, от 2 в каждом'); return; } $('#save').disabled = true;
-    const { error } = await sb.from('players').insert({ id: user.id, nick: n, save: game.get() ?? {} });
-    $('#save').disabled = false;
-    if (error) { say(error.code === '23505' ? `${n} уже занят, поменяй имя или фамилию` : 'Не получилось, попробуй ещё раз'); return; }
-    nick = n; nameIn.blur(); lastIn.blur(); say('Готово, теперь всё сохраняется'); show(); go();
-  });
   for (const b of google) b.addEventListener('click', async () => {
     if (inApp) { say('Здесь Google не пускает. Нажми ⋮ и выбери «Открыть в браузере», потом войди.'); return; }
     say('Открываю Google…'); for (let i = 0; !sb && i < 40; i++) await new Promise((ok) => setTimeout(ok, 250)); if (!sb) { say('Нет связи, попробуй ещё раз'); return; } await save(true); const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname, queryParams: { prompt: 'select_account' } } }); if (error) say('Не получилось войти');
   });
   const first = ['Andrei', 'Ion', 'Mihai', 'Vasile', 'Nicu', 'Dorin', 'Sergiu', 'Radu', 'Artur', 'Denis', 'Maria', 'Ana', 'Cristina', 'Doina', 'Elena', 'Nadia'], last = ['Rusu', 'Ceban', 'Munteanu', 'Popescu', 'Moraru', 'Lungu', 'Cojocaru', 'Botnaru', 'Ursu', 'Bujor', 'Codreanu', 'Balan'];
   const any = (a) => a[Math.floor(Math.random() * a.length)];
-  $('#dice').addEventListener('click', () => { nameIn.value = any(first); lastIn.value = any(last); preview(); });
-  for (const el of [nameIn, lastIn]) el.addEventListener('input', () => { if (el === nameIn && /[_ ]$/.test(el.value) && letters(el.value).length > 1) lastIn.focus(); const v = letters(el.value); if (v !== el.value) el.value = v; preview(); });
+  $('#dice').addEventListener('click', () => { m1.value = any(first); m2.value = any(last); preview(); });
   $('#switch').addEventListener('click', () => out.click()); $('#leave').addEventListener('click', () => { $('#leave').disabled = play.disabled = true; $('#leave').textContent = 'Выхожу…'; out.click(); });
+  const wide = async () => { // на телефоне: во весь экран и боком, тогда клавиатура тоже встаёт боком. Где нельзя, остаётся как есть
+    if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement) return;
+    try { await document.documentElement.requestFullscreen({ navigationUI: 'hide' }); await screen.orientation.lock('landscape'); } catch { /* браузер не разрешил */ }
+  };
   const go = () => { // нет персонажа: сначала выбор, потом город. Переходы через темноту
     if (playing) return; playing = true; const shade = $('#shade'), dark = (then) => { shade.style.zIndex = 56; shade.classList.add('on'); setTimeout(() => { then(); shade.classList.remove('on'); }, 720); };
     const town = () => dark(() => { start.hidden = true; $('#game').classList.remove('menu-open'); game.begin(); });
     if (game.person()) town(); else dark(() => { start.hidden = true; game.pick(() => { game.begin(); save(true); }); });
   };
-  play.addEventListener('click', () => { if (user && nick || offline) return go(); choosing = true; say('Выбери, как зайти'); show(); });
+  play.addEventListener('click', () => { wide(); if (user && nick || offline) return go(); choosing = true; say('Выбери, как зайти'); show(); });
   // Имя, фамилия и пароль
-  const box = $('#mailbox'), mnote = $('#mailnote'), mgo = $('#mailgo'), pass = $('#pass'), m1 = $('#m1'), m2 = $('#m2'); let isNew = true; const REMEMBER = 'Запомни пароль: восстановить его нельзя'; mnote.textContent = REMEMBER;
   const login = async (n) => { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(n.toLowerCase())); return [...new Uint8Array(h)].slice(0, 20).map((b) => b.toString(16).padStart(2, '0')).join('') + '@players.sntf.store'; }; // базе нужен адрес, поэтому он собирается из имени, писем туда нет
-  const mode = (n) => { isNew = n; $('#tabnew').setAttribute('aria-pressed', n); $('#tabin').setAttribute('aria-pressed', !n); mgo.textContent = n ? 'Создать аккаунт' : 'Войти'; pass.placeholder = n ? 'Пароль, от 8 знаков' : 'Пароль'; pass.autocomplete = n ? 'new-password' : 'current-password'; mnote.textContent = n ? REMEMBER : ''; };
-  mail.addEventListener('click', () => { box.hidden = false; }); $('#mailclose').addEventListener('click', () => { box.hidden = true; });
-  $('#tabnew').addEventListener('click', () => mode(true)); $('#tabin').addEventListener('click', () => mode(false));
+  mode('new'); mail.addEventListener('click', () => { box.hidden = false; }); $('#mailclose').addEventListener('click', () => { if (kind === 'name') out.click(); else box.hidden = true; });
+  { let off = 0; const f = $('#mailform'); f.addEventListener('focusin', (e) => { clearTimeout(off); if (e.target.matches('input')) box.classList.add('typing'); }); f.addEventListener('focusout', () => { off = setTimeout(() => { if (!f.contains(document.activeElement)) box.classList.remove('typing'); }, 400); }); }
+  $('#tabnew').addEventListener('click', () => mode('new')); $('#tabin').addEventListener('click', () => mode('in'));
   $('#eye').addEventListener('click', () => { const on = pass.type === 'password'; pass.type = on ? 'text' : 'password'; $('#eye').textContent = on ? 'Скрыть' : 'Показать'; $('#eye').setAttribute('aria-pressed', on); });
-  for (const el of [m1, m2]) el.addEventListener('input', () => { if (el === m1 && /[_ ]$/.test(el.value) && letters(el.value).length > 1) m2.focus(); const v = letters(el.value); if (v !== el.value) el.value = v; });
+  for (const el of [m1, m2]) el.addEventListener('input', () => { if (el === m1 && /[_ ]$/.test(el.value) && letters(el.value).length > 1) m2.focus(); const v = letters(el.value); if (v !== el.value) el.value = v; preview(); });
   const SOON = 'Вход по имени ещё не включён, войди через Google', WHY = { invalid_credentials: 'Имя или пароль не подходят', user_already_exists: 'Это имя уже занято. Если оно твоё, нажми «Вход»', email_exists: 'Это имя уже занято. Если оно твоё, нажми «Вход»', email_not_confirmed: SOON, email_address_not_authorized: SOON, email_address_invalid: SOON, over_email_send_rate_limit: SOON, weak_password: 'Пароль слишком простой, придумай другой', over_request_rate_limit: 'Слишком много попыток, подожди минуту' };
   $('#mailform').addEventListener('submit', async (e) => {
-    e.preventDefault(); if (mgo.disabled) return; const tell = (t) => { mnote.textContent = t; }, n = `${letters(m1.value)}_${letters(m2.value)}`, password = pass.value;
+    e.preventDefault(); if (mgo.disabled) return; const isNew = kind === 'new', n = full(), password = pass.value;
     if (!NAME.test(n)) return tell('Напиши имя и фамилию, только буквы, от 2 в каждом');
+    if (kind === 'name') { // вошёл через Google, осталось имя
+      if (!user || nick) return; mgo.disabled = true; wide(); tell('Секунду…');
+      const { error } = await sb.from('players').insert({ id: user.id, nick: n, save: game.get() ?? {} }); mgo.disabled = false;
+      if (error) return tell(error.code === '23505' ? `${n} уже занято, поменяй имя или фамилию` : 'Не получилось, попробуй ещё раз');
+      nick = n; document.activeElement?.blur(); box.hidden = true; say('Готово, теперь всё сохраняется'); show(); return go();
+    }
     if (password.length < (isNew ? 8 : 1)) return tell(isNew ? 'Пароль должен быть от 8 знаков' : 'Напиши пароль');
     mgo.disabled = true; tell('Секунду…');
     try {
@@ -83,7 +90,7 @@ export function startAccount(game) { // game: get() — что сохранит�
       const { data, error } = isNew ? await sb.auth.signUp({ email: address, password, options: { data: { nick: n } } }) : await sb.auth.signInWithPassword({ email: address, password });
       if (error) tell(WHY[error.code] || 'Не получилось, попробуй ещё раз');
       else if (!data.session) tell(SOON);
-      else { user = data.user; pass.value = ''; document.activeElement?.blur(); await enter(); box.hidden = true; if (nick) go(); }
+      else { user = data.user; pass.value = ''; document.activeElement?.blur(); await enter(); if (nick) { box.hidden = true; go(); } }
     } catch { tell('Нет связи, попробуй ещё раз'); }
     mgo.disabled = false;
   });
