@@ -177,11 +177,11 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
 }
 
 // Звук мотора и шин собирается в браузере, файлов нет. Мотор — запись вспышек четырёх цилиндров по кругу
-export function carSound(car) {
-  const LOOP = 1200, IDLE = 640, MAX = 3300; let ctx = null, on = false, horn = null, gear = 0, rpm = IDLE, engine, filter, power, tire, tone, master;
+export function carSound(car, volume = () => 1) {
+  const LOOP = 1200, IDLE = 640, MAX = 3300; let ctx = null, on = false, horn = null, gear = 0, rpm = IDLE, engine, filter, power, tire, tone, master, out;
   const noise = (sec) => { const b = ctx.createBuffer(1, ctx.sampleRate * sec, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; return b; };
   function build() {
-    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0; master.connect(ctx.destination);
+    ctx = new AudioContext(); master = ctx.createGain(); master.gain.value = 0; out = ctx.createGain(); out.gain.value = volume(); master.connect(out).connect(ctx.destination);
     const rate = ctx.sampleRate, gap = rate * 60 / (LOOP * 2), buffer = ctx.createBuffer(1, Math.round(64 * gap), rate), d = buffer.getChannelData(0), level = [1, 0.78, 0.92, 0.7], late = [0, 0.05, -0.03, 0.06];
     for (let i = 0; i < 64; i++) {
       const start = Math.round((i + late[i % 4] + (Math.random() - 0.5) * 0.04) * gap), k = level[i % 4] * (0.88 + Math.random() * 0.24);
@@ -195,6 +195,7 @@ export function carSound(car) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (on) ctx.resume(); });
   }
   return {
+    level() { if (ctx) out.gain.setTargetAtTime(volume(), ctx.currentTime, 0.05); },
     start() { try { if (!ctx) build(); on = true; ctx.resume(); master.gain.setTargetAtTime(0.4, ctx.currentTime, 0.15); } catch (e) { console.warn(e); } },
     revs: 0,
     horn(press) { // двухтоновый сигнал

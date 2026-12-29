@@ -2,8 +2,9 @@
 import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js';
 import { makePeople } from './people.js';
-import { makeCar, carSound } from './car.js';
-import { startAccount } from './account.js?v=19';
+import { makeCar, carSound } from './car.js?v=20';
+import { startAccount } from './account.js?v=20';
+import { sound } from './sound.js?v=20';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -88,7 +89,7 @@ scene.add(sun, sun.target);
 // Площадь Василе Александри в Бельцах
 const plaza = buildSquare(scene);
 const people = makePeople(scene, plaza);
-const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car); // ВАЗ 2107 рядом с местом старта
+const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
 let driving = false, lookAway = 0, driveYaw = 0;
 const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру
 
@@ -286,16 +287,15 @@ const boxerLayers = (name) => [dummy.legs[name], dummy.upper[name], dummy.upper[
 const boxerRestart = (name, time) => boxerLayers(name).forEach((a) => { a.reset().play(); a.time = time; });
 function boxerAct(act) { dummy.act = act; dummy.actTime = 0; dummy.move = null; }
 
-// Глухой звук удара, без файлов
-let audio = null;
+// Удар: запись плюс низкий толчок
 function thud(power) {
   try {
-    audio ??= new (window.AudioContext || window.webkitAudioContext)();
-    if (audio.state === 'suspended') audio.resume();
+    const audio = sound.ctx; if (!audio || audio.state !== 'running') return;
+    sound.play(power > 0.5 ? 'hit' : 'soft', 0.35 + power * 0.5);
     const t = audio.currentTime, out = audio.createGain();
     out.gain.setValueAtTime(0.5 * power, t);
     out.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
-    out.connect(audio.destination);
+    out.connect(sound.fx);
     const o = audio.createOscillator();
     o.frequency.setValueAtTime(150, t);
     o.frequency.exponentialRampToValueAtTime(45, t + 0.16);
@@ -604,7 +604,7 @@ function nextPunch() {
   setCrouch(false);
   punch.hand = hand; punch.active = true; punch.guard = GUARD_TIME; punch.landed = false; punch.early = 0;
   punch.wait = 0.45; // не дольше этого ждать, пока герой подойдёт вплотную
-  restart(PUNCH[hand].clip, PUNCH[hand].start);
+  restart(PUNCH[hand].clip, PUNCH[hand].start); sound.play('swish', /^[KS]/.test(hand) ? 0.5 : 0.3, /^[KS]/.test(hand) ? 0.85 : 1.15);
 }
 function pressAction(key) {
   if (key === 'ride') return ride();
@@ -730,10 +730,10 @@ function ride() {
       if (Math.hypot(spot.x - x, spot.z - z) < 0.3) break;
     }
     standUp(); hero.position.copy(spot); hero.rotation.y = car.heading; heading = car.heading; speed = 0;
-    driving = car.driven = false; motor.stop(); zoom = VIEWS[view];
+    driving = car.driven = false; motor.stop(); zoom = VIEWS[view]; sound.play('dooropen', 0.8); setTimeout(() => sound.play('doorclose', 0.8), 650);
   } else {
     if (!canRide()) return;
-    setCrouch(false); punch.guard = 0; driving = car.driven = true; sitDown(); motor.start(); lookAway = 0; pitch = 0.22; dist = 4;
+    setCrouch(false); punch.guard = 0; driving = car.driven = true; sitDown(); motor.start(); sound.play('doorclose', 0.9); lookAway = 0; pitch = 0.22; dist = 4;
   }
   dropStick(); for (const k in keys) keys[k] = false;
   gameEl.classList.toggle('driving', driving);
@@ -976,7 +976,7 @@ function drawMap() {
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
 startAccount({
-  begin() { inMenu = false; }, person: () => person, driving: () => driving, pick: openPick,
+  begin() { inMenu = false; sound.town(); }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
@@ -1023,6 +1023,17 @@ function pickCamera() {
   camera.position.set(x + s * 2.7 + c * wide, 1.15, z + c * 2.7 - s * wide); camera.lookAt(x + c * wide, 0.93, z - s * wide);
 }
 
+// Шаг слышен, когда стопа опустилась на землю, поэтому звук совпадает с любым движением
+const feet = ['L_Toe0', 'R_Toe0'].map((n) => ({ n, low: 9, up: false })), footPos = new THREE.Vector3(); let wasAir = false;
+function footsteps() {
+  const air = hero.position.y > 0.02; if (wasAir && !air) sound.play('step', 1, 0.8); wasAir = air;
+  for (const f of feet) {
+    const bone = bones[f.n]; if (!bone) continue; const y = bone.getWorldPosition(footPos).y - hero.position.y;
+    f.low = Math.min(y, f.low + 0.0006); if (y > f.low + 0.05) f.up = true;
+    else if (f.up && y < f.low + 0.022) { f.up = false; if (!air && speed > 0.25 && !heroDown.active) sound.play('step', Math.min(1, 0.3 + speed * 0.13) * (crouch ? 0.45 : 1)); }
+  }
+}
+
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
@@ -1040,7 +1051,7 @@ renderer.setAnimationLoop((now) => {
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
-  if (pick) pickCamera();
+  if (pick) pickCamera(); else if (!driving) footsteps();
   plaza.trees(camera, hero.position.x, hero.position.z);
   renderer.render(scene, camera);
   drawMap();
