@@ -23,3 +23,5 @@
 - Sounds: `step*`, `hit*`, `soft*`, `click` from Kenney Impact Sounds and Interface Sounds, CC0. `city`, `dooropen`, `doorclose`, `swish*` from Oculus Audio Pack 1 (Meta-open-sound, https://github.com/facebookincubator/Meta-open-sound), CC BY 4.0, trimmed and converted to mp3.
 - Ded Moroz (`models/santa.glb`): "Santa Claus" by Grab3D (https://grab3d.com/models/characters/santa-claus/), CC0, simplified; idle, talk and wave motions from Microsoft Rocketbox (MIT), retargeted. Sounds `pick`, `good`, `talk`: Kenney Interface Sounds, CC0.
 - Ded Moroz voice (`ded_*`): generated with ElevenLabs, voice "Ivan Ivanovich - New Year Storyteller".
+- Dogs (`models/animals/dog1.glb`, `dog2.glb`): Husky and Shiba Inu from Ultimate Animated Animals by Quaternius (https://quaternius.com), CC0, smoothed, one material.
+- Pigeon (`models/animals/pigeon.glb`): "low poly 3d pigeon model" by mujtaba-io (https://opengameart.org/content/low-poly-3d-pigeon-model-rigged-animated-untextured), CC0; coloured, folded wings added.

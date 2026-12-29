@@ -6,7 +6,7 @@ import WAY from './walk-data.js';
 const WHO = ['female04', 'male03', 'female15', 'male07', 'female07', 'male13', 'female09', 'male02', 'female14', 'male11', 'female12', 'male14'];
 const COUNT = 20, NEAR = 10, FAR = 64; // сколько людей; ближе NEAR не появляются; дальше FAR уходят
 const SPEED = { f: 1.31, m: 1.39 };    // скорость шага, под которую записано движение
-const nodes = [], next = [];
+export const nodes = [], next = [];
 for (let i = 0; i < WAY.points.length; i += 2) { nodes.push([WAY.points[i], WAY.points[i + 1]]); next.push([]); }
 const TREE = [44, -52.9], crosses = (a, b) => { const dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((TREE[0] - a[0]) * dx + (TREE[1] - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - TREE[0], a[1] + dz * t - TREE[1]) < 5.6; }; // дорожки сквозь ёлку закрыты
 for (let i = 0; i < WAY.links.length; i += 2) { if (crosses(nodes[WAY.links[i]], nodes[WAY.links[i + 1]])) continue; next[WAY.links[i]].push(WAY.links[i + 1]); next[WAY.links[i + 1]].push(WAY.links[i]); }

@@ -1,7 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js?v=24';
-import { makePeople } from './people.js?v=23';
+import { makePeople } from './people.js?v=28';
+import { makeAnimals } from './animals.js?v=28';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
@@ -91,7 +92,7 @@ scene.add(sun, sun.target);
 
 // Площадь Василе Александри в Бельцах
 const plaza = buildSquare(scene), xmas = buildXmas(scene, plaza);
-const people = makePeople(scene, plaza);
+const people = makePeople(scene, plaza), animals = makeAnimals(scene, plaza, people);
 const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
 let driving = false, lookAway = 0, driveYaw = 0;
 const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру
@@ -1072,6 +1073,7 @@ renderer.setAnimationLoop((now) => {
   rideButton.classList.toggle('show', canRide());
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
+  animals.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
   quests.look(camera);
