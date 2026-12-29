@@ -16,7 +16,6 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     const w = el.clientWidth, h = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
     c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#17191f'; c.fillRect(0, 0, w, h); const to = (x, z) => [w / 2 + (x - cx) * k, h / 2 + (z - cz) * k];
     if (photo?.complete && photo.naturalWidth) c.drawImage(photo, w / 2 + (MX - cx) * k, h / 2 + (MZ - cz) * k, MW * k, MH * k);
-    border(); c.fillStyle = '#4b4f59'; c.fill(); c.save(); border(); c.clip(); plaza.draw(c, k, cx, cz, Math.hypot(w, h) / k); c.restore(); border(); c.strokeStyle = '#e9c3a8'; c.lineWidth = 2; c.stroke(); c.restore();
     { const [x, y] = to(car.position.x, car.position.z); c.save(); c.translate(x, y); c.rotate(-car.heading); c.fillStyle = '#e0452f'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-4.5, -8.5, 9, 17, 3); c.fill(); c.stroke(); c.restore(); }
     const way = path?.(); if (way) { c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); for (const [x, z] of way) c.lineTo(...to(x, z)); c.stroke(); }
     const live = marks(); for (const m of live) if (!m.name) { const [x, y] = to(m.x, m.z); c.fillStyle = m.color; c.strokeStyle = '#fff'; c.lineWidth = 2; c.beginPath(); c.roundRect(x - 6, y - 6, 12, 12, 3); c.fill(); c.stroke(); }
@@ -36,7 +35,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     c.save(); c.translate(hx, hy); c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill(); c.rotate(Math.PI - hero.rotation.y); c.fillStyle = '#fff'; c.strokeStyle = '#a3163a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   function toggle(on) {
-    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=76'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
+    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=77'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
     low = Math.min(el.clientWidth / (span[0] + 30), el.clientHeight / (span[1] + 30)); k = low; [cx, cz] = mid; draw(); timer = setInterval(draw, 200);
   }
   const at = (e) => { const b = el.getBoundingClientRect(); return rotated.matches ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top]; }; // игра в вертикальном телефоне повёрнута
