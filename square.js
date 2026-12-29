@@ -337,7 +337,7 @@ export function buildSquare(scene) {
     block: [0xd6bfa4, 0xcdb89c, 0xdac8ae, 0xc8b7a0], stucco: [0xd9ccb4, 0xcfc6b4, 0xdcd4c4, 0xc9bda8], panel: [0xced0ce, 0xc4c6c5, 0xd6d5cf, 0xbfc3c4], house: [0xcfc4b0, 0xc2b9aa, 0xd8d0c0, 0xb9b2a6, 0xd2c8b6] };
   const roofs = [0x77746f, 0x6c6a66, 0x807c75, 0x64635f, 0x77746f, 0x6a3830, 0x85817a, 0x704438];
   const FL = { block: 3.4, stone: 3.3, stucco: 3.4, panel: 2.85, ribbon: 3.5, fins: 3.6, house: 3.0 };
-  const redone = new Set([62, 175, 249]), drawHouse = ([type, floors, flat], id) => { // redone — дома с фотографий, нарисованы отдельно
+  const redone = new Set([62, 129, 175, 249, 302]), drawHouse = ([type, floors, flat], id) => { // redone — дома с фотографий, нарисованы отдельно
     const poly = pairs(flat), cx = poly.reduce((s, p) => s + p[0], 0) / poly.length, cz = poly.reduce((s, p) => s + p[1], 0) / poly.length, d = Math.hypot(cx, cz), close = d < 150 || Math.hypot(cx - 190, cz + 330) < 95;
     if (type === 'pergola') return;
     solid(poly, true);
@@ -396,7 +396,7 @@ export function buildSquare(scene) {
       f.box(-0.04, 0.04, h + 1.6, h + 2.2, 0.43, 0.46, 0x222222); f.box(0, 0.42, h + 1.56, h + 1.64, 0.43, 0.46, 0x222222);
     }
   };
-  D.buildings.forEach((b, id) => { const keep = B.bins; if (redone.has(id)) B.bins = new Map(); drawHouse(b, id); B.bins = keep; });
+  D.buildings.forEach((b, id) => { const keep = B.bins; if (redone.has(id)) B.bins = new Map(); drawHouse(b, id); B.bins = keep; if (id === 129 || id === 302) solids.pop(); });
 
   // ---------- Театр ----------
   {
@@ -849,8 +849,9 @@ export function buildSquare(scene) {
   for (const [u0, u1, w] of [[-36, -20, 21], [9, 24, 21], [28, 42, 21], [-34, -18, 36]]) for (let u = u0 + 0.9; u < u1 - 0.4; u += 1.25) { const p = C.xz(u, w + 1.3 + between(-0.3, 0.3)); spots.bush.push([p[0], p[1], between(0.75, 1.1), 0.5]); }
 
   { // убрать деревья с остановок и большой платан на клумбе
-    const K = new Frame(B, -211.4, -94.6, 0.828, -0.56), bad = (x, z) => { const a = x - K.x, b = z - K.z, u = a * K.rx + b * K.rz, w = a * K.nx + b * K.nz; return u > -62 && u < 43 && w > -8 && w < 25 || Math.hypot(x + 139.4, z + 64.3) < 7 || Math.hypot(x + 257.7, z + 152.9) < 7; };
+    const K = new Frame(B, -211.4, -94.6, 0.828, -0.56), bad = (x, z) => { const a = x - K.x, b = z - K.z, u = a * K.rx + b * K.rz, w = a * K.nx + b * K.nz; return u > -62 && u < 43 && w > -8 && w < 25 || Math.hypot(x + 139.4, z + 64.3) < 7 || u > -22 && u < 48 && w > -81 && w < -70 || u > 36 && u < 49 && w < -20 && w > -74; };
     for (const k in spots) { for (const [x, z] of spots[k]) if (bad(x, z)) { const i = circles.findIndex((c) => c[0] === x && c[1] === z); if (i >= 0) circles.splice(i, 1); } spots[k] = spots[k].filter(([x, z]) => !bad(x, z)); }
+    for (let u = -118, k = 0; u < 262; u += 13, k++) for (const w of [-23.2, -4.6]) { if (u > -70 && u < 58 && (w > -10 || u > 24 || u < -24)) continue; const [x, z] = K.xz(u + (k % 3), w - (u > 60 ? (u - 60) * 0.009 : 0)); if (free(x, z, 1.1)) { spots.broad.push([x, z, 1.15 + (k % 4) * 0.12]); post(x, z, 0.32); } }
     const [x, z] = K.xz(-24, -5); spots.broad.push([x, z, 1.75]); post(x, z, 0.5);
   }
   const foliage = (needles) => { // веточка с листьями, прозрачный фон
@@ -956,12 +957,28 @@ export function buildSquare(scene) {
     bed(-60, -31.5); bed(-29.5, 32);
     // Красно-белый заборчик
     const rails = (a, b) => { for (let u = a; u < b - 0.1; u += 2) { K.box(u - 0.05, u + 0.05, 0, 0.98, -2.65, -2.55, 0xf0efec); for (const y of [0.42, 0.78]) for (let k = 0; k < 2; k++) K.box(u + k, u + k + 1, y, y + 0.14, -2.63, -2.57, k ? 0xf0efec : 0xb3262e); } K.box(b - 0.05, b + 0.05, 0, 0.98, -2.65, -2.55, 0xf0efec); solid([K.xz(a, -2.68), K.xz(b, -2.68), K.xz(b, -2.5), K.xz(a, -2.5)]); }; rails(-60, -32); rails(-29, 31);
+    // Дом 60 и 60А: старая почта, La Crème, Shock
+    { const e60 = (id, i) => { const P = pairs(D.buildings[id][2]); return Frame.edge(B, P[i], P[i + 1]); }, f = e60(289, 4), g = e60(216, 1), cream = 0xf1e7d2, trim = 0xfbf7ee;
+      M.shop60 = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, map: texture(layer(1024, 384, '#fff', (c) => [['POȘTA MOLDOVEI', '#f6c500', '#15357a'], ['La Crème', '#5b2f38', '#f7e6d6'], ['SHOCK', '#0f1012', '#ffffff']].forEach(([t, b, k], i) => { c.fillStyle = b; c.fillRect(0, i * 128, 1024, 128); c.fillStyle = k; c.font = i === 1 ? 'italic bold 96px Georgia, serif' : 'bold 92px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 512, i * 128 + 68, 960); })), true, true) });
+      const put = (e, i, u0, u1, y0, y1, w) => { const k = Math.min(0.5, (u1 - u0) / (y1 - y0) / 16); e.box(u0 - 0.1, u1 + 0.1, y0 - 0.1, y1 + 0.1, 0, w - 0.02, 0x2b2d30); B.quad('shop60', [e.at(u0, y0, w), e.at(u1, y0, w), e.at(u1, y1, w), e.at(u0, y1, w)], [[0.5 - k, 1 - (i + 0.98) / 3], [0.5 + k, 1 - (i + 0.98) / 3], [0.5 + k, 1 - (i + 0.02) / 3], [0.5 - k, 1 - (i + 0.02) / 3]], 0xffffff); };
+      f.box(-13.2, 13.2, 0, 0.75, -0.2, 0.22, 0xa79f92); f.box(-13.3, 13.3, 3.95, 4.2, -0.2, 0.28, trim); f.box(-13.5, 13.5, 7.35, 7.95, -0.3, 0.5, trim); for (const u of [-13, -4.4, 4.4, 13]) f.box(u - 0.35, u + 0.35, 0.75, 7.4, -0.1, 0.2, cream);
+      f.box(-1.5, 1.5, 0, 3.4, 0, 0.32, trim); f.box(-1.05, 1.05, 0.4, 2.9, 0.32, 0.38, 0x4a2f22); for (let k = 0; k < 3; k++) f.box(-1.8 - k * 0.3, 1.8 + k * 0.3, 0, 0.42 - k * 0.14, 0.3 + k * 0.32, 0.64 + k * 0.32, 0xb7b0a4); put(f, 0, -3.4, 3.4, 4.35, 5.25, 0.45); f.prism([[-4.8, 7.9], [4.8, 7.9], [0, 9.5]], -0.3, 0.3, trim);
+      windows(g, -6, 6, 3.1, 0.12); g.box(-6.1, 6.1, 3.1, 4.1, -0.2, 0.35, 0x24262a); put(g, 1, -5.8, -0.4, 3.2, 4, 0.5); put(g, 2, 0.4, 5.8, 3.2, 4, 0.5); g.box(-6.2, 6.2, 7.3, 7.9, -0.3, 0.45, trim); }
+    // Перекрёсток: ровный островок, зебры, светофор
+    { const flat = (m, u0, u1, w0, w1, y, c = 0xffffff, k = 0.4) => B.flat(m, [K.xz(u0, w0), K.xz(u1, w0), K.xz(u1, w1), K.xz(u0, w1)], y, c, k);
+      flat('tar', 32, 52, -7.7, 2, 0.004, 0xffffff, 0.2); flat('walk', 33.4, 43, -7.5, -2.2, 0.012); flat('walk', 38, 58, -24, -20.6, 0.008);
+      for (let w = -20.2; w < -7.9; w += 1.1) flat('paint', 39.6, 43, w, w + 0.55, 0.01); for (let u = 30.9; u < 37.6; u += 1.1) flat('paint', u, u + 0.55, -24.6, -21.6, 0.01); for (let u = -36.2; u < -28.6; u += 1.1) flat('paint', u, u + 0.55, -24.6, -21.6, 0.01); for (let w = -1.7; w < 1.9; w += 1.1) flat('paint', 39.6, 43, w, w + 0.55, 0.01);
+      const lens = (n, c) => M[n] = new T.MeshBasicMaterial({ color: c }); lens('goR', 0xff2b20); lens('goY', 0x3a2c08); lens('goG', 0x0b3216); lens('noR', 0x3a0d0b); lens('noY', 0x3a2c08); lens('noG', 0x23e07a);
+      const light = (u, w, a, set, arm) => { const [x, z] = K.xz(u, w), rx = K.rx * Math.cos(a) - K.rz * Math.sin(a), rz = K.rz * Math.cos(a) + K.rx * Math.sin(a), f = new Frame(B, x, z, rx, rz); f.round(0, 0, 0, arm ? 5.6 : 3.4, 0.09, 0.07, 0x6f767b, 8, 'metal'); post(x, z, 0.14); if (arm) f.box(-arm, 0, 5.4, 5.52, -0.05, 0.05, 0x6f767b, 'metal');
+        for (const [cu, y] of arm ? [[0, 2.6], [-arm, 4.75]] : [[0, 2.5]]) { f.box(cu - 0.19, cu + 0.19, y - 0.05, y + 1.05, 0.08, 0.32, 0x15171a); ['G', 'Y', 'R'].forEach((k, i) => { f.box(cu - 0.12, cu + 0.12, y + 0.05 + i * 0.33, y + 0.29 + i * 0.33, 0.32, 0.34, 0xffffff, set + k); f.box(cu - 0.17, cu + 0.17, y + 0.3 + i * 0.33, y + 0.33 + i * 0.33, 0.32, 0.46, 0x15171a); }); } };
+      light(44.4, -21.2, -Math.PI / 2, 'go', 3.6); light(38.4, -7, Math.PI / 2, 'go', 3.6); light(38.6, -21, Math.PI, 'no', 0); light(43.8, -6.9, 0, 'no', 0);
+      let step = 0; const phase = () => { const t = step++ % 24, main = t < 12 ? 'G' : t < 14 ? 'Y' : t < 22 ? 'R' : 'Y', side = t >= 14 && t < 21 ? 'G' : 'R', on = { R: 0xff2b20, Y: 0xffc02e, G: 0x23e07a }, off = { R: 0x3a0d0b, Y: 0x3a2c08, G: 0x0b3216 }; for (const k of ['R', 'Y', 'G']) { M['go' + k].color.setHex(main === k ? on[k] : off[k]); M['no' + k].color.setHex(side === k ? on[k] : off[k]); } }; phase(); setInterval(phase, 1000); }
     // Часы BĂLȚI
     { const f = face(20, -5), g = 0xd9d9d5; f.round(0, 0, 0.1, 4, 0.17, 0.15, 0xa9adae, 10, 'metal'); f.box(-0.85, 0.85, 3.9, 6.5, -0.85, 0.85, g); f.box(-0.95, 0.95, 6.5, 6.62, -0.95, 0.95, 0xb4b6b4); f.box(-0.8, 0.8, 6.62, 8.2, -0.8, 0.8, 0xf1f1ee); f.box(-0.88, 0.88, 8.2, 8.3, -0.88, 0.88, 0xb4b6b4); post(...f.xz(0, 0), 0.25);
       for (let s = 0; s < 4; s++) { const a = s * Math.PI / 2, e = new Frame(B, f.x, f.z, f.rx * Math.cos(a) - f.rz * Math.sin(a), f.rz * Math.cos(a) + f.rx * Math.sin(a)); e.box(-0.72, 0.72, 4.75, 6.35, 0.85, 0.88, 0xc9ccd0); name(e, 7, -0.72, 0.72, 4.05, 4.6, 0.88); for (let k = 0; k < 12; k++) { const t = k / 6 * Math.PI, x = Math.sin(t) * 0.6, y = 7.41 + Math.cos(t) * 0.6; e.box(x - 0.035, x + 0.035, y - 0.035, y + 0.035, 0.8, 0.83, 0x26282a); } e.box(-0.03, 0.03, 7.41, 7.9, 0.81, 0.84, 0x26282a); e.box(0, 0.34, 7.38, 7.44, 0.81, 0.84, 0x26282a); } }
   }
   // ---------- Троллейбус: остановка «Центр», столбы и провода ----------
-  { const routes = ['1', '3', '5', '8', '11', '12', '13'], el = layer(512, 1024, '#1f4f9c', (c) => {
+  { const routes = ['1', '3', '5', '8', '11', '12', '13', '20'], el = layer(512, 1024, '#1f4f9c', (c) => {
       c.fillStyle = '#fff'; c.fillRect(14, 14, 484, 996); c.fillStyle = '#1f4f9c'; c.fillRect(26, 26, 460, 430);
       c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 13; c.lineJoin = c.lineCap = 'round'; c.strokeRect(116, 176, 280, 180); c.beginPath(); c.moveTo(116, 280); c.lineTo(396, 280); c.moveTo(210, 176); c.lineTo(210, 280); c.moveTo(302, 176); c.lineTo(302, 280); c.moveTo(270, 172); c.lineTo(150, 84); c.moveTo(310, 172); c.lineTo(190, 84); c.moveTo(96, 72); c.lineTo(416, 72); c.stroke(); for (const x of [178, 334]) { c.beginPath(); c.arc(x, 366, 30, 0, 7); c.fill(); }
       c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#15233c'; c.font = 'bold 96px Arial, sans-serif'; c.fillText('CENTRU', 256, 530); c.font = '52px Arial, sans-serif'; c.fillText('Центр', 256, 612);
@@ -989,29 +1006,48 @@ export function buildSquare(scene) {
       solid([f.xz(-L, 0.8), f.xz(L, 0.8), f.xz(L, 0.2), f.xz(-L, 0.2)]); for (const u of [-L, L]) solid([f.xz(u - 0.1, 1.6), f.xz(u + 0.1, 1.6), f.xz(u + 0.1, 0.2), f.xz(u - 0.1, 0.2)]);
       across(f.xz(-4.2, 1.9), f.nx, f.nz);
     };
-    shelter(new Frame(B, -257.7, -152.9, 0.843, -0.538)); // у кольца
+    // «Центр» у кольца, по фото: длинный синий навес, табло на столбе, павильоны с синими козырьками
+    { const K = new Frame(B, -211.4, -94.6, 0.828, -0.56), f = new Frame(B, ...K.xz(4, -79), 0.828, -0.56), L = 22, blue = 0x1d62b4, deep = 0x174a8a;
+      M.bluepane = new T.MeshStandardMaterial({ color: 0x1b6fd6, roughness: 0.25, transparent: true, opacity: 0.74, side: T.DoubleSide, depthWrite: false });
+      B.flat('walk', [f.xz(-L - 2, -0.4), f.xz(L + 2, -0.4), f.xz(L + 2, 7.4), f.xz(-L - 2, 7.4)], 0.006, 0xffffff, 0.4);
+      for (let u = -L; u < L; u += 4) B.quad('bluepane', [f.at(u, 2.62, 0), f.at(u, 3.2, 4.7), f.at(u + 4, 3.2, 4.7), f.at(u + 4, 2.62, 0)], [[0, 0], [0, 1], [1, 1], [1, 0]], 0xffffff);
+      for (let u = -L; u <= L + 0.1; u += 4) { f.box(u - 0.08, u + 0.08, 0, 3.05, 4, 4.16, blue, 'metal'); f.box(u - 0.07, u + 0.07, 0, 2.6, 0.1, 0.24, blue, 'metal'); post(...f.xz(u, 4.08), 0.12);
+        const g = new Frame(B, ...f.xz(u, 0), f.nx, f.nz); g.prism([[0, 2.36], [4.7, 2.94], [4.7, 3.14], [0, 2.58]], -0.05, 0.05, blue, 'metal'); }
+      for (const [w, y] of [[0.12, 2.5], [1.6, 2.66], [3.1, 2.84], [4.02, 2.94], [4.62, 3.02]]) f.box(-L, L, y, y + 0.12, w, w + 0.08, blue, 'metal');
+      for (let u = -L, k = 0; u < L; u += 4, k++) { f.box(u + 0.1, u + 3.9, 0.35, 2.3, 0.12, 0.2, k % 3 === 1 ? 0xdfe5e8 : deep, 'metal'); if (k % 3 === 1) f.box(u + 0.4, u + 3.6, 0.6, 2.1, 0.2, 0.23, [0xc23b32, 0xe2b13c, 0x3f8f5a, 0x7b4aa0][k % 4]); if (k % 3 !== 2) { for (const s of [0.7, 3.3]) f.box(u + s - 0.04, u + s + 0.04, 0, 0.42, 0.45, 0.85, deep, 'metal'); for (let i = 0; i < 3; i++) f.box(u + 0.4, u + 3.6, 0.42, 0.47, 0.42 + i * 0.16, 0.55 + i * 0.16, 0x9a6137); } else { f.round(u + 2, 0.7, 0, 0.8, 0.2, 0.24, deep, 10, 'metal'); } }
+      solid([f.xz(-L, 0.95), f.xz(L, 0.95), f.xz(L, 0), f.xz(-L, 0)]);
+      M.led = new T.MeshBasicMaterial({ map: texture(layer(512, 224, '#0b0c0e', (c) => { c.font = 'bold 44px monospace'; c.fillStyle = '#ff2a1c'; [['8 CENTRU', '2 min'], ['1 AEROPORT', '4 min'], ['3 AEROPORT', '7 min'], ['20 TC BUM', '9 min']].forEach(([a, b], i) => { c.textAlign = 'left'; c.fillText(a, 18, 50 + i * 50, 320); c.textAlign = 'right'; c.fillText(b, 494, 50 + i * 50); }); }), true, true) });
+      { const [x, z] = f.xz(6, 5.6), p = new Frame(B, x, z, f.nx, f.nz), q = [0xb9b2a4, 0xa8a193]; p.round(0, 0, 0, 1.1, 0.24, 0.22, q[1], 10); p.round(0, 0, 1.1, 8.2, 0.22, 0.15, q[0], 10); post(x, z, 0.26); for (const y of [4.45, 5.05]) p.box(-0.6, 0, y, y + 0.06, -0.04, 0.04, 0x33373b, 'metal'); p.box(-2.75, -0.55, 4.25, 5.25, -0.12, 0.12, 0x17181a, 'metal');
+        for (const s of [1, -1]) B.quad('led', (s > 0 ? [[-2.68, 4.32], [-0.62, 4.32], [-0.62, 5.18], [-2.68, 5.18]] : [[-0.62, 4.32], [-2.68, 4.32], [-2.68, 5.18], [-0.62, 5.18]]).map(([u, y]) => p.at(u, y, s * 0.13)), [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff); }
+      across(f.xz(-9, 6.6), f.nx, f.nz);
+      // ряд павильонов: белые домики, синие козырьки со стороны кольца
+      { const g = new Frame(B, ...K.xz(41.2, -48), K.nx, K.nz), H = 23.6; g.box(-H, H, 0, 3.1, -5.4, 0, 0xe4e3de); g.box(-H - 0.2, H + 0.2, 3.1, 3.3, -5.6, 0.2, 0x8f979b); solid([g.xz(-H, 0.1), g.xz(H, 0.1), g.xz(H, -5.4), g.xz(-H, -5.4)], true);
+        for (let u = -H, k = 0; u < H - 1; u += 5.9, k++) { const e = u + 5.9, n = Math.round(5.6 / 4) / 4; B.quad('shop', [g.at(u + 0.2, 0, 0.04), g.at(e - 0.2, 0, 0.04), g.at(e - 0.2, 2.5, 0.04), g.at(u + 0.2, 2.5, 0.04)], [[0, 0], [n, 0], [n, 0.25], [0, 0.25]], 0xffffff); const h = new Frame(B, ...g.xz(u + 0.1, 0), g.nx, g.nz); h.prism([[0, 2.95], [0, 3.05], [1.9, 2.45], [1.9, 2.1], [1.82, 2.1], [1.82, 2.4]].reverse(), -5.7, 0, k % 3 ? 0x2459b8 : 0x2f6fd0); if (k % 2 === 0) for (let i = 0; i < 9; i++) { g.round(u + 0.8 + (i % 5) * 0.9, 1.3 + Math.floor(i / 5) * 0.55, 0, 0.32, 0.1, 0.15, 0x3a4a3a, 6); g.round(u + 0.8 + (i % 5) * 0.9, 1.3 + Math.floor(i / 5) * 0.55, 0.32, 0.62, 0.1, 0.24, [0xd23a4c, 0xe9b43a, 0xf0ece2, 0xc75a86][(i + k) % 4], 7); } } }
+      // дом 54: светлые стены, тёмно-красный край крыши
+      pairs(D.buildings[157][2]).forEach((b, i, P) => { const e = Frame.edge(B, P[(i || P.length) - 1], b); if (e.len > 0.5) e.box(-e.len / 2 - 0.3, e.len / 2 + 0.3, 14.85, 15.45, -0.3, 0.5, 0x7a2a33); });
+    }
     shelter(new Frame(B, -139.4, -64.3, -0.56, -0.828)); // рядом с домом Бодеску
     across([-204.4, -95.8], 0.556, 0.831);
     // Контактная сеть: два провода на каждое направление, столбы по краям улицы
     const wires = [], line = (a, b) => wires.push(...a, ...b), H = 5.7, cars = roads.filter((r) => /primary|secondary|tertiary|residential|service/.test(r.kind));
-    const clear = (x, z) => ![[-139.4, -64.3], [-257.7, -152.9], [-204.4, -95.8]].some((q) => Math.hypot(q[0] - x, q[1] - z) < 7) && !cars.some((r) => edgeDistance(r.line, x, z, true) < r.w / 2 + 0.35) && !solids.some((s) => x > s.box[0] - 0.4 && x < s.box[1] + 0.4 && z > s.box[2] - 0.4 && z < s.box[3] + 0.4 && (inside(s.poly, x, z) || edgeDistance(s.poly, x, z) < 0.4)) && !circles.some((c) => Math.hypot(c[0] - x, c[1] - z) < c[2] + 0.5);
-    const pole = (x, z) => { const p = new Frame(B, x, z, 1, 0); p.round(0, 0, 0, 0.5, 0.2, 0.17, 0x7f868a, 8, 'metal'); p.round(0, 0, 0.5, 7.4, 0.14, 0.1, 0x9ca3a6, 8, 'metal'); post(x, z, 0.2); };
+    const clear = (x, z) => ![[-139.4, -64.3], [-204.4, -95.8]].some((q) => Math.hypot(q[0] - x, q[1] - z) < 7) && !cars.some((r) => edgeDistance(r.line, x, z, true) < r.w / 2 + 0.35) && !solids.some((s) => x > s.box[0] - 0.4 && x < s.box[1] + 0.4 && z > s.box[2] - 0.4 && z < s.box[3] + 0.4 && (inside(s.poly, x, z) || edgeDistance(s.poly, x, z) < 0.4)) && !circles.some((c) => Math.hypot(c[0] - x, c[1] - z) < c[2] + 0.5);
+    const poles = [], pole = (x, z, nx, nz) => { poles.push([x, z]); if (nx || nz) { const a = new Frame(B, x, z, nx, nz); a.round(0, 0, 7.2, 8.6, 0.1, 0.07, 0x9ca3a6, 6, 'metal'); a.prism([[0, 8.4], [1.5, 9], [2.3, 9.05], [2.3, 9.13], [1.45, 9.1], [0, 8.55]], -0.04, 0.04, 0x9ca3a6, 'metal'); a.box(1.9, 2.75, 8.98, 9.1, -0.14, 0.14, 0xe6e8e4, 'metal'); } const p = new Frame(B, x, z, 1, 0); p.round(0, 0, 0, 0.5, 0.2, 0.17, 0x7f868a, 8, 'metal'); p.round(0, 0, 0.5, 7.4, 0.14, 0.1, 0x9ca3a6, 8, 'metal'); post(x, z, 0.2); };
     const along = (path, d) => { for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === path.length - 1) { const k = d / l, rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l; return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, nx: -rz, nz: rx }; } d -= l; } };
-    const net = (path, offsets, reach, step) => {
+    const net = (path, offsets, reach, step, lamps) => {
       const len = path.reduce((s, p, i) => i ? s + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0), side = (p, o, y) => [p.x + p.nx * o, y, p.z + p.nz * o];
       for (const o of offsets) for (const g of [-0.3, 0.3]) for (let d = 0; d < len; d += 4) line(side(along(path, d), o + g, H), side(along(path, Math.min(len, d + 4)), o + g, H));
       for (let d = 6; d < len - 2; d += step) {
-        const ends = [-1, 1].map((s) => { for (const t of [0, 2, -2, 4, -4, 6, -6, 8]) { const p = along(path, Math.max(0.1, Math.min(len - 0.1, d + t))); for (const e of [0, 0.7, 1.4]) { const q = side(p, s * (reach + e), 6.9); if (clear(q[0], q[2])) return q; } } return null; });
-        for (const q of ends) if (q) pole(q[0], q[2]);
+        const ends = [-1, 1].map((s) => { for (const t of [0, 2, -2, 4, -4, 6, -6, 8]) { const p = along(path, Math.max(0.1, Math.min(len - 0.1, d + t))); for (const e of [0, 0.7, 1.4]) { const q = side(p, s * (reach + e), 6.9), old = poles.find((o) => Math.hypot(o[0] - q[0], o[1] - q[2]) < 9); if (old) return [old[0], 6.9, old[1]]; if (clear(q[0], q[2])) { pole(q[0], q[2], lamps ? -s * p.nx : 0, lamps ? -s * p.nz : 0); return q; } } } return null; });
         const mid = along(path, d), w = Math.max(...offsets.map(Math.abs)) + 0.3, A = side(mid, -w, H + 0.35), Z = side(mid, w, H + 0.35);
         if (ends[0]) line(ends[0], A); if (ends[1]) line(ends[1], Z); if (ends[0] || ends[1]) { line(A, Z); for (const o of offsets) for (const g of [-0.3, 0.3]) line(side(mid, o + g, H + 0.35), side(mid, o + g, H)); }
       }
     };
     const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, parts = roads.filter((r) => r.kind === 'primary').map((r) => r.line.slice()); let street = parts.shift() ?? [];
     for (let i = 0; i < parts.length;) { const p = parts[i], a = street[0], b = street[street.length - 1]; if (same(p[0], b)) street = street.concat(p.slice(1)); else if (same(p[p.length - 1], a)) street = p.slice(0, -1).concat(street); else { i++; continue; } parts.splice(i, 1); i = 0; }
-    net(street, [-3.6, 3.6], 7.2, 32);
-    const ring = roads.find((r) => r.kind === 'residential' && r.line.some(([x, z]) => Math.hypot(x + 247.7, z + 152.1) < 1)); if (ring) net(ring.line, [0], 4.3, 24);
-    const lane = roads.find((r) => r.kind === 'residential' && same(r.line[0], [-172.5, -120.9])); if (lane) net([[-180.9, -132.7], ...lane.line], [0], 4.3, 24); // от Штефан чел Маре к дому Бодеску
+    net(street, [-3.6, 3.6], 7.2, 32, true);
+    const W = new Frame(B, -211.4, -94.6, 0.828, -0.56), north = (l) => l.filter(([x, z]) => (x - W.x) * W.nx + (z - W.z) * W.nz < -25);
+    const ring = roads.find((r) => r.kind === 'residential' && r.line.some(([x, z]) => Math.hypot(x + 247.7, z + 152.1) < 1)); if (ring) net([W.xz(54, -17.8), W.xz(44, -18.3), W.xz(37, -21.5), W.xz(34, -27), ...north(ring.line), W.xz(-34, -21), W.xz(-41, -18.2), W.xz(-52, -17.7)], [0], 4.3, 24);
+    const lane = roads.find((r) => r.kind === 'residential' && same(r.line[0], [-172.5, -120.9])); if (lane) net([W.xz(20, -10.5), W.xz(34, -10.4), W.xz(43, -7.5), W.xz(46.6, -1), ...lane.line.slice(1)], [0], 4.3, 24); // от Штефан чел Маре к дому Бодеску
     const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); const web = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x23272b, transparent: true, opacity: 0.8 })); web.matrixAutoUpdate = false; scene.add(web);
   }
   // ---------- Фонари, лавки, урны, киоски ----------
