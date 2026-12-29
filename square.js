@@ -1,12 +1,12 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=46';
-import { buildStation } from './station.js?v=46';
-import S2 from './station-data.js?v=46';
-import { buildDistricts } from './districts.js?v=46';
-import S3 from './districts-data.js?v=46';
-import { buildFill, greens, parks, gas } from './fill.js?v=46';
-import { signSetup, buildSigns } from './signs.js?v=46';
+import D from './square-data.js?v=47';
+import { buildStation } from './station.js?v=47';
+import S2 from './station-data.js?v=47';
+import { buildDistricts } from './districts.js?v=47';
+import S3 from './districts-data.js?v=47';
+import { buildFill, greens, parks, gas } from './fill.js?v=47';
+import { signSetup, buildSigns } from './signs.js?v=47';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1077,6 +1077,31 @@ export function buildSquare(scene) {
 
   // ---------- Для игры: стены, камера, мини-карта ----------
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
+  { // тупиков не должно быть: от конца дороги прокладываем проезд шириной 6 м до ближайшей другой дороги, мимо построек
+    const cars = roads.filter((r) => !/foot|path|steps|pedestrian/.test(r.kind)), W = 6, pos = [];
+    const close = (p, a, b) => { const ex = b[0] - a[0], ez = b[1] - a[1], k = Math.max(0, Math.min(1, ((p[0] - a[0]) * ex + (p[1] - a[1]) * ez) / (ex * ex + ez * ez || 1))), q = [a[0] + ex * k, a[1] + ez * k]; return [Math.hypot(q[0] - p[0], q[1] - p[1]), q]; };
+    const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[j], [bx, bz] = P[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+    const wall = (x, z) => solids.some((q) => { const b = q.box; return x > b[0] && x < b[1] && z > b[2] && z < b[3] && Math.max(b[1] - b[0], b[3] - b[2]) >= 16 && within(q.poly, x, z); });
+    const free = (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / d, nz = (b[0] - a[0]) / d; for (let k = 1; k <= d; k++) for (const s of [-W / 2, 0, W / 2]) if (wall(a[0] + (b[0] - a[0]) * k / d + nx * s, a[1] + (b[1] - a[1]) * k / d + nz * s)) return false; return true; };
+    for (const r of cars.slice()) for (const head of [true, false]) {
+      const L = r.line, end = head ? L[0] : L[L.length - 1], prev = head ? L[1] : L[L.length - 2]; if (!prev) continue;
+      if (cars.some((o) => o !== r && o.line.some((p, i) => i && close(end, o.line[i - 1], p)[0] < 3))) continue; // уже соединён
+      const dx = end[0] - prev[0], dz = end[1] - prev[1], l = Math.hypot(dx, dz) || 1, found = [];
+      for (const o of cars) if (o !== r) for (let i = 1; i < o.line.length; i++) { const [d, q] = close(end, o.line[i - 1], o.line[i]); if (d < 180) { const ahead = ((q[0] - end[0]) * dx + (q[1] - end[1]) * dz) / (d * l); if (ahead > -0.5) found.push([d * (1.6 - ahead * 0.6), d, q, o, i]); } }
+      found.sort((a, b) => a[0] - b[0]);
+      const hit = found.find((f) => free(end, f[2]));
+      if (!hit) { // проезд не проложить: в конце площадка, чтобы развернуться и разъехаться двум машинам
+        for (let k = 0; k < 20; k++) { const a = k / 20 * Math.PI * 2, b = (k + 1) / 20 * Math.PI * 2; pos.push(end[0], 0.012, end[1], end[0] + Math.cos(b) * 7, 0.012, end[1] + Math.sin(b) * 7, end[0] + Math.cos(a) * 7, 0.012, end[1] + Math.sin(a) * 7); }
+        for (let i = circles.length - 1; i >= 0; i--) if (Math.hypot(circles[i][0] - end[0], circles[i][1] - end[1]) < 7) circles.splice(i, 1);
+        for (let i = solids.length - 1; i >= 0; i--) { const [x0, x1, z0, z1] = solids[i].box; if (Math.max(x1 - x0, z1 - z0) < 16 && Math.hypot((x0 + x1) / 2 - end[0], (z0 + z1) / 2 - end[1]) < 8) solids.splice(i, 1); }
+        continue;
+      }
+      const [, d, q, o, i] = hit; o.line.splice(i, 0, q); roads.push({ kind: 'service', w: W, line: [end, q] });
+      const nx = -(q[1] - end[1]) / (d || 1) * W / 2, nz = (q[0] - end[0]) / (d || 1) * W / 2, A = [end[0] + nx, 0.012, end[1] + nz], B = [end[0] - nx, 0.012, end[1] - nz], C = [q[0] - nx, 0.012, q[1] - nz], D = [q[0] + nx, 0.012, q[1] + nz];
+      pos.push(...A, ...D, ...C, ...A, ...C, ...B);
+    }
+    if (pos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.95, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+  }
   { // мелкие предметы (столбы, стойки, ящики), оказавшиеся на проезжей части, не мешают ехать; здания остаются
     const on = [], near = (x, z, m) => on.some(([ax, az, ex, ez]) => { const k = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(ax + ex * k - x, az + ez * k - z) < m; });
     for (const r of roads) if (!/foot|path|steps|pedestrian/.test(r.kind)) for (let i = 1; i < r.line.length; i++) on.push([...r.line[i - 1], r.line[i][0] - r.line[i - 1][0], r.line[i][1] - r.line[i - 1][1]]);
