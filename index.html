@@ -6,26 +6,27 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>SNTF Mobile</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="modulepreload" href="game.js?v=42" />
+  <link rel="modulepreload" href="game.js?v=43" />
   <link rel="modulepreload" href="lib/three.js" />
-  <link rel="modulepreload" href="square.js?v=42" />
-  <link rel="modulepreload" href="square-data.js?v=42" />
-  <link rel="modulepreload" href="station.js?v=42" />
-  <link rel="modulepreload" href="station-data.js?v=42" />
-  <link rel="modulepreload" href="districts.js?v=42" />
-  <link rel="modulepreload" href="signs.js?v=42" />
-  <link rel="modulepreload" href="signs-data.js?v=42" />
-  <link rel="modulepreload" href="districts-data.js?v=42" />
-  <link rel="modulepreload" href="service.js?v=42" />
-  <link rel="modulepreload" href="fill.js?v=42" />
-  <link rel="modulepreload" href="fill-data.js?v=42" />
-  <link rel="modulepreload" href="people.js?v=42" />
+  <link rel="modulepreload" href="square.js?v=43" />
+  <link rel="modulepreload" href="square-data.js?v=43" />
+  <link rel="modulepreload" href="station.js?v=43" />
+  <link rel="modulepreload" href="station-data.js?v=43" />
+  <link rel="modulepreload" href="districts.js?v=43" />
+  <link rel="modulepreload" href="signs.js?v=43" />
+  <link rel="modulepreload" href="signs-data.js?v=43" />
+  <link rel="modulepreload" href="districts-data.js?v=43" />
+  <link rel="modulepreload" href="service.js?v=43" />
+  <link rel="modulepreload" href="fill.js?v=43" />
+  <link rel="modulepreload" href="fill-data.js?v=43" />
+  <link rel="modulepreload" href="people.js?v=43" />
   <link rel="modulepreload" href="walk-data.js" />
-  <link rel="modulepreload" href="animals.js?v=42" />
+  <link rel="modulepreload" href="animals.js?v=43" />
   <link rel="modulepreload" href="xmas.js?v=23" />
-  <link rel="modulepreload" href="map.js?v=25" />
+  <link rel="modulepreload" href="map.js?v=26" />
+  <link rel="modulepreload" href="taxijob.js?v=43" />
   <link rel="modulepreload" href="quest.js?v=27" />
-  <link rel="modulepreload" href="car.js?v=20" />
+  <link rel="modulepreload" href="car.js?v=21" />
   <link rel="modulepreload" href="account.js?v=31" />
   <link rel="modulepreload" href="sound.js?v=29" />
   <link rel="icon" type="image/png" href="icons/icon-192.png" />
@@ -61,6 +62,7 @@
     #city { position:absolute; inset:0; z-index:52; background:#17191f; } #citymap { width:100%; height:100%; touch-action:none; } #cityname { position:absolute; left:calc(20px + var(--l)); top:calc(16px + var(--t)); font:700 22px/1 Inter,Roboto,sans-serif; text-shadow:0 1px 4px #000; pointer-events:none; }
     #city button { width:44px; height:44px; padding:0; border:1px solid #c99a7880; border-radius:50%; background:#141216e6; color:#fff; font:500 24px/1 Inter,Roboto,sans-serif; display:grid; place-items:center; } #mapclose { position:absolute; right:calc(18px + var(--r)); top:calc(14px + var(--t)); } #maptools { position:absolute; right:calc(18px + var(--r)); bottom:calc(16px + var(--b)); display:grid; gap:8px; }
     #talk { position:absolute; left:50%; bottom:calc(58px + var(--b)); transform:translateX(-50%); height:46px; padding:0 24px; border-radius:23px; font-size:16px; pointer-events:auto; background:linear-gradient(#8f1130,#4b0517); } #goal { position:absolute; left:50%; top:calc(60px + var(--t)); transform:translateX(-50%); padding:7px 14px; border-radius:16px; background:#141216b3; font:600 14px/1.2 Inter,Roboto,sans-serif; white-space:nowrap; pointer-events:none; }
+    #taxibtn { position:absolute; left:50%; bottom:calc(112px + var(--b)); transform:translateX(-50%); z-index:45; height:46px; padding:0 24px; border-radius:23px; font-size:16px; pointer-events:auto; background:linear-gradient(#8f1130,#4b0517); } #taxiinfo { position:absolute; left:50%; top:calc(58px + env(safe-area-inset-top)); transform:translateX(-50%); width:max-content; max-width:min(330px,62%); padding:7px 12px; border-radius:14px; background:#141216d9; color:#fff; font-size:13px; line-height:1.35; text-align:center; white-space:pre-line; pointer-events:none; } #taxiquit { position:absolute; right:calc(12px + env(safe-area-inset-right)); top:45%; height:36px; padding:0 14px; border-radius:18px; font-size:13px; pointer-events:auto; } #taxibtn[hidden], #taxiinfo[hidden], #taxiquit[hidden] { display:none; } .menu-open #taxibtn, .flying #taxibtn { visibility:hidden; }
     #speech { position:absolute; left:50%; bottom:calc(14px + var(--b)); transform:translateX(-50%); z-index:51; width:min(560px,calc(100% - 40px)); box-sizing:border-box; padding:14px 18px; border:1px solid #c99a78; border-radius:20px; background:#141216f2; } #speech b { color:#ffd9bd; font-size:15px; } #speech p { margin:4px 0 10px; font-size:15px; line-height:1.35; } #speech div { display:flex; justify-content:flex-end; gap:10px; } #speech button { min-width:120px; height:44px; padding:0 20px; border-radius:22px; font-size:16px; } #speechyes { background:linear-gradient(#8f1130,#4b0517); }
     /* Открыта с иконки: во весь экран, без полос браузера */
     @media (display-mode:standalone), (display-mode:fullscreen) { html,body { height:100vh; } }
@@ -238,6 +240,7 @@
       <button class="pill" id="mailgo">Создать аккаунт</button><div id="mailnote" role="status"></div></form></div>
     <div id="pick" hidden role="dialog" aria-label="Выбор персонажа"><div id="spin"></div><div id="pickbox"><h2>Кем будешь?</h2><p id="pickname"></p><div id="faces"></div><button class="pill" id="picked">Готово</button></div></div>
     <button class="pill hud" id="talk" hidden>Поговорить</button><div class="hud" id="goal" role="status" hidden></div>
+    <button class="pill hud" id="taxibtn" hidden>Устроиться в такси</button><div class="hud" id="taxiinfo" role="status" hidden></div><button class="pill hud" id="taxiquit" hidden>Закончить смену</button>
     <div id="speech" hidden role="dialog" aria-label="Разговор"><b>Дед Мороз</b><p id="speechtext"></p><div><button class="pill" id="speechno"></button><button class="pill" id="speechyes"></button></div></div>
     <div id="city" hidden role="dialog" aria-label="Карта города"><canvas id="citymap"></canvas><b id="cityname">Бельцы</b><small id="osm">© участники OpenStreetMap</small><button id="mapclose" aria-label="Закрыть карту">×</button><div id="maptools"><button id="mapin" aria-label="Ближе">+</button><button id="mapout" aria-label="Дальше">−</button><button id="mapme" aria-label="Где я"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/></svg></button></div></div>
     <div id="fly" hidden><div id="flypad"></div><div id="flybar"><p>Слева лететь, справа смотреть. Меню вернётся,<br>если два раза быстро нажать в одно место</p><div><button class="btn small" data-fly="slow">Медленно</button><button class="btn small" data-fly="mid">Средне</button><button class="btn small" data-fly="fast">Быстро</button><button class="btn small" id="flyhide">Скрыть</button><button class="btn small" id="flyend">Выйти</button></div></div></div>
@@ -252,6 +255,6 @@
       <li>Звуки: Kenney (CC0); Oculus Audio Pack, Meta (CC BY 4.0, сокращены)</li>
       <li>three.js (MIT), supabase-js (MIT), иконки Lucide (ISC)</li></ul></div></div>
   </main>
-  <script type="module" src="game.js?v=42"></script>
+  <script type="module" src="game.js?v=43"></script>
 </body>
 </html>

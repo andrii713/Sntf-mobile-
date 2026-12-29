@@ -2,8 +2,8 @@
 // Живут только рядом с героем: ушедшие далеко появляются в другом месте, где их не видно.
 import * as T from './lib/three.js';
 import WAY from './walk-data.js';
-import S2 from './station-data.js?v=42';
-import S3 from './districts-data.js?v=42';
+import S2 from './station-data.js?v=43';
+import S3 from './districts-data.js?v=43';
 const MORE = [...S2.walks, ...S3.flatMap((t) => t.walks)];
 
 const WHO = ['female04', 'male03', 'female15', 'male07', 'female07', 'male13', 'female09', 'male02', 'female14', 'male11', 'female12', 'male14'];
@@ -17,7 +17,7 @@ for (let i = 0; i < WAY.links.length; i += 2) { if (crosses(nodes[WAY.links[i]],
 { let n = nodes.length - MORE.reduce((s, w) => s + w.length / 2, 0); for (const w of MORE) for (let i = 0; i < w.length / 2; i++, n++) if (i && Math.hypot(nodes[n][0] - nodes[n - 1][0], nodes[n][1] - nodes[n - 1][1]) < 40) { next[n].push(n - 1); next[n - 1].push(n); } }
 const rand = (a, b) => a + Math.random() * (b - a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
-function copy(source) { // копия с общими сеткой и картинкой, но своими костями
+export function copy(source) { // копия с общими сеткой и картинкой, но своими костями
   const root = source.clone(), from = [], to = [];
   source.traverse((o) => from.push(o)); root.traverse((o) => to.push(o));
   to.forEach((o, i) => { if (o.isSkinnedMesh) { const s = from[i].skeleton; o.bind(new T.Skeleton(s.bones.map((b) => to[from.indexOf(b)]), s.boneInverses), from[i].bindMatrix); } });

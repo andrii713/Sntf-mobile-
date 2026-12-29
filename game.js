@@ -1,13 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=42';
-import { makePeople } from './people.js?v=42';
-import { makeAnimals } from './animals.js?v=42';
+import { buildSquare } from './square.js?v=43';
+import { makePeople } from './people.js?v=43';
+import { makeAnimals } from './animals.js?v=43';
 import { buildXmas } from './xmas.js?v=23';
-import { bigMap } from './map.js?v=25';
+import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
-import { makeCar, carSound } from './car.js?v=20';
+import { makeCar, carSound } from './car.js?v=21';
 import { startAccount } from './account.js?v=31';
+import { makeTaxi } from './taxijob.js?v=43';
+import { parks } from './fill.js?v=43';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -965,7 +967,9 @@ const map = document.querySelector('#map').getContext('2d');
 const quests = makeQuests({ scene, plaza, hero, sound, spine: () => bones.Spine2, onTalk(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); },
   playerName() { const n = document.querySelector('#who').textContent; return n.includes('_') ? n.split('_')[0] : ''; },
   pay(sum) { money += sum; moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; } });
-const cityMap = bigMap({ plaza, marks: () => quests.marks(), edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
+const taxi = makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange() { account.save(); } });
+const marks = () => [...quests.marks(), ...taxi.marks()];
+const cityMap = bigMap({ plaza, marks, path: () => taxi.route, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, k = 3; // точек на метр
   map.setTransform(1, 0, 0, 1, 0, 0);
@@ -985,7 +989,8 @@ function drawMap() {
   if (!driving) { map.save(); map.translate(car.position.x * k, car.position.z * k); map.rotate(-car.heading); map.fillStyle = '#e0452f'; map.fillRect(-3, -7, 6, 14); map.restore(); }
   map.fillStyle = '#ffc83d'; // манекен
   map.beginPath(); map.arc(dummy.root.position.x * k, dummy.root.position.z * k, 8, 0, Math.PI * 2); map.fill();
-  for (const m of quests.marks()) { let x = m.x - hero.position.x, z = m.z - hero.position.z; const l = Math.max(Math.abs(x), Math.abs(z)) * k / 100; if (l > 1) { if (!m.name) continue; x /= l; z /= l; } map.fillStyle = m.color; map.strokeStyle = '#fff'; map.lineWidth = 3; map.beginPath(); map.arc((hero.position.x + x) * k, (hero.position.z + z) * k, 9, 0, 7); map.fill(); map.stroke(); }
+  const way = taxi.route; if (way) { map.strokeStyle = '#ffd34d'; map.lineWidth = 7; map.lineJoin = 'round'; map.beginPath(); for (const [x, z] of way) map.lineTo(x * k, z * k); map.stroke(); }
+  for (const m of marks()) { let x = m.x - hero.position.x, z = m.z - hero.position.z; const l = Math.max(Math.abs(x), Math.abs(z)) * k / 100; if (l > 1) { if (!m.name) continue; x /= l; z /= l; } map.fillStyle = m.color; map.strokeStyle = '#fff'; map.lineWidth = 3; map.beginPath(); map.arc((hero.position.x + x) * k, (hero.position.z + z) * k, 9, 0, 7); map.fill(); map.stroke(); }
   map.translate(hero.position.x * k, hero.position.z * k);
   map.rotate(Math.PI - hero.rotation.y);
   map.fillStyle = '#fff';
@@ -1000,15 +1005,15 @@ const account = startAccount({
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...((driving || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get() };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ? [taxi.home.x, taxi.home.z, taxi.home.heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get() };
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests);
+    quests.set(s.quests); taxi.set(s.taxi);
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
-    if (driving) return;
+    if (driving || taxi.on) return;
     if (s.car?.every((v) => okNum(v, -4000, 4000))) { const p = new THREE.Vector3(s.car[0], 0, s.car[1]); keepInside(p); car.restore(p.x, p.z, s.car[2]); }
     if (s.hero?.every((v) => okNum(v, -4000, 4000))) { const p = new THREE.Vector3(s.hero[0], 0, s.hero[1]); keepInside(p); plaza.resolve(p); car.push(p); hero.position.copy(p); hero.rotation.y = heading = s.hero[2]; yaw = s.hero[2] + Math.PI; }
   }
@@ -1137,6 +1142,7 @@ renderer.setAnimationLoop((now) => {
   animals.update(dt * slow, camera, eye, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
+  taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
   for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : 125); // далёкие куски районов не рисуются

@@ -66,10 +66,33 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     const paint = part('CarBody').material; paint.side = T.DoubleSide; paint.roughness = 0.5; paint.metalness = 0.25; paint.envMapIntensity = 1.5; paint.color.setRGB(1.18, 1.08, 1.08);
     part('Details').material.envMapIntensity = 1.4;
     part('Windows').material = new T.MeshStandardMaterial({ color: 0x2a3438, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.34, envMapIntensity: 2.2, side: T.DoubleSide, depthWrite: false }); part('Windows').renderOrder = 2;
+    paintCab = paint; if (cab) livery(true);
     cabin(root); lamps(part('Details_Transparent'), root);
     for (const [s] of WHEELS) { const steer = new T.Group(), spin = new T.Group(), m = wheel.clone(); m.castShadow = true; if (s < 0) m.rotation.y = Math.PI; spin.add(m); steer.add(spin); root.add(steer); wheels.push(steer); }
     pose();
   }, undefined, (e) => console.error(e));
+
+  // Такси: перекраска в жёлтый, шашечки по бортам и фонарь на крыше
+  let paintCab = null, cab = false, red = null, yellow = null, kit = null;
+  function livery(v) {
+    if (!paintCab) return;
+    if (!red) red = paintCab.map;
+    if (v && !yellow && red?.image) {
+      const im = red.image, cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const q = cv.getContext('2d'); q.drawImage(im, 0, 0); const d = q.getImageData(0, 0, cv.width, cv.height), a = d.data;
+      for (let i = 0; i < a.length; i += 4) if (a[i] > a[i + 1] * 1.35 && a[i] > a[i + 2] * 1.25) { const k = Math.min(1.25, a[i] / 150); a[i] = 255 * Math.min(1, k); a[i + 1] = 196 * k; a[i + 2] = 20 * k; }
+      q.putImageData(d, 0, 0); yellow = new T.CanvasTexture(cv); yellow.flipY = red.flipY; yellow.colorSpace = red.colorSpace; yellow.wrapS = red.wrapS; yellow.wrapT = red.wrapT; yellow.channel = red.channel;
+    }
+    paintCab.map = v && yellow ? yellow : red; paintCab.color.setRGB(...(v ? [1.05, 1.05, 1.05] : [1.18, 1.08, 1.08]));
+    if (v && !kit) {
+      kit = new T.Group(); root.add(kit);
+      const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; };
+      const checks = art(256, 32, (q) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 16, j * 16, 16, 16); } });
+      for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(1.9, 0.11), new T.MeshStandardMaterial({ map: checks, roughness: 0.5 })); m.position.set(s * 0.845, 0.2, -0.25); m.rotation.y = s * Math.PI / 2; kit.add(m); }
+      const word = art(128, 48, (q) => { q.fillStyle = '#ffd21e'; q.fillRect(0, 0, 128, 48); q.fillStyle = '#111'; q.font = '900 34px Inter,Roboto,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('TAXI', 64, 26); });
+      const lit = new T.MeshBasicMaterial({ map: word }), side = new T.MeshBasicMaterial({ color: 0xffd21e }), sign = new T.Mesh(new T.BoxGeometry(0.52, 0.18, 0.16), [side, side, side, side, lit, lit]); sign.position.set(0, 1.04, -0.3); kit.add(sign);
+    }
+    if (kit) kit.visible = v;
+  }
 
   // Салон: в модели есть только сиденья, торпедо и руль добавлены здесь
   function cabin(to) {
@@ -172,7 +195,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     if (unit) { unit.reset({ x, y: 0, z, yaw: h + Math.PI }); read(); } else { at.set(x, CAR.height, z); turn.setFromAxisAngle(UP, h); }
     at0.copy(at); turn0.copy(turn); pose();
   };
-  car.tank = CAR.tank; pose();
+  car.tank = CAR.tank; car.taxi = (v) => { cab = v; livery(v); }; pose();
   return car;
 }
 
