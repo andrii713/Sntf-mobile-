@@ -1082,7 +1082,7 @@ const flyRow = document.querySelector('#flyrow'), flyEl = document.querySelector
 const fly = { on: false, pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, move: null, look: null, x: 0, y: 0, speed: 'mid', zoom: 0, tap: 0, hide: 0, at: { x: 0, z: 0, soar: true } };
 const flyDir = new THREE.Vector3();
 function shadows(size) { const c = sun.shadow.camera; Object.assign(c, { left: -size, right: size, top: size, bottom: -size }); c.updateProjectionMatrix(); }
-function flyShow() { flyBar.classList.add('on'); clearTimeout(fly.hide); fly.hide = setTimeout(() => flyBar.classList.remove('on'), 6500); }
+const flyShow = () => flyBar.classList.add('on'), flyHide = () => flyBar.classList.remove('on'); document.querySelector('#flyhide').addEventListener('click', flyHide);
 function takeOff() {
   if (fly.on || !vip || inMenu || pick) return; camera.getWorldDirection(flyDir); fly.on = true; fly.pos.copy(camera.position); fly.v.set(0, 0, 0); fly.yaw = fly.toYaw = Math.atan2(-flyDir.x, -flyDir.z); fly.pitch = fly.toPitch = Math.asin(flyDir.y);
   fly.zoom = zoom; if (!driving && zoom === 0) zoom = VIEWS[0]; dropStick(); for (const k in keys) keys[k] = false; document.querySelector('#options').hidden = true; flyEl.hidden = false; gameEl.classList.add('flying'); shadows(55); flyShow();
@@ -1090,10 +1090,11 @@ function takeOff() {
 function land() { if (!fly.on) return; fly.on = false; fly.move = fly.look = null; fly.x = fly.y = 0; if (!driving) zoom = fly.zoom; flyEl.hidden = true; gameEl.classList.remove('flying'); shadows(24); scene.fog.near = 25; scene.fog.far = 110; }
 document.querySelector('#flygo').addEventListener('click', takeOff); document.querySelector('#flyend').addEventListener('click', land);
 const flyKeys = [...flyBar.querySelectorAll('[data-fly]')], flyMark = () => flyKeys.forEach((b) => b.setAttribute('aria-pressed', b.dataset.fly === fly.speed)); flyMark();
-for (const b of flyKeys) b.addEventListener('click', () => { fly.speed = b.dataset.fly; flyMark(); flyShow(); });
+for (const b of flyKeys) b.addEventListener('click', () => { fly.speed = b.dataset.fly; flyMark(); });
 { // левая половина экрана двигает, правая поворачивает, два быстрых касания показывают кнопки
   const pad = document.querySelector('#flypad'), side = (e) => { const r = pad.getBoundingClientRect(); return rotated.matches ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width; };
-  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); const t = e.timeStamp; if (t - fly.tap < 380) flyShow(); fly.tap = t;
+  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); if (e.timeStamp - fly.tap < 380 && Math.hypot(e.clientX - fly.tx, e.clientY - fly.ty) < 45) flyShow(); fly.tap = fly.move || fly.look ? 0 : e.timeStamp; fly.tx = e.clientX; fly.ty = e.clientY; // два касания в одно место, а не двумя пальцами
+   
     if (side(e) < 0.5) { if (!fly.move) fly.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; } else if (!fly.look) fly.look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
   pad.addEventListener('pointermove', (e) => {
     const m = fly.move, l = fly.look, turn = (dx, dy) => rotated.matches ? [dy, -dx] : [dx, dy];
