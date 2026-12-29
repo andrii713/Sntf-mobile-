@@ -3,7 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>SNTF MOBILE — Character Prototype</title>
+  <title>SNTF Mobile</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="icons/icon-180.png" />
+  <meta name="theme-color" content="#17131b" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="SNTF Mobile" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="claude:search" content="SNTF MOBILE: early prototype of a third-person open-world game. Walk and run a realistic 3D man in a hoodie around an empty test arena with an on-screen joystick, jump, drag to turn the camera, pinch to zoom, and switch between first person, shoulder and far views. Dark translucent HUD with map, health, armor and money." />
   <style>
     :root { --burgundy:#8f1738; --burgundy2:#bd3156; --ink:#090a0d; --cream:#f4eee3; }
@@ -31,6 +39,13 @@
     #city button { width:44px; height:44px; padding:0; border:1px solid #c99a7880; border-radius:50%; background:#141216e6; color:#fff; font:500 24px/1 Inter,Roboto,sans-serif; display:grid; place-items:center; } #mapclose { position:absolute; right:calc(18px + var(--r)); top:calc(14px + var(--t)); } #maptools { position:absolute; right:calc(18px + var(--r)); bottom:calc(16px + var(--b)); display:grid; gap:8px; }
     #talk { position:absolute; left:50%; bottom:calc(58px + var(--b)); transform:translateX(-50%); height:46px; padding:0 24px; border-radius:23px; font-size:16px; pointer-events:auto; background:linear-gradient(#8f1130,#4b0517); } #goal { position:absolute; left:50%; top:calc(60px + var(--t)); transform:translateX(-50%); padding:7px 14px; border-radius:16px; background:#141216b3; font:600 14px/1.2 Inter,Roboto,sans-serif; white-space:nowrap; pointer-events:none; }
     #speech { position:absolute; left:50%; bottom:calc(14px + var(--b)); transform:translateX(-50%); z-index:51; width:min(560px,calc(100% - 40px)); box-sizing:border-box; padding:14px 18px; border:1px solid #c99a78; border-radius:20px; background:#141216f2; } #speech b { color:#ffd9bd; font-size:15px; } #speech p { margin:4px 0 10px; font-size:15px; line-height:1.35; } #speech div { display:flex; justify-content:flex-end; gap:10px; } #speech button { min-width:120px; height:44px; padding:0 20px; border-radius:22px; font-size:16px; } #speechyes { background:linear-gradient(#8f1130,#4b0517); }
+    /* Открыта с иконки: во весь экран, без полос браузера */
+    @media (display-mode:standalone), (display-mode:fullscreen) { html,body { height:100vh; } }
+    html,body { position:fixed; inset:0; overscroll-behavior:none; } :where(button,a,label) { touch-action:manipulation; } #game { -webkit-touch-callout:none; }
+    #full { position:absolute; left:calc(18px + var(--l)); bottom:calc(8px + var(--b)); height:36px; padding:0 14px; border:1px solid #c99a78; border-radius:18px; background:#141216cc; color:#fff; font:600 14px/1 Inter,Roboto,sans-serif; }
+    #fullbox { position:absolute; inset:0; z-index:57; display:grid; place-items:center; overflow:auto; background:#0a080cb3; } #fullbox > div { width:min(430px,88%); box-sizing:border-box; padding:16px 20px; border:1px solid #c99a78; border-radius:22px; background:#141216f7; } #fullbox b { font-size:18px; }
+    #fullbox ol { margin:10px 0 12px; padding:0; list-style:none; display:grid; gap:9px; font-size:15px; line-height:1.35; counter-reset:n; } #fullbox li { counter-increment:n; padding-left:34px; position:relative; } #fullbox li::before { content:counter(n); position:absolute; left:0; top:-1px; width:23px; height:23px; border-radius:50%; background:#8f1130; text-align:center; font:600 13px/23px Inter,Roboto,sans-serif; }
+    #fullbox svg { width:18px; height:18px; vertical-align:-3px; color:#6db3ff; } #fullbox p { margin:0 0 12px; font-size:13px; line-height:1.35; color:#ffffffbf; } #fullok { width:100%; height:44px; border-radius:22px; font-size:16px; background:linear-gradient(#8f1130,#4b0517); }
     #osm { position:absolute; left:calc(20px + var(--l)); bottom:calc(12px + var(--b)); font-size:11px; opacity:.7; pointer-events:none; }
     #map { cursor:pointer; } #game #map { pointer-events:auto; }
     #clock { position:absolute; left:calc(22px + var(--l)); top:calc(16px + var(--t) + 102px); width:96px; text-align:center; font:600 15px/1 Inter,Roboto,sans-serif; font-variant-numeric:tabular-nums; color:#fff; text-shadow:0 1px 3px #000c; pointer-events:none; } @media (max-height:420px) { #clock { top:calc(98px + var(--t)); width:76px; } }
@@ -147,7 +162,17 @@
       <div id="loading" class="slot a"><i id="bar"></i><span>Загрузка <span id="percent">0%</span></span></div>
       <button class="slot a pill" id="play"><svg aria-hidden="true" viewBox="0 0 24 24" fill="currentColor"><path d="M5 2.500v19L21 12z"/></svg><span>Играть</span></button><button class="slot b pill mail" hidden aria-label="Войти по имени и паролю"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>Имя и пароль</button><button class="slot a pill google" hidden aria-label="Войти через Google"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.500c3.540 0 6.710 1.220 9.210 3.600l6.850-6.850C35.900 2.380 30.470 0 24 0 14.620 0 6.510 5.380 2.560 13.220l7.980 6.190C12.430 13.720 17.740 9.500 24 9.500z"/><path fill="#4285F4" d="M46.980 24.550c0-1.570-.15-3.090-.38-4.550H24v9.020h12.940c-.58 2.960-2.260 5.480-4.780 7.180l7.730 6c4.510-4.180 7.090-10.360 7.090-17.650z"/><path fill="#FBBC05" d="M10.530 28.590c-.48-1.450-.76-2.990-.76-4.590s.27-3.140.76-4.590l-7.980-6.190C.92 16.460 0 20.120 0 24c0 3.880.92 7.540 2.560 10.780l7.970-6.190z"/><path fill="#34A853" d="M24 48c6.480 0 11.930-2.130 15.890-5.810l-7.730-6c-2.150 1.450-4.920 2.300-8.160 2.300-6.260 0-11.570-4.220-13.470-9.910l-7.980 6.190C6.510 42.620 14.620 48 24 48z"/></svg>Войти через Google</button>
       <button class="slot b" id="leave" hidden>Выйти из профиля</button><div class="slot b pill" id="me" hidden><i id="face"></i><b id="hello"></b><button id="switch">Сменить</button></div>
-      <div id="start-note"></div></div><a class="foot" href="privacy.html" target="_blank" rel="noopener">Какие данные хранятся</a></div>
+      <div id="start-note"></div></div><a class="foot" href="privacy.html" target="_blank" rel="noopener">Какие данные хранятся</a><button id="full" hidden>На весь экран</button></div>
+    <div id="fullbox" role="dialog" aria-label="Игра на весь экран" hidden><div><b>Игра на весь экран на iPhone</b>
+      <ol><li>Нажми «Поделиться» <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>. Если её не видно, сначала «•••»</li><li>Выбери «На экран „Домой“» и «Добавить»</li><li>Открой игру с новой иконки</li></ol>
+      <p id="fullnote">Аккаунт лучше создавать уже там: с браузером вход не общий.</p><button class="pill" id="fullok">Понятно</button></div></div>
+    <script>
+      // iPhone не даёт сайту развернуться самому, поэтому подсказываем про экран «Домой»
+      { const $ = (q) => document.querySelector(q), phone = /iPhone|iPod/.test(navigator.userAgent), app = navigator.standalone || matchMedia('(display-mode:standalone),(display-mode:fullscreen)').matches, box = $('#fullbox'), inside = /TikTok|musical_ly|Bytedance|trill|Instagram|FBAN|FBAV|Telegram/i.test(navigator.userAgent);
+        if (phone && !app) { $('#full').hidden = false; if (inside) $('#fullnote').textContent = 'Ты открыл игру внутри другого приложения. Сначала открой ссылку в Safari.'; let seen = false; try { seen = localStorage.getItem('sntf-full'); } catch { /* память закрыта */ } box.hidden = Boolean(seen); }
+        $('#full').addEventListener('click', () => { box.hidden = false; }); $('#fullok').addEventListener('click', () => { box.hidden = true; try { localStorage.setItem('sntf-full', 1); } catch { /* память закрыта */ } });
+        for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, (q) => q.preventDefault(), { passive: false }); }
+    </script>
     <script>
       // Полоска загрузки: сначала код игры, потом герой (его шлёт game.js)
       { const bar = document.querySelector('#bar'), text = document.querySelector('#percent'); let now = 0; window.loadShow = (k) => { now = Math.max(now, Math.min(1, k)); bar.style.transform = `translateX(${now * 100 - 100}%)`; text.textContent = Math.round(now * 100) + '%'; }; window.loadTimer = setInterval(() => loadShow(now + (0.18 - now) * 0.06), 150); }
