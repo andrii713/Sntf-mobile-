@@ -1,16 +1,16 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=63';
-import { makePeople } from './people.js?v=63';
-import { makeAnimals } from './animals.js?v=63';
+import { buildSquare } from './square.js?v=64';
+import { makePeople } from './people.js?v=64';
+import { makeAnimals } from './animals.js?v=64';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=63';
+import { buildSchools, makeSchool } from './school.js?v=64';
 import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=63';
-import { parks } from './fill.js?v=63';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=64';
+import { parks } from './fill.js?v=64';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -975,14 +975,15 @@ let pin = null, pinNodes = null;
 const pinPath = () => { pinNodes ??= graph(plaza.roads); const p = driving ? car.position : hero.position; return roadRoute(pinNodes, p.x, p.z, pin.x, pin.z)?.points ?? null; };
 function setPin(x, z, near) { pin = pin && Math.hypot(pin.x - x, pin.z - z) < near ? null : { x, z, way: null, t: performance.now() }; if (pin) pin.way = pinPath(); }
 function way() {
-  if (taxi.route || !pin) return taxi.route;
+  if (taxi.route || school?.route || !pin) return taxi.route ?? school?.route ?? null;
   const p = driving ? car.position : hero.position; if (Math.hypot(p.x - pin.x, p.z - pin.z) < 10) return (pin = null);
   if (performance.now() - pin.t > 2000) { pin.t = performance.now(); pin.way = pinPath(); }
   return pin.way;
 }
 const marks = () => [...quests.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
 const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // автошколы на домах и на карте
-const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, keepInside, money: () => money, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
+let schoolNodes = null;
+const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {

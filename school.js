@@ -3,34 +3,47 @@
 import * as T from './lib/three.js';
 
 const SCHOOLS = [
-  { name: 'ForȘaj', at: [-153, -1112], color: '#c4262e', addr: 'str. Conev, 48' },
-  { name: 'AvtoKris', at: [1011, -829], color: '#1c4fa8', addr: 'Ștefan cel Mare, 1/6' }
+  { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
+  { name: 'AvtoKris', color: '#1c4fa8', wall: [946.1, -849.95], n: [0.707, -0.707], poly: [1122, -686, Math.PI / 2], way: [[1034, -975], [761, -520], [763, -554], [816, -800]] }
 ];
+const mat = (color, extra) => new T.MeshStandardMaterial({ color, roughness: 0.8, ...extra });
+const flatMat = (color, extra) => new T.MeshBasicMaterial({ color, side: T.DoubleSide, ...extra });
+function board(w, h, bg, fg, lines, size = 0.6) {
+  const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * h / w); const q = cv.getContext('2d');
+  q.fillStyle = bg; q.fillRect(0, 0, cv.width, cv.height); q.fillStyle = fg; q.textAlign = 'center'; q.textBaseline = 'middle';
+  lines.forEach((t, i) => { q.font = `900 italic ${Math.round(cv.height / lines.length * size)}px Inter,Roboto,sans-serif`; q.fillText(t, 512, cv.height * (i + 0.5) / lines.length, 980); });
+  const tex = new T.CanvasTexture(cv); tex.colorSpace = T.SRGBColorSpace;
+  return new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ map: tex }));
+}
+
+// Здания: x вдоль фасада, z от фасада назад (отрицательное), фасад смотрит на дорогу
+function house(scene, plaza, S) {
+  const g = new T.Group(), [nx, nz] = S.n; g.position.set(S.wall[0], 0, S.wall[1]); g.rotation.y = Math.atan2(nx, nz); scene.add(g);
+  const mats = {}, M = (c, e) => mats[c + (e ? 'e' : '')] ??= mat(c, e ? { emissive: e } : undefined);
+  const box = (w, h, d, x, y, z, c, e) => { const m = new T.Mesh(new T.BoxGeometry(w, h, d), M(c, e)); m.position.set(x, y, z); g.add(m); return m; };
+  const sign = (m, x, y, z) => { m.position.set(x, y, z); g.add(m); };
+  const at = (x, z) => [S.wall[0] + x * nz + z * nx, S.wall[1] - x * nx + z * nz];
+  const solid = (x0, x1, z0, z1) => { const poly = [at(x0, z0), at(x1, z0), at(x1, z1), at(x0, z1)], X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]); plaza.solids.push({ poly, big: true, box: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }); };
+  const car = (x, z) => { box(1.8, 0.6, 4, x, 0.65, z, 0xf2f2ee); box(1.65, 0.55, 2, x, 1.22, z - 0.2, 0x2b3440); box(1.7, 0.08, 1.9, x, 1.53, z - 0.2, 0xf2f2ee); for (const u of [-0.85, 0.85]) for (const w of [-1.3, 1.3]) box(0.22, 0.66, 0.66, x + u, 0.33, z + w, 0x141414); box(0.45, 0.28, 0.12, x, 1.72, z - 0.2, 0xffffff, 0x555555); solid(x - 1, x + 1, z - 2.1, z + 2.1); };
+  if (S.name === 'ForȘaj') { // красный низ, жёлтый верх, вывески, железная лестница к тёмной двери
+    box(18, 3.4, 9, 0, 1.7, -6.5, 0xa9342c); box(18, 3.4, 9, 0, 5.1, -6.5, 0xe8c24a); box(18.4, 0.3, 9.4, 0, 6.95, -6.5, 0x7a2a22); box(18.2, 0.18, 9.2, 0, 3.4, -6.5, 0xf3efe6);
+    for (let x = -7.2; x <= 7.3; x += 2.4) { box(1.7, 1.7, 0.12, x, 1.7, -1.98, 0x243746, 0x0c1822); box(1.7, 1.3, 0.12, x, 4.5, -1.98, 0x243746, 0x3a3010); }
+    sign(board(9, 1.3, '#c4151c', '#ffffff', ['FOR Ș AJ'], 0.85), 0, 6.1, -1.9); sign(board(15, 0.6, '#e8c24a', '#8d1a14', ['AUTO SERVICE   ·   ȘCOALA AUTO   ·   AUTO MARKET'], 0.8), 0, 3.75, -1.9);
+    box(0.15, 2.3, 1.2, 9.05, 4.75, -4, 0x2a2524); const s = board(1.5, 0.45, '#c4151c', '#fff', ['FORȘAJ'], 0.8); s.rotation.y = Math.PI / 2; sign(s, 9.2, 6.2, -4);
+    box(1.8, 0.12, 2, 9.9, 3.55, -4, 0x8a8f93); for (let i = 0; i < 14; i++) box(1.5, 0.1, 0.36, 9.9, 3.4 - i * 0.24, -2.85 + i * 0.3, 0x8a8f93);
+    for (let i = 0; i < 6; i++) box(0.08, 1, 0.08, 10.75, 4.05 - Math.max(0, i - 1) * 0.8, -4.8 + i * 1.1, 0xb9bec2);
+    solid(-9.1, 10.8, -11.1, -1.9); car(-6, 1.2); car(-3, 1.2); car(6, 1.2);
+  } else { // большая стеклянная школа: три этажа стекла, навес, флаги, ряд учебных машин
+    box(17, 8.4, 9, 0, 4.2, -7.5, 0x2f6f9e, 0x10283c); for (let x = -8.5; x <= 8.6; x += 1.7) box(0.12, 8.4, 0.12, x, 4.2, -2.96, 0xe9eef2); for (let y = 0; y <= 8.5; y += 2.8) box(17.3, 0.22, 9.3, 0, y + 0.05, -7.5, 0xe9eef2);
+    box(17.8, 0.9, 9.8, 0, 9, -7.5, 0x1c4fa8); sign(board(14, 1.9, '#1c4fa8', '#ffffff', ['AVTO KRIS', 'ȘCOALA AUTO · CATEGORIA B'], 0.8), 0, 10.4, -2.55);
+    box(7, 0.25, 2.6, 0, 3.1, -1.8, 0xe2342b); for (const x of [-3.3, 3.3]) box(0.16, 3, 0.16, x, 1.5, -0.7, 0xd7dce0); box(2.4, 2.7, 0.2, 0, 1.35, -2.9, 0x0e1c28, 0x221c0a);
+    for (const x of [-9.6, 9.6]) { box(0.14, 7, 0.14, x, 3.5, -1, 0xd7dce0); box(1.5, 0.9, 0.05, x + 0.8, 6.4, -1, x < 0 ? 0x1c4fa8 : 0xe2342b); }
+    solid(-8.6, 8.6, -12.1, -2.9); car(-7.5, 1.6); car(-4.8, 1.6); car(4.8, 1.6); car(7.5, 1.6);
+  }
+}
 
 export function buildSchools(scene, plaza) {
-  const roads = plaza.roads.filter((r) => !/foot|path|steps|pedestrian|cycle/.test(r.kind));
-  const toRoad = (x, z) => { let best = 1e9; for (const r of roads) for (let i = 1; i < r.line.length; i++) { const [ax, az] = r.line[i - 1], [bx, bz] = r.line[i], dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); best = Math.min(best, Math.hypot(x - ax - dx * t, z - az - dz * t)); } return best; };
-  return SCHOOLS.map((s) => {
-    let best = null; // стена ближайшего дома, выходящая к дороге
-    for (const b of plaza.solids) {
-      if (!b.big || Math.abs((b.box[0] + b.box[1]) / 2 - s.at[0]) > 250 || Math.abs((b.box[2] + b.box[3]) / 2 - s.at[1]) > 250) continue;
-      const P = b.poly; let area = 0; P.forEach((p, i) => { const q = P[(i + 1) % P.length]; area += p[0] * q[1] - q[0] * p[1]; });
-      P.forEach((p, i) => {
-        const q = P[(i + 1) % P.length], dx = q[0] - p[0], dz = q[1] - p[1], l = Math.hypot(dx, dz); if (l < 7) return;
-        const k = (area > 0 ? 1 : -1) / l, nx = dz * k, nz = -dx * k, mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2, road = toRoad(mx + nx * 3, mz + nz * 3); if (road > 30) return;
-        const score = Math.hypot(mx - s.at[0], mz - s.at[1]) + road * 2; if (!best || score < best.score) best = { score, mx, mz, nx, nz, l, road };
-      });
-    }
-    if (!best) return null;
-    const cv = document.createElement('canvas'); cv.width = 768; cv.height = 192; const c = cv.getContext('2d');
-    c.fillStyle = s.color; c.fillRect(0, 0, 768, 192); c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
-    c.font = '900 76px Inter,Roboto,sans-serif'; c.fillText('ȘCOALA AUTO', 384, 54); c.font = 'italic 900 68px Inter,Roboto,sans-serif'; c.fillText(s.name.toUpperCase(), 384, 138);
-    const map = new T.CanvasTexture(cv); map.colorSpace = T.SRGBColorSpace;
-    const w = Math.min(7, best.l - 0.6), sign = new T.Mesh(new T.PlaneGeometry(w, w / 4), new T.MeshStandardMaterial({ map, roughness: 0.55, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35 }));
-    sign.position.set(best.mx + best.nx * 0.18, 3.3, best.mz + best.nz * 0.18); sign.rotation.y = Math.atan2(best.nx, best.nz); scene.add(sign);
-    console.info(s.name, Math.round(best.mx), Math.round(best.mz), 'от адреса', Math.round(Math.hypot(best.mx - s.at[0], best.mz - s.at[1])), 'м, до дороги', Math.round(best.road));
-    return [best.mx + best.nx * 2, best.mz + best.nz * 2, s.name, 1, s.color];
-  }).filter(Boolean);
+  return SCHOOLS.map((S) => { house(scene, plaza, S); return [S.wall[0] + S.n[0] * 4.5, S.wall[1] + S.n[1] * 4.5, S.name, 1, S.color]; });
 }
 
 // ——— Учёба: тест из 10 вопросов и площадка с конусами ———
@@ -49,28 +62,31 @@ const QUESTIONS = [ // первый ответ верный, на экране �
 ];
 const mix = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
-// Свободный прямоугольник рядом со школой: u от −10 до 13 (влево), w от −4 до 50 (вперёд)
-function findGround(plaza, x, z, keepInside) {
-  const inside = (P, px, pz) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > pz !== P[j][1] > pz && px < (P[j][0] - P[i][0]) * (pz - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; };
-  const probe = new T.Vector3();
-  for (let R = 20; R < 320; R += 12) for (let a = 0; a < 6.28; a += Math.max(0.2, 14 / R)) for (let turn = 0; turn < 8; turn++) {
-    const cx = x + Math.cos(a) * R, cz = z + Math.sin(a) * R, h = turn * Math.PI / 4, s = Math.sin(h), c = Math.cos(h);
-    const at = (u, w) => [cx + u * c + (w - 23) * s, cz - u * s + (w - 23) * c];
-    const near = plaza.solids.filter((q) => cx > q.box[0] - 35 && cx < q.box[1] + 35 && cz > q.box[2] - 35 && cz < q.box[3] + 35), posts = plaza.circles.filter((q) => Math.hypot(q[0] - cx, q[1] - cz) < 35);
-    let free = true;
-    for (let u = -10; free && u <= 13; u += 2.3) for (let w = -4; free && w <= 50; w += 2.7) {
-      const [px, pz] = at(u, w); probe.set(px, 0, pz); keepInside(probe);
-      free = probe.x === px && probe.z === pz && !near.some((q) => px >= q.box[0] - 1 && px <= q.box[1] + 1 && pz >= q.box[2] - 1 && pz <= q.box[3] + 1 && (inside(q.poly, px, pz) || q.box[1] - q.box[0] < 6)) && !posts.some((q) => Math.hypot(q[0] - px, q[1] - pz) < q[2] + 1.4);
-    }
-    if (free) return { at, heading: h };
-  }
-  return null;
+// ——— Полигон: 44×64 м, u — влево, w — вперёд ———
+const SLALOM = [14, 21, 28, 35, 42];
+const STEPS = [
+  ['1/6 Включи фары и тронься по стрелкам.', [[-14, 5], [-14, 10]]],
+  ['2/6 Змейка: первый конус слева, дальше по очереди.', [[-14, 10], [-11, 14], [-17, 21], [-11, 28], [-17, 35], [-11, 42], [-14, 49]]],
+  ['3/6 Поверни налево в коридор из конусов.', [[-14, 49], [-12, 54], [-6, 55], [3, 55]]],
+  ['4/6 Парковка: встань внутри жёлтой рамки и остановись.', [[3, 55], [12, 54], [18, 49], [18, 38]]],
+  ['5/6 Гараж: проедь мимо и заедь в зелёную рамку задним ходом.', [[18, 38], [17, 30], [11, 27], [8, 22], [-3, 22]]],
+  ['6/6 Подъедь к белой стоп-линии и остановись перед ней.', [[-3, 22], [8, 22], [12, 17], [12, 6]]]
+];
+const chevron = () => { const g = new T.BufferGeometry(), v = [-0.8, 0, -0.5, 0, 0, 0.7, 0, 0, 0.1, 0, 0, 0.7, 0.8, 0, -0.5, 0, 0, 0.1]; g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return g; };
+function arrows(points, step, color) { // стрелки вдоль линии
+  const list = []; let next = step / 2, done = 0;
+  for (let i = 1; i < points.length; i++) { const [ax, az] = points[i - 1], [bx, bz] = points[i], l = Math.hypot(bx - ax, bz - az); while (l && next < done + l) { const k = (next - done) / l; list.push([ax + (bx - ax) * k, az + (bz - az) * k, Math.atan2(bx - ax, bz - az)]); next += step; } done += l; }
+  const mesh = new T.InstancedMesh(chevron(), flatMat(color, { fog: false }), Math.max(1, list.length)), o = new T.Object3D();
+  list.forEach(([x, z, a], i) => { o.position.set(x, 0.09, z); o.rotation.y = a; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.count = list.length; mesh.frustumCulled = false;
+  return mesh;
 }
+const smooth = (p) => { for (let k = 0; k < 3; k++) { const q = [p[0]]; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } q.push(p[p.length - 1]); p = q; } return p; };
+const beacon = (color) => { const g = new T.Group(), ring = new T.Mesh(new T.RingGeometry(2.6, 3.4, 40), flatMat(color, { fog: false })), pillar = new T.Mesh(new T.CylinderGeometry(2.8, 2.8, 14, 32, 1, true), flatMat(color, { transparent: true, opacity: 0.2, depthWrite: false, fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.12; pillar.position.y = 7; g.add(ring, pillar); return g; };
 
-export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay, keepInside, isDriver, onMenu, onChange }) {
+export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay, isDriver, onMenu, onChange, roadRoute }) {
   const el = (tag, id, parent, text = '') => { const e = document.createElement(tag); if (id) e.id = id; e.textContent = text; parent.append(e); return e; };
   const game = document.querySelector('#taxiinfo').parentElement;
-  const style = el('style', '', document.head, `#schoolbtn{position:absolute;left:50%;bottom:calc(112px + var(--b));transform:translateX(-50%);z-index:45;height:46px;padding:0 24px;border-radius:23px;font-size:16px;pointer-events:auto;background:linear-gradient(#8f1130,#4b0517);white-space:nowrap}
+  const style = el('style', '', document.head, `#schoolbtn{position:absolute;left:50%;bottom:calc(112px + var(--b));transform:translateX(-50%);z-index:46;height:46px;padding:0 24px;border-radius:23px;font-size:16px;pointer-events:auto;background:linear-gradient(#8f1130,#4b0517);white-space:nowrap}
     #schoolinfo{position:absolute;left:calc(22px + var(--l));top:calc(120px + var(--t));width:max-content;max-width:190px;padding:5px 9px;border-radius:10px;background:#141216a8;color:#fff;font-size:12px;line-height:1.3;pointer-events:none}
     #schoolquit{position:absolute;right:calc(12px + env(safe-area-inset-right));top:45%;height:36px;padding:0 14px;border-radius:18px;font-size:13px;pointer-events:auto}
     #schooltest{position:absolute;inset:0;z-index:55;display:grid;place-items:center;background:#000a;pointer-events:auto;color:#fff}
@@ -80,104 +96,169 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   const btn = el('button', 'schoolbtn', game), info = el('div', 'schoolinfo', game), quit = el('button', 'schoolquit', game, 'Выйти из экзамена'), box = el('div', 'schooltest', game);
   btn.className = 'pill hud'; quit.className = 'pill hud'; info.className = 'hud'; btn.hidden = info.hidden = quit.hidden = box.hidden = true;
 
+  let save = { theory: false, ground: false, license: false, t: 0, p: 0 }, door = null, chosen = null, exam = null, said = '', until = 0, text = '', pending = null;
   const again = new URLSearchParams(location.search).has('school'); // по ссылке школа открыта и с правами
-  let save = { theory: false, license: false, t: 0, p: 0 }, door = null, chosen = null, exam = null, said = '', until = 0, text = '';
   const say = (t, sec = 5) => { said = t; until = performance.now() + sec * 1000; };
   const licensed = () => save.license || isDriver();
-  const price = (k) => PRICE[k][save[k] ? 1 : 0];
+  const price = (k) => PRICE[k][save[k === 't' ? 'theory' : 'ground'] ? 1 : 0];
   const close = () => { box.hidden = true; box.replaceChildren(); onMenu(false); };
   const sheet = (title, buttons) => { box.replaceChildren(); const card = el('div', '', box); el('div', '', card, title); for (const [label, run] of buttons) el('button', '', card, label).addEventListener('click', run); box.hidden = false; onMenu(true); };
   const charge = (k) => { const cost = price(k); if (money() < cost) { close(); say(`Нужно ${cost} лей, а у тебя ${money()}.`); return false; } pay(-cost); save[k]++; onChange(); return true; };
+  const zones = places.map((p) => { const z = beacon(0x35e06a); z.position.set(p[0], 0, p[1]); scene.add(z); return z; }); // зелёный круг: сюда идти
 
   function test() {
     if (!charge('t')) return;
     const list = mix([...QUESTIONS]); let i = 0, wrong = 0;
     const next = () => {
       if (wrong > 2) return sheet(`Не сдал: ошибок ${wrong}, можно не больше 2.`, [['Закрыть', close]]);
-      if (i === list.length) { save.theory = true; onChange(); sound.play('good', 0.8); return sheet(`Теория сдана! Ошибок: ${wrong}. Теперь вождение.`, [[`Вождение — ${price('p')} лей`, drive], ['Потом', close]]); }
-      const [q, right, ...rest] = list[i];
-      sheet(`${i + 1} из 10. ${q}`, mix([right, ...rest]).map((a) => [a, () => { if (a !== right) wrong++; i++; next(); }]));
+      if (i === list.length) { save.theory = true; onChange(); sound.play('good', 0.8); return sheet(`Теория сдана! Ошибок: ${wrong}. Теперь вождение: полигон и город.`, [[`Вождение — ${price('p')} лей`, drive], ['Потом', close]]); }
+      const [ask, right, ...rest] = list[i];
+      sheet(`${i + 1} из 10. ${ask}`, mix([right, ...rest]).map((a) => [a, () => { if (a !== right) wrong++; i++; next(); }]));
     };
     next();
   }
 
-  // площадка: конусы, стрелки и задания по порядку
-  const orange = new T.MeshStandardMaterial({ color: 0xff6a13, roughness: 0.6, emissive: 0x401800 }), white = new T.MeshBasicMaterial({ color: 0xffffff }), yellow = new T.MeshBasicMaterial({ color: 0xffd34d });
-  const coneGeo = new T.ConeGeometry(0.2, 0.62, 10);
-  function build(g) {
+  const stuff = { cone: new T.ConeGeometry(0.22, 0.65, 10), orange: mat(0xff6a13, { emissive: 0x501e00 }) };
+  function ground(S) {
+    const [cx, cz, h] = S.poly, s = Math.sin(h), c = Math.cos(h), at = (u, w) => [cx + u * c + (w - 32) * s, cz - u * s + (w - 32) * c];
     const group = new T.Group(), cones = []; scene.add(group);
-    const cone = (u, w) => { const m = new T.Mesh(coneGeo, orange), [x, z] = g.at(u, w); m.position.set(x, 0.31, z); group.add(m); cones.push({ m, x, z, hit: false }); };
-    for (let i = 0; i < 5; i++) cone(0, 8 + i * 6.5); // змейка
-    for (const u of [-3, 1, 5, 9, 12]) cone(u, 48.5); for (const u of [4, 7, 10]) cone(u, 39); // поворот
-    for (const u of [-8, -5, -2]) { cone(u, 41.2); cone(u, 45.8); } cone(-8.6, 43.5); // гараж
-    const flat = (u, w, sx, sz, mat, turn = 0) => { const m = new T.Mesh(new T.PlaneGeometry(sx, sz), mat), [x, z] = g.at(u, w); m.rotation.set(-Math.PI / 2, 0, g.heading + turn, 'XYZ'); m.position.set(x, 0.05, z); group.add(m); return m; };
-    for (const [u, w] of [[0, 3], [2.6, 11], [-2.6, 17.5], [2.6, 24], [-2.6, 30.5], [2, 37]]) flat(u, w, 0.25, 1.4, white);
-    flat(10, 43.5, 0.35, 6, yellow); // стоп-линия
-    return { group, cones };
+    const flat = (u, w, sx, sz, m, y = 0.06) => { const p = new T.Mesh(new T.PlaneGeometry(sx, sz), m), [x, z] = at(u, w); p.rotation.set(-Math.PI / 2, 0, h); p.position.set(x, y, z); group.add(p); };
+    const white = flatMat(0xffffff), yellow = flatMat(0xffd21e), green = flatMat(0x35e06a), red = mat(0xd5222a);
+    flat(0, 32, 44, 64, mat(0x45484f, { polygonOffset: true, polygonOffsetFactor: -3 }), 0.035);
+    for (const u of [-21.6, 21.6]) flat(u, 32, 0.3, 63.4, white); for (const w of [0.4, 63.6]) flat(0, w, 43.4, 0.3, white);
+    const block = (u, w, m) => { const b = new T.Mesh(new T.BoxGeometry(1.1, 0.45, 1.1), m), [x, z] = at(u, w); b.position.set(x, 0.22, z); b.rotation.y = h; group.add(b); };
+    const pale = mat(0xf2f2f2); for (let w = 1, k = 0; w <= 63; w += 3.1, k++) for (const u of [-22.6, 22.6]) block(u, w, k % 2 ? red : pale); for (let u = -21, k = 0; u <= 21; u += 3, k++) block(u, 64.6, k % 2 ? red : pale);
+    const title = board(16, 2.4, S.color, '#fff', [`AUTODROM ${S.name.toUpperCase()}`]), [tx, tz] = at(0, 66); title.position.set(tx, 4.2, tz); title.rotation.y = h + Math.PI; group.add(title);
+    for (const u of [-7, 7]) { const post = new T.Mesh(new T.BoxGeometry(0.2, 3.2, 0.2), pale), [x, z] = at(u, 66.1); post.position.set(x, 1.6, z); group.add(post); }
+    const cone = (u, w) => { const m = new T.Mesh(stuff.cone, stuff.orange), [x, z] = at(u, w); m.position.set(x, 0.36, z); group.add(m); cones.push({ m, x, z, hit: false }); };
+    for (const w of SLALOM) cone(-14, w);
+    for (const u of [-8, -5, -2, 1]) { cone(u, 50.6); cone(u, 59.6); }
+    for (const u of [15.6, 20.6]) for (const w of [33, 43.4]) cone(u, w);
+    for (const u of [-6, -3, 0]) { cone(u, 19.4); cone(u, 24.6); } cone(-7, 22);
+    const frame = (u, w, a, b, m) => { flat(u - a / 2, w, 0.2, b, m); flat(u + a / 2, w, 0.2, b, m); flat(u, w - b / 2, a, 0.2, m); flat(u, w + b / 2, a, 0.2, m); };
+    frame(18.1, 38.2, 3.6, 7, yellow); frame(-3, 22, 6, 4, green); flat(12, 6, 7, 0.45, white);
+    return { S, at, h, group, cones, arrows: null };
   }
-  const STEPS = ['1/5 Включи фары и тронься вперёд.', '2/5 Змейка: первый конус объезжай слева, дальше по очереди.', '3/5 Поверни налево в коридор из конусов.', '4/5 Заедь в гараж задним ходом и остановись.', '5/5 Подъедь к жёлтой линии и остановись перед ней.'];
+
+  function guide() { // стрелки и маяк для текущего задания
+    const e = exam; if (e.arrows) { e.group.remove(e.arrows); e.arrows.dispose(); }
+    const line = STEPS[e.step][1].map(([u, w]) => e.at(u, w)); e.arrows = arrows(line, 2.4, 0x35e06a); e.group.add(e.arrows);
+    const [x, z] = line[line.length - 1]; e.mark.position.set(x, 0, z); e.mark.scale.set(0.5, 0.5, 0.5); say(STEPS[e.step][0], 9);
+  }
 
   function drive() {
     close();
     const school = chosen; if (!school) return;
-    const g = school.ground ??= findGround(plaza, school.x, school.z, keepInside);
-    if (!g) return say('Рядом нет свободного места для площадки.');
+    const S = SCHOOLS.find((q) => q.name === school.name), city = save.ground;
     if (!charge('p')) return;
     const home = { x: car.position.x, z: car.position.z, heading: car.heading, health: car.health };
-    exam = { g, home, step: 0, mistakes: 0, gate: 0, back: 0, ...build(g) };
-    car.restore(...g.at(0, 0), g.heading); car.health = 1; car.learner(true);
-    const [x, z] = g.at(2.4, 0); hero.position.set(x, 0, z); quit.hidden = false; say(`Садись в учебную машину. ${STEPS[0]}`, 8);
+    exam = { ...ground(S), home, step: 0, mistakes: 0, gate: 0, back: 0, stage: 'ground', mark: beacon(0x35e06a) }; scene.add(exam.mark);
+    car.restore(...exam.at(-14, 4), exam.h); car.health = 1; car.learner(true); car.fuel = 30;
+    const [x, z] = exam.at(-11.6, 4); hero.position.set(x, 0, z); quit.hidden = false;
+    if (city) { guide(); startCity(); } else guide();
   }
+
+  // ——— Город: маршрут со стрелками и светофорами ———
+  function startCity() {
+    const e = exam, S = e.S; e.stage = 'city'; e.mistakes = 0; e.i = 0; e.over = 0; e.cool = 0; e.mark.scale.set(1, 1, 1);
+    e.group.remove(e.arrows);
+    const pts = [e.at(12, 6), ...S.way, e.at(0, -3)]; let path = [];
+    for (let i = 1; i < pts.length; i++) path.push(...roadRoute(pts[i - 1], pts[i]).slice(i > 1 ? 2 : 1, -1));
+    e.path = smooth([e.at(12, 6), ...path, e.at(0, -3)]);
+    e.city = new T.Group(); scene.add(e.city); e.city.add(arrows(e.path, 7, 0x35e06a));
+    const len = [0]; for (let i = 1; i < e.path.length; i++) len.push(len[i - 1] + Math.hypot(e.path[i][0] - e.path[i - 1][0], e.path[i][1] - e.path[i - 1][1]));
+    e.len = len; e.lights = [];
+    const total = len[len.length - 1], count = Math.max(4, Math.floor(total / 450));
+    for (let k = 1; k <= count; k++) {
+      let i = len.findIndex((v) => v >= total * k / (count + 1)); const [x, z] = e.path[i], [bx, bz] = e.path[Math.min(e.path.length - 1, i + 3)], [ax, az] = e.path[Math.max(0, i - 3)], l = Math.hypot(bx - ax, bz - az) || 1, dx = (bx - ax) / l, dz = (bz - az) / l;
+      const g = new T.Group(); g.position.set(x, 0, z); g.rotation.y = Math.atan2(dx, dz); e.city.add(g);
+      const metal = mat(0x2b2f33), pole = new T.Mesh(new T.CylinderGeometry(0.11, 0.13, 4, 8), metal); pole.position.set(-4.6, 2, 0); g.add(pole);
+      const head = new T.Mesh(new T.BoxGeometry(0.62, 1.75, 0.45), metal); head.position.set(-4.6, 4.7, 0); g.add(head);
+      const lamps = [0xff2a2a, 0xffc21a, 0x2aff5a].map((color, n) => { const m = new T.Mesh(new T.CircleGeometry(0.22, 18), flatMat(color, { fog: false })); m.position.set(-4.6, 5.22 - n * 0.52, -0.24); g.add(m); return m; });
+      const stop = new T.Mesh(new T.PlaneGeometry(7, 0.45), flatMat(0xffffff)); stop.rotation.x = -Math.PI / 2; stop.position.set(-0.8, 0.08, 0); g.add(stop);
+      e.lights.push({ x, z, dx, dz, lamps, shift: k * 6.3, last: null, phase: 2 });
+    }
+    say(`Город: ${(total / 1000).toFixed(1)} км по зелёным стрелкам. Стой на красный, не быстрее 50 км/ч, не бей машину. Можно 3 ошибки.`, 10);
+  }
+
+  function clear() { scene.remove(exam.group); scene.remove(exam.mark); if (exam.city) scene.remove(exam.city); }
   function finish(ok, why) {
-    scene.remove(exam.group); car.learner(false); quit.hidden = true;
-    const e = exam; exam = null;
+    clear(); car.learner(false); quit.hidden = true;
+    pending = exam.home; exam = null;
     if (ok) { save.license = true; sound.play('good', 1); sheet('🎉 Экзамен сдан! Ты получил права. Теперь можно устроиться в такси.', [['Отлично', close]]); }
     else sheet(`Не сдал. ${why} Пересдача вождения — ${price('p')} лей.`, [['Закрыть', close]]);
-    pending = e.home; onChange();
+    onChange();
   }
-  let pending = null; // свою машину вернуть, когда игрок выйдет из учебной
-  const mistake = (why) => { exam.mistakes++; sound.play('hit0', 0.8); if (exam.mistakes > 2) finish(false, 'Три ошибки.'); else say(`${why} Ошибок: ${exam.mistakes} из 2.`, 3); };
+  const mistake = (why) => { const max = exam.stage === 'city' ? 3 : 2; exam.mistakes++; sound.play('hit0', 0.8); if (exam.mistakes > max) finish(false, `${why} Слишком много ошибок.`); else say(`${why} Ошибок: ${exam.mistakes} из ${max}.`, 3.5); };
   quit.addEventListener('click', () => { if (exam) finish(false, 'Ты вышел из экзамена.'); });
   btn.addEventListener('click', () => {
     if (!door || exam) return;
     chosen = door; // пока открыто окно, door пустой
-    if (!save.theory) sheet(`Автошкола ${door.name}. Теория: 10 вопросов, можно 2 ошибки.`, [[`Начать тест — ${price('t')} лей`, test], ['Потом', close]]);
-    else sheet(`Автошкола ${door.name}. Теория сдана, осталось вождение.`, [[`Вождение — ${price('p')} лей`, drive], ['Потом', close]]);
+    if (!save.theory) sheet(`Автошкола ${chosen.name}. Теория: 10 вопросов, можно 2 ошибки.`, [[`Начать тест — ${price('t')} лей`, test], ['Потом', close]]);
+    else sheet(`Автошкола ${chosen.name}. Вождение: ${save.ground ? 'полигон сдан, остался город.' : 'полигон и город.'}`, [[`${save.ground ? 'Город' : 'Вождение'} — ${price('p')} лей`, drive], ['Потом', close]]);
   });
 
-  function run() {
-    const e = exam; if (!car.driven) return;
-    const dx = car.position.x, dz = car.position.z, [ox, oz] = e.g.at(0, 0), s = Math.sin(e.g.heading), c = Math.cos(e.g.heading), u = (dx - ox) * c - (dz - oz) * s, w = (dx - ox) * s + (dz - oz) * c, v = car.speed;
-    for (const q of e.cones) { // конус внутри прямоугольника машины
+  function runGround() {
+    const e = exam, [ox, oz] = e.at(0, 0), s = Math.sin(e.h), c = Math.cos(e.h), dx = car.position.x - ox, dz = car.position.z - oz, u = dx * c - dz * s, w = dx * s + dz * c, v = car.speed, still = Math.abs(v) < 0.3;
+    for (const q of e.cones) {
       if (q.hit) continue; const rx = q.x - car.position.x, rz = q.z - car.position.z, hs = Math.sin(car.heading), hc = Math.cos(car.heading), side = rx * hc - rz * hs, along = rx * hs + rz * hc;
-      if (Math.abs(side) < 0.98 && along > -2.4 && along < 1.9) { q.hit = true; q.m.rotation.z = Math.PI / 2; q.m.position.y = 0.16; mistake('Сбил конус!'); if (!exam) return; }
+      if (Math.abs(side) < 0.98 && along > -2.4 && along < 1.9) { q.hit = true; q.m.rotation.z = Math.PI / 2; q.m.position.y = 0.18; mistake('Сбил конус!'); if (!exam) return; }
     }
-    if (e.step === 0 && car.lights && w > 3) { e.step = 1; say(STEPS[1], 7); }
-    else if (e.step === 1) {
-      const wc = 8 + e.gate * 6.5; if (w > wc) { if ((e.gate % 2 ? -u : u) < 0.4) { mistake('Не с той стороны конуса.'); if (!exam) return; } if (++e.gate === 5) { e.step = 2; say(STEPS[2], 7); } }
-    } else if (e.step === 2 && u > 6 && w > 39 && w < 49) { e.step = 3; say(STEPS[3], 8); }
-    else if (e.step === 3) { if (v < -0.4) e.back = 1; if (e.back && u < -2.5 && u > -7 && Math.abs(w - 43.5) < 1.5 && Math.abs(v) < 0.3) { e.step = 4; sound.play('pick', 0.8); say(STEPS[4], 7); } }
-    else if (e.step === 4) {
-      const front = u + Math.sin(car.heading - e.g.heading) * 1.9; // нос машины
-      if (front > 10.3) { mistake('Переехал линию, сдай назад.'); if (exam) e.step = 5; }
-      else if (front > 8.6 && Math.abs(w - 43.5) < 3 && Math.abs(v) < 0.2) finish(true);
-    } else if (e.step === 5) { const front = u + Math.sin(car.heading - e.g.heading) * 1.9; if (front < 9) e.step = 4; }
+    const next = () => { e.step++; sound.play('pick', 0.8); guide(); };
+    if (e.step === 0) { if (car.lights && w > 9) next(); }
+    else if (e.step === 1) { if (e.gate < 5 && w > SLALOM[e.gate]) { if ((e.gate % 2 ? -(u + 14) : u + 14) < 0.4) { mistake('Не с той стороны конуса.'); if (!exam) return; } e.gate++; } if (e.gate === 5 && w > 45) next(); }
+    else if (e.step === 2) { if (u > 0 && w > 50) next(); }
+    else if (e.step === 3) { if (still && Math.abs(u - 18.1) < 1.6 && Math.abs(w - 38.2) < 2.6) next(); }
+    else if (e.step === 4) { if (v < -0.4) e.back = 1; if (e.back && still && u < -0.8 && u > -5 && Math.abs(w - 22) < 1.8) next(); }
+    else {
+      const nose = w + Math.cos(car.heading - e.h) * 1.9;
+      if (nose < 5.6 && !e.crossed && Math.abs(u - 12) < 5) { e.crossed = true; mistake('Переехал линию, сдай назад.'); }
+      else if (nose > 6.6) e.crossed = false;
+      if (exam && still && nose >= 5.6 && nose < 9 && Math.abs(u - 12) < 3) { save.ground = true; onChange(); sound.play('good', 1); sheet('Полигон сдан! Теперь город: езжай по зелёным стрелкам.', [['Поехали', () => { close(); if (exam) startCity(); }]]); e.stage = 'wait'; }
+    }
   }
 
+  function runCity(dt) {
+    const e = exam, x = car.position.x, z = car.position.z, v = car.speed;
+    let best = e.i, d = 1e9; for (let i = e.i; i < e.path.length && e.len[i] - e.len[e.i] < 60; i++) { const q = Math.hypot(e.path[i][0] - x, e.path[i][1] - z); if (q < d) { d = q; best = i; } }
+    if (d < 20) e.i = best;
+    const t = performance.now() / 1000;
+    let hint = '';
+    for (const l of e.lights) {
+      const p = (t + l.shift) % 18; l.phase = p < 9 ? 2 : p < 11 ? 1 : p < 17 ? 0 : 1; // 0 красный, 1 жёлтый, 2 зелёный
+      l.lamps.forEach((m, n) => m.material.color.setHex(n === l.phase ? [0xff2a2a, 0xffc21a, 0x2aff5a][n] : 0x1a1d20));
+      const along = (x - l.x) * l.dx + (z - l.z) * l.dz, side = Math.abs((x - l.x) * l.dz - (z - l.z) * l.dx), nose = along + 1.9;
+      if (side < 9 && l.last !== null && l.last < 0 && nose >= 0 && nose < 6 && l.phase === 0) { l.last = nose; mistake('Проехал на красный!'); if (!exam) return; continue; }
+      l.last = nose;
+      if (side < 9 && nose < 0 && nose > -40) hint = l.phase === 0 ? '🔴 Красный — остановись перед линией.' : l.phase === 1 ? '🟡 Жёлтый — притормози.' : '🟢 Зелёный — проезжай.';
+    }
+    e.over = Math.abs(v) * 3.6 > 55 ? e.over + dt : 0; if (e.over > 2) { e.over = -4; mistake('Превысил скорость!'); if (!exam) return; }
+    e.cool -= dt; if (car.crash > 2.5 && e.cool <= 0) { e.cool = 3; mistake('Удар!'); if (!exam) return; }
+    const end = e.path[e.path.length - 1], total = e.len[e.len.length - 1], left = total - e.len[e.i];
+    const aim = e.len.findIndex((n) => n >= e.len[e.i] + 70), p = e.path[aim < 0 ? e.path.length - 1 : aim]; e.mark.position.set(p[0], 0, p[1]);
+    if (left < 40 && Math.hypot(x - end[0], z - end[1]) < 8 && Math.abs(v) < 0.4) return finish(true);
+    if (performance.now() >= until) { said = d > 20 ? 'Вернись на маршрут: зелёные стрелки.' : hint || (left < 60 ? 'Остановись в зелёном круге.' : `Осталось ${(left / 1000).toFixed(1)} км · ${Math.round(Math.abs(v) * 3.6)} км/ч`); until = performance.now() + 300; }
+  }
+
+  let last = performance.now();
   return {
     update(busy) {
+      const now = performance.now(), dt = Math.min(0.1, (now - last) / 1000); last = now;
       door = null;
-      if (!car.driven && !busy && !exam) door = places.find((p) => Math.hypot(hero.position.x - p[0], hero.position.z - p[1]) < 5) ?? null;
-      if (door) { door.x = door[0]; door.z = door[1]; door.name = door[2]; }
-      const show = Boolean(door) && (!licensed() || again) && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `Учиться в ${door.name}`;
+      if (!car.driven && !busy && !exam) door = places.find((p) => Math.hypot(hero.position.x - p[0], hero.position.z - p[1]) < 6) ?? null;
+      if (door) { door.name = door[2]; }
+      const open = !licensed() || again;
+      zones.forEach((z) => { z.visible = open && !exam; });
+      const show = Boolean(door) && open && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `▶ Начать автошколу ${door.name}`;
       if (pending && !car.driven) { car.restore(pending.x, pending.z, pending.heading); car.health = pending.health; pending = null; }
-      if (exam) run();
+      if (exam && car.driven && !busy) { if (exam.stage === 'ground') runGround(); else if (exam.stage === 'city') runCity(dt); }
       const next = performance.now() < until ? said : '';
       info.hidden = busy || !next; if (next !== text) info.textContent = text = next;
     },
     licensed, say,
     get on() { return Boolean(exam); }, get home() { return exam?.home ?? pending; },
+    get route() { if (exam?.stage !== 'city') return null; return { points: exam.path.slice(exam.i), length: exam.len[exam.len.length - 1] - exam.len[exam.i] }; },
     get() { return { ...save }; },
-    set(s) { if (s && typeof s === 'object') save = { theory: Boolean(s.theory), license: Boolean(s.license), t: Number.isInteger(s.t) && s.t >= 0 ? s.t : 0, p: Number.isInteger(s.p) && s.p >= 0 ? s.p : 0 }; }
+    set(s) { if (s && typeof s === 'object') save = { theory: Boolean(s.theory), ground: Boolean(s.ground), license: Boolean(s.license), t: Number.isInteger(s.t) && s.t >= 0 ? s.t : 0, p: Number.isInteger(s.p) && s.p >= 0 ? s.p : 0 }; }
   };
 }
