@@ -1,7 +1,7 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=43';
+import { copy } from './people.js?v=44';
 
 const START = 20, PER5 = 1.5, GOAL = 20; // лей за посадку, лей за каждые 5 метров, поездок до Crown Victoria
 const WHO = [
@@ -149,6 +149,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
 
   return {
     update,
+    door() { const [x, z, rx, rz, , W] = parks[1] ?? parks[0], p = booths[1] ?? booths[0]; return { x: p.door[0], z: p.door[1], heading: Math.atan2(rx, rz) }; },
     get on() { return on; }, get home() { return home; },
     get route() { return on && way ? way.points : null; },
     marks() { return on && job && job.state !== 'board' ? [{ x: beacon.position.x, z: beacon.position.z, color: '#ffd34d', name: job.state === 'ride' ? 'Высадить здесь' : job.who.name }] : []; },
