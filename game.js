@@ -1,15 +1,16 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=57';
-import { makePeople } from './people.js?v=57';
-import { makeAnimals } from './animals.js?v=57';
+import { buildSquare } from './square.js?v=58';
+import { makePeople } from './people.js?v=58';
+import { makeAnimals } from './animals.js?v=58';
 import { buildXmas } from './xmas.js?v=23';
-import { bigMap } from './map.js?v=27';
+import { buildSchools } from './school.js?v=58';
+import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=25';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=57';
-import { parks } from './fill.js?v=57';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=58';
+import { parks } from './fill.js?v=58';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -980,6 +981,7 @@ function way() {
   return pin.way;
 }
 const marks = () => [...quests.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
+plaza.places.push(...buildSchools(scene, plaza)); // автошколы на домах и на карте
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, path = way(), k = path ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше

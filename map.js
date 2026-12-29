@@ -22,7 +22,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     const icons = []; // значки не наезжают друг на друга
     for (const [x, z, name, rank, color = '#ffd9bd'] of [...live.filter((m) => m.name).map((m) => [m.x, m.z, m.name, 1, m.color]), ...PLACES]) {
       const [px, py] = to(x, z); if (px < -80 || px > w + 80 || py < -20 || py > h + 20) continue;
-      const AREA = /^(БАМ|8-й квартал|Центральный парк)$/.test(name), icon = name === 'Таксопарк' ? 'T' : /Petrom|Rompetrol|Vento|Tirex/.test(name) ? '⛽' : name === 'Автовокзал' ? 'A' : name === 'Главная ёлка' ? '▲' : /Рынок|Evimall|Plaza|Zen|Metro|Orso|Linella|Bum/.test(name) ? '$' : '';
+      const AREA = /^(БАМ|8-й квартал|Центральный парк)$/.test(name), icon = name === 'ForȘaj' || name === 'AvtoKris' ? '🎓' : name === 'Таксопарк' ? 'T' : /Petrom|Rompetrol|Vento|Tirex/.test(name) ? '⛽' : name === 'Автовокзал' ? 'A' : name === 'Главная ёлка' ? '▲' : /Рынок|Evimall|Plaza|Zen|Metro|Orso|Linella|Bum/.test(name) ? '$' : '';
       if (k < low * 2 && !icon && !AREA) continue; // на общем виде только главное
       if (AREA) { c.font = '700 22px Inter'; c.textAlign = 'center'; c.strokeStyle = '#17191f'; c.lineWidth = 5; c.strokeText(name, px, py); c.fillStyle = '#ffd9bd'; c.fillText(name, px, py); c.textAlign = 'left'; c.font = FONT; taken.push([px - 60, py - 14, px + 60, py + 14]); continue; }
       if (icon && icon !== 'T') { if (icons.some(([a, b]) => Math.hypot(a - px, b - py) < 20)) continue; }
