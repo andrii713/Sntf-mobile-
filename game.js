@@ -1,17 +1,18 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=83';
-import { buildSquare } from './square.js?v=83';
-import { makePeople } from './people.js?v=83';
-import { makeAnimals } from './animals.js?v=83';
+import FENCE from './fence-data.js?v=84';
+import { buildSquare } from './square.js?v=84';
+import { makePeople } from './people.js?v=84';
+import { makeAnimals } from './animals.js?v=84';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=83';
+import { buildSchools, makeSchool } from './school.js?v=84';
 import { bigMap } from './map.js?v=28';
+import { makeSnow } from './snow.js?v=84';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=83';
-import { parks } from './fill.js?v=83';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=84';
+import { parks } from './fill.js?v=84';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -924,9 +925,11 @@ function update(dt) {
     setRate('Walk', pace * WALK_SPEED / WALK_CLIP_SPEED);
     setRate('Back', pace * BACK_SPEED / BACK_CLIP_SPEED);
     setRate('Run', back * (stamina < 0.3 ? 0.82 : 1) * RUN_SPEED / RUN_CLIP_SPEED);
+    snow.restore();
     mixer.update(dt);
     animateActions(running);
     alive(dt);
+    snow.pose();
   }
 
   pitch = THREE.MathUtils.clamp(pitch, first ? -1.2 : -0.35, first ? 1.2 : 1.1);
@@ -983,12 +986,13 @@ function way() {
   if (performance.now() - pin.t > 2000) { pin.t = performance.now(); pin.way = pinPath(); }
   return pin.way;
 }
-const marks = () => [...quests.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
+const marks = () => [...quests.marks(), ...snow.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
 const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // автошколы на домах и на карте
 let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 onExam = () => school.on;
+const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, face(a) { hero.rotation.y = heading = a; }, busy(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
 { const cells = new Map(), geo = new THREE.BoxGeometry(2.3, 0.8, 0.4), mats = [0xd5222a, 0xf2f2f2].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 })), o = new THREE.Object3D();
@@ -1033,11 +1037,11 @@ const account = startAccount({
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get() };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get() };
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school);
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow);
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1179,6 +1183,7 @@ renderer.setAnimationLoop((now) => {
   fence.visible = !school.on;
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
+  snow.update(dt, driving || Boolean(pick) || heroDown.active);
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
   { const far = scene.fog.far + 20; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); } } // всё, что дальше тумана, не рисуется
