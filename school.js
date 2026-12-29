@@ -91,28 +91,16 @@ const COURSES = {
     frames: [[12, 31, 4, 5, 0xffd21e], [17, 18, 3.6, 6, 0x35e06a]], stop: [17, 5]
   }
 };
-function preview(course) { // схема «как пройти»: старт слева
-  const cv = document.createElement('canvas'); cv.width = 660; cv.height = 460; cv.style.cssText = 'width:100%;max-height:44vh;object-fit:contain';
-  const q = cv.getContext('2d'), P = ([u, w]) => [10 + w * 10, 230 - u * 10];
-  q.fillStyle = '#45484f'; q.fillRect(0, 0, 660, 460);
-  q.strokeStyle = '#35e06a'; q.lineWidth = 4;
-  for (const s of course.steps) { q.beginPath(); s.line.forEach((p, i) => i ? q.lineTo(...P(p)) : q.moveTo(...P(p))); q.stroke();
-    for (let i = 1; i < s.line.length; i++) { const [ax, ay] = P(s.line[i - 1]), [bx, by] = P(s.line[i]), a = Math.atan2(by - ay, bx - ax); if (Math.hypot(bx - ax, by - ay) < 45) continue; q.save(); q.translate((ax + bx) / 2, (ay + by) / 2); q.rotate(a); q.fillStyle = '#35e06a'; q.beginPath(); q.moveTo(9, 0); q.lineTo(-7, -8); q.lineTo(-7, 8); q.fill(); q.restore(); } }
-  q.fillStyle = '#ff6a13'; for (const c of course.cones) { q.beginPath(); q.arc(...P(c), 7, 0, 7); q.fill(); }
-  q.font = '900 22px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle';
-  course.steps.forEach((s, i) => { const [x, y] = P(s.line[Math.floor(s.line.length / 2)]); q.fillStyle = '#c4262e'; q.beginPath(); q.arc(x, y - 18, 15, 0, 7); q.fill(); q.fillStyle = '#fff'; q.fillText(i + 1, x, y - 17); });
-  return cv;
-}
 const chevron = () => { const g = new T.BufferGeometry(), v = [-0.8, 0, -0.5, 0, 0, 0.7, 0, 0, 0.1, 0, 0, 0.7, 0.8, 0, -0.5, 0, 0, 0.1].map((n) => n * 0.5); g.setAttribute('position', new T.Float32BufferAttribute(v, 3)); return g; };
 function arrows(points, step, color) { // стрелки вдоль линии
   const list = []; let next = step / 2, done = 0;
   for (let i = 1; i < points.length; i++) { const [ax, az] = points[i - 1], [bx, bz] = points[i], l = Math.hypot(bx - ax, bz - az); while (l && next < done + l) { const k = (next - done) / l; list.push([ax + (bx - ax) * k, az + (bz - az) * k, Math.atan2(bx - ax, bz - az)]); next += step; } done += l; }
   const mesh = new T.InstancedMesh(chevron(), flatMat(color, { fog: false }), Math.max(1, list.length)), o = new T.Object3D();
-  list.forEach(([x, z, a], i) => { o.position.set(x, 0.09, z); o.rotation.y = a; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.count = list.length; mesh.frustumCulled = false;
+  list.forEach(([x, z, a], i) => { o.position.set(x, 0.14, z); o.rotation.y = a; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.count = list.length; mesh.frustumCulled = false;
   return mesh;
 }
 const smooth = (p) => { for (let k = 0; k < 3; k++) { const q = [p[0]]; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i]; q.push([ax * 0.75 + bx * 0.25, az * 0.75 + bz * 0.25], [ax * 0.25 + bx * 0.75, az * 0.25 + bz * 0.75]); } q.push(p[p.length - 1]); p = q; } return p; };
-const beacon = (color, r = 1.2) => { const g = new T.Group(), ring = new T.Mesh(new T.RingGeometry(r * 0.75, r, 32), flatMat(color, { fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.1; g.add(ring); return g; };
+const beacon = (color, r = 1.2) => { const g = new T.Group(), ring = new T.Mesh(new T.RingGeometry(r * 0.75, r, 32), flatMat(color, { fog: false })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.15; g.add(ring); return g; };
 
 export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay, isDriver, onMenu, onChange, roadRoute }) {
   const el = (tag, id, parent, text = '') => { const e = document.createElement(tag); if (id) e.id = id; e.textContent = text; parent.append(e); return e; };
@@ -123,10 +111,13 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
     #schooltest{position:absolute;inset:0;z-index:55;display:grid;place-items:center;background:#000a;pointer-events:auto;color:#fff}
     #schooltest>div{width:min(520px,90%);max-height:92%;overflow:auto;padding:14px 18px;border-radius:16px;background:#14161c;border:1px solid #ffffff24;display:grid;gap:8px;font:600 15px/1.3 Inter,Roboto,sans-serif}
     #schooltest button{min-height:38px;padding:6px 12px;border-radius:12px;border:1px solid #ffffff38;background:#262a33;color:#fff;font:500 14px Inter,Roboto,sans-serif}
+    #schoolarrow{position:absolute;left:50%;top:calc(70px + var(--t));margin-left:-34px;width:68px;height:68px;border-radius:34px;background:#000a;display:grid;place-items:center;pointer-events:none}#schoolarrow::before{content:'';width:0;height:0;border-left:19px solid transparent;border-right:19px solid transparent;border-bottom:40px solid #35e06a;transform:translateY(-3px)}#schoolarrow[hidden]{display:none}.menu-open #schoolarrow{visibility:hidden}
     #schoolbtn[hidden],#schoolinfo[hidden],#schoolquit[hidden],#schooltest[hidden]{display:none}.menu-open #schoolbtn,.flying #schoolbtn{visibility:hidden}`);
   const btn = el('button', 'schoolbtn', game), info = el('div', 'schoolinfo', game), quit = el('button', 'schoolquit', game, 'Выйти из экзамена'), box = el('div', 'schooltest', game);
   btn.className = 'pill hud'; quit.className = 'pill hud'; info.className = 'hud'; btn.hidden = info.hidden = quit.hidden = box.hidden = true;
 
+  const pointer = el('div', 'schoolarrow', game); pointer.hidden = true;
+  const aim = (x, z) => { const a = Math.atan2(x - car.position.x, z - car.position.z) - car.heading; pointer.style.transform = `rotate(${-a}rad)`; };
   let save = { theory: false, ground: false, license: false, t: 0, p: 0 }, door = null, chosen = null, exam = null, said = '', until = 0, text = '', pending = null;
   const again = new URLSearchParams(location.search).has('school'); // по ссылке школа открыта и с правами
   const say = (t, sec = 5) => { said = t; until = performance.now() + sec * 1000; };
@@ -142,7 +133,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
     const list = mix([...QUESTIONS]); let i = 0, wrong = 0;
     const next = () => {
       if (wrong > 2) return sheet(`Не сдал: ошибок ${wrong}, можно не больше 2.`, [['Закрыть', close]]);
-      if (i === list.length) { save.theory = true; onChange(); sound.play('good', 0.8); return sheet(`Теория сдана! Ошибок: ${wrong}. Теперь вождение: полигон и город.`, [[`Вождение — ${price('p')} лей`, explain], ['Потом', close]]); }
+      if (i === list.length) { save.theory = true; onChange(); sound.play('good', 0.8); return sheet(`Теория сдана! Ошибок: ${wrong}. Теперь вождение: полигон и город.`, [[`Вождение — ${price('p')} лей`, drive], ['Потом', close]]); }
       const [ask, right, ...rest] = list[i];
       sheet(`${i + 1} из 10. ${ask}`, mix([right, ...rest]).map((a) => [a, () => { if (a !== right) wrong++; i++; next(); }]));
     };
@@ -153,13 +144,13 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   function ground(S) {
     const [cx, cz, h] = S.poly, s = Math.sin(h), c = Math.cos(h), at = (u, w) => [cx + u * c + (w - 32) * s, cz - u * s + (w - 32) * c];
     const group = new T.Group(), cones = []; scene.add(group);
-    const flat = (u, w, sx, sz, m, y = 0.06) => { const p = new T.Mesh(new T.PlaneGeometry(sx, sz), m), [x, z] = at(u, w); p.rotation.set(-Math.PI / 2, 0, h); p.position.set(x, y, z); group.add(p); };
+    const flat = (u, w, sx, sz, m, y = 0.09) => { const p = new T.Mesh(new T.PlaneGeometry(sx, sz), m), [x, z] = at(u, w); p.rotation.set(-Math.PI / 2, 0, h); p.position.set(x, y, z); group.add(p); };
     const white = flatMat(0xffffff), red = mat(0xd5222a);
-    flat(0, 32, 44, 64, mat(0x45484f, { polygonOffset: true, polygonOffsetFactor: -3 }), 0.035);
+    flat(0, 32, 44, 64, mat(0x45484f), 0.02); // асфальт ниже стрелок и разметки
     for (const u of [-21.6, 21.6]) flat(u, 32, 0.3, 63.4, white); for (const w of [0.4, 63.6]) flat(0, w, 43.4, 0.3, white);
     const block = (u, w, m) => { const b = new T.Mesh(new T.BoxGeometry(1.1, 0.45, 1.1), m), [x, z] = at(u, w); b.position.set(x, 0.22, z); b.rotation.y = h; group.add(b); };
     const pale = mat(0xf2f2f2); for (let w = 1, k = 0; w <= 63; w += 3.1, k++) for (const u of [-22.6, 22.6]) block(u, w, k % 2 ? red : pale); for (let u = -21, k = 0; u <= 21; u += 3, k++) block(u, 64.6, k % 2 ? red : pale);
-    const title = board(16, 2.4, S.color, '#fff', [`AUTODROM ${S.name.toUpperCase()}`]), [tx, tz] = at(0, 66); title.position.set(tx, 4.2, tz); title.rotation.y = h + Math.PI; group.add(title);
+    const title = board(9, 1.3, S.color, '#fff', [`AUTODROM ${S.name.toUpperCase()}`]), [tx, tz] = at(0, 66); title.position.set(tx, 2.6, tz); title.rotation.y = h + Math.PI; group.add(title);
     for (const u of [-7, 7]) { const post = new T.Mesh(new T.BoxGeometry(0.2, 3.2, 0.2), pale), [x, z] = at(u, 66.1); post.position.set(x, 1.6, z); group.add(post); }
     const cone = (u, w) => { const m = new T.Mesh(stuff.cone, stuff.orange), [x, z] = at(u, w); m.position.set(x, 0.36, z); group.add(m); cones.push({ m, x, z, hit: false }); };
     const course = COURSES[S.name];
@@ -172,14 +163,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   function guide() { // стрелки и маяк для текущего задания
     const e = exam; if (e.arrows) { e.group.remove(e.arrows); e.arrows.dispose(); }
     const line = e.course.steps[e.step].line.map(([u, w]) => e.at(u, w)); e.arrows = arrows(line, 2.2, 0x35e06a); e.group.add(e.arrows);
-    const [x, z] = line[line.length - 1]; e.mark.position.set(x, 0, z); e.wp = 0; say(`${e.step + 1}/${e.course.steps.length} ${e.course.steps[e.step].text}`, 9);
-  }
-
-  function explain() { // перед полигоном показываем, как его пройти
-    const school = chosen; if (!school) return; if (save.ground) return drive();
-    const course = COURSES[school.name];
-    sheet(`Как пройти полигон ${school.name}`, [[`Поехали — ${price('p')} лей`, drive], ['Потом', close]]);
-    const card = box.children[0]; card.children[0].after(preview(course)); const list = el('div', '', card, course.steps.map((s, i) => `${i + 1}. ${s.text}`).join('\n')); list.style.cssText = 'white-space:pre-line;font-size:13px;font-weight:500'; card.children[1].after(list);
+    const [x, z] = line[line.length - 1]; e.mark.position.set(x, 0, z); e.wp = 0; e.li = 1; say(`${e.step + 1}/${e.course.steps.length} ${e.course.steps[e.step].text}`, 9);
   }
 
   function drive() {
@@ -231,7 +215,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
     if (!door || exam) return;
     chosen = door; // пока открыто окно, door пустой
     if (!save.theory) sheet(`Автошкола ${chosen.name}. Теория: 10 вопросов, можно 2 ошибки.`, [[`Начать тест — ${price('t')} лей`, test], ['Потом', close]]);
-    else sheet(`Автошкола ${chosen.name}. Вождение: ${save.ground ? 'полигон сдан, остался город.' : 'полигон и город.'}`, [[`${save.ground ? 'Город' : 'Вождение'} — ${price('p')} лей`, explain], ['Потом', close]]);
+    else sheet(`Автошкола ${chosen.name}. Вождение: ${save.ground ? 'полигон сдан, остался город.' : 'полигон и город.'}`, [[`${save.ground ? 'Город' : 'Вождение'} — ${price('p')} лей`, drive], ['Потом', close]]);
   });
 
   function runGround() {
@@ -289,8 +273,13 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
       zones.forEach((z) => { z.visible = open && !exam; });
       const show = Boolean(door) && open && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `▶ Начать автошколу ${door.name}`;
       if (pending && !car.driven) { car.restore(pending.x, pending.z, pending.heading); car.health = pending.health; pending = null; }
+      if (exam && exam.stage === 'ground' && car.driven) { // стрелка на экране ведёт по точкам задания
+        const line = exam.course.steps[exam.step]?.line; if (line) { const [px, pz] = exam.at(...line[Math.min(exam.li, line.length - 1)]); if (exam.li < line.length - 1 && Math.hypot(px - car.position.x, pz - car.position.z) < 4.5) exam.li++; aim(px, pz); }
+      }
+      if (exam?.stage === 'city') { const j = exam.len.findIndex((n) => n >= exam.len[exam.i] + 18), p = exam.path[j < 0 ? exam.path.length - 1 : j]; aim(...p); }
+      const guiding = !busy && car.driven && exam && exam.stage !== 'wait'; if (pointer.hidden === Boolean(guiding)) pointer.hidden = !guiding;
       if (exam && car.driven && !busy) { if (exam.stage === 'ground') runGround(); else if (exam.stage === 'city') runCity(dt); }
-      const next = performance.now() < until ? said : '';
+      const step = exam?.stage === 'ground' ? exam.course.steps[exam.step] : null, next = performance.now() < until ? said : step ? `${exam.step + 1}/${exam.course.steps.length} ${step.text}` : '';
       info.hidden = busy || !next; if (next !== text) info.textContent = text = next;
     },
     licensed, say,
