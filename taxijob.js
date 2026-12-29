@@ -1,7 +1,7 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=56';
+import { copy } from './people.js?v=57';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -14,7 +14,7 @@ const WHO = [
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // Граф машинных дорог: узлы в точках, где дороги сходятся
-function graph(roads) {
+export function graph(roads) {
   const nodes = [], cell = new Map(), key = (x, z) => `${Math.round(x / 4)},${Math.round(z / 4)}`;
   const node = (x, z) => {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const n of cell.get(key(x + i * 4, z + j * 4)) ?? []) if (Math.hypot(n.x - x, n.z - z) < 3) return n;
@@ -37,7 +37,7 @@ function graph(roads) {
   return best;
 }
 const nearest = (list, x, z) => { let best = null, d = 1e18; for (const n of list) { const q = (n.x - x) ** 2 + (n.z - z) ** 2; if (q < d) { d = q; best = n; } } return best; };
-function route(list, ax, az, bx, bz) { // A*
+export function route(list, ax, az, bx, bz) { // A*
   const start = nearest(list, ax, az), goal = nearest(list, bx, bz); if (!start) return null;
   const g = new Map([[start, 0]]), from = new Map(), open = [[0, start]], done = new Set(), h = (n) => Math.hypot(n.x - goal.x, n.z - goal.z);
   const push = (v) => { let i = open.push(v) - 1; while (i) { const p = (i - 1) >> 1; if (open[p][0] <= v[0]) break; open[i] = open[p]; i = p; } open[i] = v; };
