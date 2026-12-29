@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=52';
-import { makePeople } from './people.js?v=52';
-import { makeAnimals } from './animals.js?v=52';
+import { buildSquare } from './square.js?v=53';
+import { makePeople } from './people.js?v=53';
+import { makeAnimals } from './animals.js?v=53';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
-import { makeCar, carSound } from './car.js?v=23';
+import { makeCar, carSound } from './car.js?v=24';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=52';
-import { parks } from './fill.js?v=52';
+import { makeTaxi } from './taxijob.js?v=53';
+import { parks } from './fill.js?v=53';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1001,9 +1001,11 @@ function drawMap() {
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 let wasDriving = false;
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
-const toTaxi = new URLSearchParams(location.search).has('taxi'); // запоминаем сразу: вход стирает хвост ссылки
+const toTaxi = new URLSearchParams(location.search).has('taxi'), toCars = new URLSearchParams(location.search).has('cars'); let showing = null; // запоминаем сразу: вход стирает хвост ссылки
 const account = startAccount({
-  begin() { inMenu = false; sound.town(); quests.start(); if (toTaxi && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
+  begin() { inMenu = false; sound.town(); quests.start(); if (toCars && !driving) { // все три такси в ряд: к какой подошёл, ту и водишь
+      showing = [null, null, null]; const d = taxi.show(1); hero.position.set(d.hero[0], 0, d.hero[1]); hero.rotation.y = heading = d.heading + Math.PI; yaw = d.heading; car.taxi(0); car.restore(...taxi.show(0).spot, d.heading);
+    } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
@@ -1144,6 +1146,12 @@ renderer.setAnimationLoop((now) => {
   animals.update(dt * slow, camera, eye, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
+  if (showing) showing.forEach((g, i) => {
+    const s = taxi.show(i); g ??= showing[i] = car.parked(i); if (!g) return;
+    g.position.x = s.spot[0]; g.position.z = s.spot[1]; g.rotation.y = s.heading;
+    g.visible = !taxi.on && (car.level !== i || Math.hypot(car.position.x - s.spot[0], car.position.z - s.spot[1]) > 3);
+    if (g.visible && !driving && Math.hypot(hero.position.x - s.spot[0], hero.position.z - s.spot[1]) < 3.2) { car.taxi(i); car.restore(...s.spot, s.heading); g.visible = false; }
+  });
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);

@@ -251,9 +251,15 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     if (unit) { unit.reset({ x, y: 0, z, yaw: h + Math.PI }); read(); } else { at.set(x, CAR.height, z); turn.setFromAxisAngle(UP, h); }
     at0.copy(at); turn0.copy(turn); pose();
   };
-  car.tank = CAR.tank;
+  car.tank = CAR.tank; car.level = 0;
+  car.parked = (n) => { // стоящая копия машины уровня n для показа; null, пока модель не загрузилась
+    if (n) load(n); const o = others[n]; if (n ? !o : !vazWheels.length || !yellow) return null;
+    const g = new T.Group(), body = (n ? o.group : vaz).clone(true), d = o?.dim ?? { x: CAR.track, front: CAR.base / 2, rear: -CAR.base / 2, r: CAR.wheel }; body.visible = true; g.add(body);
+    WHEELS.forEach(([s, f], i) => { const w = (n ? o.wheels : vazWheels)[i].clone(true); w.visible = true; w.position.set(s * d.x, d.r - CAR.height, f > 0 ? d.front : d.rear); g.add(w); });
+    g.position.y = CAR.height; scene.add(g); return g;
+  };
   car.taxi = (n) => { // null — обычная семёрка, 0…2 — такси этого уровня
-    cab = n !== null; level = car.level = n ?? 0; livery(cab && level === 0); if (level) load(level); tune(); show(); pose();
+    cab = n !== null; level = car.level = n ?? 0; livery(cab); if (level) load(level); tune(); show(); pose();
   };
   pose();
   return car;
