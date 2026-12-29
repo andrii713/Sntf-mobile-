@@ -1,16 +1,16 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=71';
-import { makePeople } from './people.js?v=71';
-import { makeAnimals } from './animals.js?v=71';
+import { buildSquare } from './square.js?v=72';
+import { makePeople } from './people.js?v=72';
+import { makeAnimals } from './animals.js?v=72';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=71';
+import { buildSchools, makeSchool } from './school.js?v=72';
 import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=71';
-import { parks } from './fill.js?v=71';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=72';
+import { parks } from './fill.js?v=72';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -24,7 +24,9 @@ const WAY = [[236, -419, 251, -429], [251, -429, 306.4, -464.6], [306.4, -464.6,
 const LAND = [[38.3879, -350.2349, -0.8873, 0.4612, [-24, 24, -14, 22]], [774, -765, 0.8414, -0.5404, [-290, 150, -215, 42]], [774, -765, 1, 0, [-45, 178, -10, 498]], [774, -765, 1, 0, [170, 400, 55, 365]]]; const TOWN = [[[-474,306],[-475,277],[-479,248],[-486,219],[-496,191],[-509,165],[-524,140],[-542,116],[-562,94],[-583,74],[-607,57],[-632,42],[-659,29],[-686,19],[-715,12],[-744,8],[-774,6],[-803,8],[-832,12],[-861,19],[-888,29],[-915,42],[-940,57],[-964,74],[-986,94],[-1006,116],[-1023,140],[-1038,165],[-1051,191],[-1061,219],[-1068,248],[-1072,277],[-1074,306],[-1072,336],[-1068,365],[-1061,393],[-1051,421],[-1038,448],[-1023,473],[-1006,496],[-986,518],[-964,538],[-940,556],[-915,571],[-888,583],[-861,593],[-832,600],[-803,605],[-774,606],[-744,605],[-715,600],[-686,593],[-659,583],[-632,571],[-607,556],[-583,538],[-562,518],[-542,496],[-524,473],[-509,448],[-496,421],[-486,393],[-479,365],[-475,336]],[[-162,-820],[-342,-780],[-802,-1500],[-1152,-2020],[-1202,-2150],[-1122,-2290],[-912,-2310],[-362,-2620],[-212,-2560],[458,-1370],[398,-1300],[-227,-965],[-152,-850]]]; // районы: контуры
 // повёрнутые прямоугольники района: u0, u1, w0, w1
 const OPEN = []; // все проезжие дороги: ехать можно по каждой, с запасом по 8 м от края
+let onExam = () => false; // на экзамене край города не держит: полигоны стоят за ним
 function keepInside(p) {
+  if (onExam()) return;
   for (const [w, e, n, s] of ZONES) if (p.x >= w && p.x <= e && p.z >= n && p.z <= s) return;
   { let inside = false; for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) { const [ax, az] = EDGE[j], [bx, bz] = EDGE[i]; if ((az > p.z) !== (bz > p.z) && p.x < (bx - ax) * (p.z - az) / (bz - az) + ax) inside = !inside; } if (inside) return; } // внутри карты ходить и ездить можно везде, мешают только здания
   let best = 1e9, x = p.x, z = p.z;
@@ -985,6 +987,7 @@ const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // а
 let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
+onExam = () => school.on;
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, path = way(), k = path ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше
