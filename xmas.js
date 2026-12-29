@@ -138,7 +138,7 @@ export function buildXmas(scene, plaza) {
   const real = [0, 1].map(() => { const l = new T.PointLight(0xffb468, 0, 17, 1.7); l.userData.id = -1; scene.add(l); return l; }), tree = new T.PointLight(0x6d9cff, 0, 30, 1.4); tree.position.set(centre[0], 7, centre[2]); scene.add(tree);
   const base = new T.Color(0xffb468); let k = 1, wait = 0;
   return {
-    night(v) { k = v; power.value = 0.1 + 0.95 * v; neon.color.setScalar(0.35 + 0.75 * v); poolMat.color.setScalar(0.34 * v); haloMat.color.copy(base).multiplyScalar(0.75 * v); pools.visible = halo.visible = v > 0.01; for (const m of glows) m.emissiveIntensity = 0.03 + v * (m.userData.max ?? 0.75); },
+    night(v) { k = v; power.value = 1.05 * v; dots.visible = v > 0.01; neon.color.setScalar(0.35 + 0.75 * v); poolMat.color.setScalar(0.34 * v); haloMat.color.copy(base).multiplyScalar(0.75 * v); pools.visible = halo.visible = v > 0.01; for (const m of glows) m.emissiveIntensity = v * (m.userData.max ?? 0.75); },
     update(dt, x, z, height) {
       time.value += dt; scale.value = height * 0.5 * 1.2; tree.intensity = 60 * k; wait -= dt;
       if (wait < 0) { wait = 0.25; const near = L.map((l, i) => [(l[0] - x) ** 2 + (l[2] - z) ** 2, i]).sort((a, b) => a[0] - b[0]).slice(0, 2).map((e) => e[1]); real.forEach((l) => { l.userData.keep = near.includes(l.userData.id); }); for (const i of near) if (!real.some((l) => l.userData.id === i)) { const l = real.find((e) => !e.userData.keep); if (l) l.userData.next = i, l.userData.keep = true; } }
