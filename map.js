@@ -10,19 +10,12 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
   PLACES.sort((a, b) => a[3] - b[3]);
   let open = false, k = 1, cx = 0, cz = 0, low = 1, timer = 0; const touches = new Map();
   const limit = () => { k = Math.max(low, Math.min(6, k)); cx = Math.max(Math.min(...X), Math.min(Math.max(...X), cx)); cz = Math.max(Math.min(...Z), Math.min(Math.max(...Z), cz)); };
-  let base = null;
-  function paint(w, h, d) {
-    const layer = base?.el ?? document.createElement('canvas'); layer.width = el.width; layer.height = el.height; const g = layer.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.translate(w / 2 - cx * k, h / 2 - cz * k);
-    const border = () => { g.beginPath(); for (const [x, z] of edge) g.lineTo(x * k, z * k); g.closePath(); };
-    border(); g.fillStyle = '#4b4f59'; g.fill(); g.save(); border(); g.clip(); plaza.draw(g, k, cx, cz, Math.hypot(w, h) / k); g.restore(); border(); g.strokeStyle = '#e9c3a8'; g.lineWidth = 2; g.stroke();
-    base = { el: layer, k, cx, cz };
-  }
+  // город — готовое фото (map-city.webp): x, z левого верхнего угла и размер в метрах. Грузится при первом открытии
+  const [MX, MZ, MW, MH] = [-1212, -2630, 2396, 3246]; let photo = null;
   function draw() {
     const w = el.clientWidth, h = el.clientHeight, d = Math.min(devicePixelRatio || 1, 2); if (el.width !== Math.round(w * d) || el.height !== Math.round(h * d)) { el.width = Math.round(w * d); el.height = Math.round(h * d); }
     c.setTransform(d, 0, 0, d, 0, 0); c.fillStyle = '#17191f'; c.fillRect(0, 0, w, h); const to = (x, z) => [w / 2 + (x - cx) * k, h / 2 + (z - cz) * k];
-    // город рисуется в запас и только когда вид изменился; пока палец на экране, двигается готовая картинка
-    if (!base || base.el.width !== el.width || base.el.height !== el.height || !touches.size && (base.k !== k || base.cx !== cx || base.cz !== cz)) paint(w, h, d);
-    { const q = k / base.k; c.drawImage(base.el, w / 2 + (base.cx - cx) * k - w / 2 * q, h / 2 + (base.cz - cz) * k - h / 2 * q, w * q, h * q); }
+    if (photo?.complete && photo.naturalWidth) c.drawImage(photo, w / 2 + (MX - cx) * k, h / 2 + (MZ - cz) * k, MW * k, MH * k);
     border(); c.fillStyle = '#4b4f59'; c.fill(); c.save(); border(); c.clip(); plaza.draw(c, k, cx, cz, Math.hypot(w, h) / k); c.restore(); border(); c.strokeStyle = '#e9c3a8'; c.lineWidth = 2; c.stroke(); c.restore();
     { const [x, y] = to(car.position.x, car.position.z); c.save(); c.translate(x, y); c.rotate(-car.heading); c.fillStyle = '#e0452f'; c.strokeStyle = '#fff'; c.lineWidth = 1.5; c.beginPath(); c.roundRect(-4.5, -8.5, 9, 17, 3); c.fill(); c.stroke(); c.restore(); }
     const way = path?.(); if (way) { c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.lineJoin = 'round'; c.beginPath(); for (const [x, z] of way) c.lineTo(...to(x, z)); c.stroke(); }
@@ -43,7 +36,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     c.save(); c.translate(hx, hy); c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill(); c.rotate(Math.PI - hero.rotation.y); c.fillStyle = '#fff'; c.strokeStyle = '#a3163a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   function toggle(on) {
-    open = on; box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
+    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=76'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
     low = Math.min(el.clientWidth / (span[0] + 30), el.clientHeight / (span[1] + 30)); k = low; [cx, cz] = mid; draw(); timer = setInterval(draw, 200);
   }
   const at = (e) => { const b = el.getBoundingClientRect(); return rotated.matches ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top]; }; // игра в вертикальном телефоне повёрнута
@@ -56,7 +49,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     const n = other ? 2 : 1; cx -= (now[0] - old[0]) / k / n; cz -= (now[1] - old[1]) / k / n; limit(); touches.set(e.pointerId, now); draw();
   });
   el.addEventListener('pointerup', (e) => { if (tap?.id === e.pointerId && performance.now() - tap.t < 500) { onTap?.(cx + (tap.p[0] - el.clientWidth / 2) / k, cz + (tap.p[1] - el.clientHeight / 2) / k, 22 / k); draw(); } tap = null; });
-  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => { touches.delete(e.pointerId); if (open && !touches.size) draw(); });
+  for (const t of ['pointerup', 'pointercancel']) el.addEventListener(t, (e) => touches.delete(e.pointerId));
   el.addEventListener('wheel', (e) => { e.preventDefault(); zoom(e.deltaY < 0 ? 1.2 : 1 / 1.2, ...at(e)); draw(); }, { passive: false });
   document.querySelector('#mapin').addEventListener('click', () => { zoom(1.6, el.clientWidth / 2, el.clientHeight / 2); draw(); }); document.querySelector('#mapout').addEventListener('click', () => { zoom(1 / 1.6, el.clientWidth / 2, el.clientHeight / 2); draw(); });
   document.querySelector('#mapme').addEventListener('click', () => { cx = hero.position.x; cz = hero.position.z; k = Math.max(k, 2.4); limit(); draw(); });
