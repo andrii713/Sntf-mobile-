@@ -1,6 +1,6 @@
 // Уборка снега: будка у ёлки выдаёт снегоуборщик, по площади 10 сугробов: въехал в сугроб — снег летит в сторону. 15 лей за сугроб, 50 за все, снова через 5 минут
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=88';
+import { marker } from './marker.js?v=89';
 const PAY = 15, BONUS = 50, WAIT = 300e3, CLEAN = 1.6; // секунд на один сугроб
 // места в координатах площади (как у подарков): ёлка стоит на (12, 67)
 const BOOTH = [21, 58], DRIFTS = [[4, 76], [16, 79], [26, 72], [30, 63], [25, 50], [13, 52], [2, 53], [-8, 66], [-5, 80], [36, 72]];
@@ -50,7 +50,6 @@ export function makeSnow({ scene, plaza, hero, sound, pay, bones, onChange }) {
   const drifts = DRIFTS.map((d) => { const p = spot(d), m = new T.Mesh(heap, snowMat); m.position.copy(p); m.castShadow = m.receiveShadow = true; m.visible = false; scene.add(m); return m; });
 
   const start = marker(scene, at.x + Math.sin(yaw) * 2.6, at.z + Math.cos(yaw) * 2.6, 1.1);
-  const rings = drifts.map((d) => marker(scene, d.position.x, d.position.z, 1.45, 0.8));
 
   const game = document.querySelector('#taxiinfo').parentElement, el = (tag, id) => { const e = document.createElement(tag); e.id = id; e.hidden = true; game.append(e); return e; };
   const style = document.createElement('style'); style.textContent = `#snowbtn{position:absolute;left:50%;bottom:calc(164px + var(--b));transform:translateX(-50%);z-index:46;height:46px;padding:0 24px;border-radius:23px;font-size:16px;pointer-events:auto;background:linear-gradient(#8f1130,#4b0517);white-space:nowrap}
@@ -97,7 +96,7 @@ export function makeSnow({ scene, plaza, hero, sound, pay, bones, onChange }) {
     set(v) { if (v && typeof v === 'object') { s = { on: v.on === true, done: v.done & 1023, next: Number(v.next) || 0 }; show(); } },
     marks: () => [{ x: at.x, z: at.z, color: '#7fd4ff', name: 'Уборка снега' }, ...drifts.filter((m) => m.visible).map((m) => ({ x: m.position.x, z: m.position.z, color: '#ffffff' }))],
     update(dt, hidden) {
-      start.visible = !s.on; rings.forEach((r, i) => { r.visible = drifts[i].visible; });
+      start.visible = !s.on;
       const p = hero.position, a = hero.rotation.y;
       machine.visible = s.on && !hidden;
       let working = false;

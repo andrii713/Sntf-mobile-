@@ -1,8 +1,8 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=88';
-import { copy } from './people.js?v=88';
+import { marker } from './marker.js?v=89';
+import { copy } from './people.js?v=89';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -103,7 +103,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     drop(); if (leaving) { scene.remove(leaving.man.root); leaving = null; }
     on = false; car.taxi(null); car.restore(home.x, home.z, home.heading); car.health = home.health; home = null; quit.hidden = true; info.hidden = true; say('');
   }
-  let booth = null; for (const b of booths) marker(scene, b.door[0], b.door[1], 1.6);
+  let booth = null; const rings = booths.map((b) => marker(scene, b.door[0], b.door[1], 1.6));
   btn.addEventListener('click', () => { if (!on && booth && allowed && !allowed()) { say('Нужны права: сдай экзамен в автошколе ForȘaj или AvtoKris.', 6); info.hidden = false; info.textContent = said; return; } if (!on && booth) { begin(booth); btn.hidden = true; } });
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
@@ -121,6 +121,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
   function update(dt, busy) {
     const driving = car.driven, p = hero.position;
     booth = driving || busy || on ? null : booths.find((b) => Math.hypot(p.x - b.door[0], p.z - b.door[1]) < 4) ?? null;
+    for (const r of rings) r.visible = !on;
     if (btn.hidden !== !booth) btn.hidden = !booth;
     if (!on) { if (performance.now() < saidUntil) { info.hidden = false; info.textContent = said; } else if (info.textContent === said && said) info.hidden = true; return; }
     if (leaving) { leaving.man.mixer.update(dt); leaving.t += dt; if (step(leaving.man, leaving.x, leaving.z, dt) && leaving.t > 3 || leaving.t > 12) { scene.remove(leaving.man.root); leaving = null; } }
