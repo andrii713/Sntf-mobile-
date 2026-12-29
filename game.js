@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=54';
-import { makePeople } from './people.js?v=54';
-import { makeAnimals } from './animals.js?v=54';
+import { buildSquare } from './square.js?v=55';
+import { makePeople } from './people.js?v=55';
+import { makeAnimals } from './animals.js?v=55';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=25';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=54';
-import { parks } from './fill.js?v=54';
+import { makeTaxi } from './taxijob.js?v=55';
+import { parks } from './fill.js?v=55';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -99,7 +99,7 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
 const ambient = new THREE.HemisphereLight(0xdfeaf5, 0x6b6660, 0.75); scene.add(ambient);
 const sun = new THREE.DirectionalLight(0xfff0dc, 3);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(1024, 1024); // тени попроще: телефон меньше греется
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 95 });
 sun.shadow.normalBias = 0.02;
 scene.add(sun, sun.target);
@@ -1155,7 +1155,7 @@ renderer.setAnimationLoop((now) => {
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
-  for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : 125); // далёкие куски районов не рисуются
+  for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : t.near ?? 125); // далёкие куски районов не рисуются, украшения дворов пропадают раньше
   plaza.trees(camera, eye.x, eye.z);
   if (cityMap.open) return; // под картой город не рисуется
   renderer.render(scene, camera);

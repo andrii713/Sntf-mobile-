@@ -86,7 +86,7 @@ export function decorate(scene, { roads, solids, circles, towns }) {
     for (const [name, material] of [['solid', solid], ['glow', glow]]) {
       const [P, No, C] = cell[name]; if (!P.length) continue;
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(No, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeBoundingSphere();
-      const m = new T.Mesh(g, material); m.receiveShadow = name === 'solid'; scene.add(m); towns.push({ m, x, z, r: CELL * 0.6 });
+      const m = new T.Mesh(g, material); m.receiveShadow = name === 'solid'; scene.add(m); towns.push({ m, x, z, r: CELL * 0.6, near: 68 });
     }
   }
 }
