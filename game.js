@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=44';
-import { makePeople } from './people.js?v=44';
-import { makeAnimals } from './animals.js?v=44';
+import { buildSquare } from './square.js?v=45';
+import { makePeople } from './people.js?v=45';
+import { makeAnimals } from './animals.js?v=45';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=21';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=44';
-import { parks } from './fill.js?v=44';
+import { makeTaxi } from './taxijob.js?v=45';
+import { parks } from './fill.js?v=45';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1000,8 +1000,9 @@ function drawMap() {
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 let wasDriving = false;
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
+const toTaxi = new URLSearchParams(location.search).has('taxi'); // запоминаем сразу: вход стирает хвост ссылки
 const account = startAccount({
-  begin() { inMenu = false; sound.town(); quests.start(); if (new URLSearchParams(location.search).has('taxi') && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
+  begin() { inMenu = false; sound.town(); quests.start(); if (toTaxi && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;

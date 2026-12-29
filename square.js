@@ -1,12 +1,12 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=44';
-import { buildStation } from './station.js?v=44';
-import S2 from './station-data.js?v=44';
-import { buildDistricts } from './districts.js?v=44';
-import S3 from './districts-data.js?v=44';
-import { buildFill, greens, parks, gas } from './fill.js?v=44';
-import { signSetup, buildSigns } from './signs.js?v=44';
+import D from './square-data.js?v=45';
+import { buildStation } from './station.js?v=45';
+import S2 from './station-data.js?v=45';
+import { buildDistricts } from './districts.js?v=45';
+import S3 from './districts-data.js?v=45';
+import { buildFill, greens, parks, gas } from './fill.js?v=45';
+import { signSetup, buildSigns } from './signs.js?v=45';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
