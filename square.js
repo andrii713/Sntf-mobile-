@@ -922,6 +922,50 @@ export function buildSquare(scene) {
     }
   };
 
+  // ---------- Троллейбус: остановка «Центр», столбы и провода ----------
+  { const routes = ['1', '2С', '3', '5', '11', '12', '13'], el = layer(512, 1024, '#1f4f9c', (c) => {
+      c.fillStyle = '#fff'; c.fillRect(14, 14, 484, 996); c.fillStyle = '#1f4f9c'; c.fillRect(26, 26, 460, 430);
+      c.strokeStyle = c.fillStyle = '#fff'; c.lineWidth = 13; c.lineJoin = c.lineCap = 'round'; c.strokeRect(116, 176, 280, 180); c.beginPath(); c.moveTo(116, 280); c.lineTo(396, 280); c.moveTo(210, 176); c.lineTo(210, 280); c.moveTo(302, 176); c.lineTo(302, 280); c.moveTo(270, 172); c.lineTo(150, 84); c.moveTo(310, 172); c.lineTo(190, 84); c.moveTo(96, 72); c.lineTo(416, 72); c.stroke(); for (const x of [178, 334]) { c.beginPath(); c.arc(x, 366, 30, 0, 7); c.fill(); }
+      c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#15233c'; c.font = 'bold 96px Arial, sans-serif'; c.fillText('CENTRU', 256, 530); c.font = '52px Arial, sans-serif'; c.fillText('Центр', 256, 612);
+      const n = Math.min(4, Math.ceil(routes.length / 2)); routes.forEach((t, i) => { const w = 440 / n, x = 36 + (i % n + 0.5) * w, y = 735 + Math.floor(i / n) * 150; c.fillStyle = '#c3202b'; c.fillRect(x - w / 2 + 7, y - 60, w - 14, 120); c.fillStyle = '#fff'; c.font = 'bold 76px Arial, sans-serif'; c.fillText(t, x, y + 5, w - 26); });
+    });
+    M.stop = new T.MeshStandardMaterial({ map: texture(el, true, true), vertexColors: true, roughness: 0.5 });
+    M.pane = new T.MeshStandardMaterial({ color: 0x9fb4bb, roughness: 0.08, transparent: true, opacity: 0.28, side: T.DoubleSide, depthWrite: false });
+    const dark = 0x3a4046, plate = (f, u, w) => { f.round(u, w, 0, 3.1, 0.045, 0.045, 0x8f979b, 8, 'metal'); f.box(u - 0.32, u + 0.32, 1.86, 3.14, w - 0.03, w + 0.03, 0xd8dcde, 'metal');
+      B.quad('stop', [f.at(u - 0.31, 1.87, w + 0.034), f.at(u + 0.31, 1.87, w + 0.034), f.at(u + 0.31, 3.13, w + 0.034), f.at(u - 0.31, 3.13, w + 0.034)], [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff);
+      B.quad('stop', [f.at(u + 0.31, 1.87, w - 0.034), f.at(u - 0.31, 1.87, w - 0.034), f.at(u - 0.31, 3.13, w - 0.034), f.at(u + 0.31, 3.13, w - 0.034)], [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff); post(...f.xz(u, w), 0.1); };
+    // Навес у кольца. u — вдоль дороги, w — к дороге. Знак стоит поперёк тротуара, чтобы его видели с обеих сторон
+    const f = new Frame(B, -257.7, -152.9, 0.843, -0.538), L = 2.4;
+    B.flat('paver', [f.xz(-6, -0.1), f.xz(6, -0.1), f.xz(6, 2.45), f.xz(-6, 2.45)], 0.012, 0xffffff);
+    for (const u of [-L, 0, L]) f.box(u - 0.04, u + 0.04, 0, 2.45, 0.12, 0.2, dark, 'metal'); for (const u of [-L, L]) f.box(u - 0.04, u + 0.04, 0, 2.5, 1.42, 1.5, dark, 'metal');
+    f.box(-L - 0.25, L + 0.25, 2.45, 2.58, 0, 1.85, dark, 'metal'); f.box(-L - 0.25, L + 0.25, 2.5, 2.78, 1.85, 1.92, 0x1f4f9c, 'metal'); f.box(-L, L, 0.24, 0.3, 0.13, 0.19, dark, 'metal');
+    const pane = (p, q) => B.quad('pane', [f.at(p[0], 0.3, p[1]), f.at(q[0], 0.3, q[1]), f.at(q[0], 2.35, q[1]), f.at(p[0], 2.35, p[1])], [[0, 0], [1, 0], [1, 1], [0, 1]], 0xffffff);
+    pane([-L, 0.16], [L, 0.16]); pane([-L, 0.2], [-L, 1.42]); pane([L, 0.2], [L, 1.42]);
+    for (const u of [-1.3, 0, 1.3]) f.box(u - 0.03, u + 0.03, 0, 0.42, 0.32, 0.66, dark, 'metal'); for (let i = 0; i < 3; i++) f.box(-1.6, 1.6, 0.42, 0.47, 0.28 + i * 0.15, 0.4 + i * 0.15, 0x9a6137);
+    f.round(L + 0.55, 0.45, 0, 0.8, 0.19, 0.23, dark, 10, 'metal'); post(...f.xz(L + 0.55, 0.45), 0.24);
+    solid([f.xz(-L, 0.7), f.xz(L, 0.7), f.xz(L, 0.05), f.xz(-L, 0.05)]); for (const u of [-L, L]) solid([f.xz(u - 0.06, 1.5), f.xz(u + 0.06, 1.5), f.xz(u + 0.06, 0.05), f.xz(u - 0.06, 0.05)]);
+    const across = (p, rx, rz) => plate(new Frame(B, ...p, rx, rz), 0, 0); across(f.xz(4.3, 1.9), f.nx, f.nz); across([-204.4, -95.8], 0.556, 0.831);
+    // Контактная сеть: два провода на каждое направление, столбы по краям улицы
+    const wires = [], line = (a, b) => wires.push(...a, ...b), H = 5.7, cars = roads.filter((r) => /primary|secondary|tertiary|residential|service/.test(r.kind));
+    const clear = (x, z) => !cars.some((r) => edgeDistance(r.line, x, z, true) < r.w / 2 + 0.35) && !solids.some((s) => x > s.box[0] - 0.4 && x < s.box[1] + 0.4 && z > s.box[2] - 0.4 && z < s.box[3] + 0.4 && (inside(s.poly, x, z) || edgeDistance(s.poly, x, z) < 0.4)) && !circles.some((c) => Math.hypot(c[0] - x, c[1] - z) < c[2] + 0.5);
+    const pole = (x, z) => { const p = new Frame(B, x, z, 1, 0); p.round(0, 0, 0, 0.5, 0.2, 0.17, 0x7f868a, 8, 'metal'); p.round(0, 0, 0.5, 7.4, 0.14, 0.1, 0x9ca3a6, 8, 'metal'); post(x, z, 0.2); };
+    const along = (path, d) => { for (let i = 1; i < path.length; i++) { const a = path[i - 1], b = path[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]); if (d <= l || i === path.length - 1) { const k = d / l, rx = (b[0] - a[0]) / l, rz = (b[1] - a[1]) / l; return { x: a[0] + (b[0] - a[0]) * k, z: a[1] + (b[1] - a[1]) * k, nx: -rz, nz: rx }; } d -= l; } };
+    const net = (path, offsets, reach, step) => {
+      const len = path.reduce((s, p, i) => i ? s + Math.hypot(p[0] - path[i - 1][0], p[1] - path[i - 1][1]) : 0, 0), side = (p, o, y) => [p.x + p.nx * o, y, p.z + p.nz * o];
+      for (const o of offsets) for (const g of [-0.3, 0.3]) for (let d = 0; d < len; d += 4) line(side(along(path, d), o + g, H), side(along(path, Math.min(len, d + 4)), o + g, H));
+      for (let d = 6; d < len - 2; d += step) {
+        const ends = [-1, 1].map((s) => { for (const t of [0, 2, -2, 4, -4, 6, -6, 8]) { const p = along(path, Math.max(0.1, Math.min(len - 0.1, d + t))); for (const e of [0, 0.7, 1.4]) { const q = side(p, s * (reach + e), 6.9); if (clear(q[0], q[2])) return q; } } return null; });
+        for (const q of ends) if (q) pole(q[0], q[2]);
+        const mid = along(path, d), w = Math.max(...offsets.map(Math.abs)) + 0.3, A = side(mid, -w, H + 0.35), Z = side(mid, w, H + 0.35);
+        if (ends[0]) line(ends[0], A); if (ends[1]) line(ends[1], Z); if (ends[0] || ends[1]) { line(A, Z); for (const o of offsets) for (const g of [-0.3, 0.3]) line(side(mid, o + g, H + 0.35), side(mid, o + g, H)); }
+      }
+    };
+    const same = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]) < 1, parts = roads.filter((r) => r.kind === 'primary').map((r) => r.line.slice()); let street = parts.shift() ?? [];
+    for (let i = 0; i < parts.length;) { const p = parts[i], a = street[0], b = street[street.length - 1]; if (same(p[0], b)) street = street.concat(p.slice(1)); else if (same(p[p.length - 1], a)) street = p.slice(0, -1).concat(street); else { i++; continue; } parts.splice(i, 1); i = 0; }
+    net(street, [-3.6, 3.6], 7.2, 32);
+    const ring = roads.find((r) => r.kind === 'residential' && r.line.some(([x, z]) => Math.hypot(x + 247.7, z + 152.1) < 1)); if (ring) net(ring.line, [0], 4.3, 24);
+    const geo = new T.BufferGeometry(); geo.setAttribute('position', new T.Float32BufferAttribute(wires, 3)); const web = new T.LineSegments(geo, new T.LineBasicMaterial({ color: 0x23272b, transparent: true, opacity: 0.8 })); web.matrixAutoUpdate = false; scene.add(web);
+  }
   // ---------- Фонари, лавки, урны, киоски ----------
   const mast = (x, z) => { if (!free(x, z, 0.5, true)) return; const f = new Frame(B, x, z, C.rx, C.rz); f.round(0, 0, 0, 1.2, 0.17, 0.14, 0x8f979b, 8, 'metal'); f.round(0, 0, 1.2, 9, 0.11, 0.07, 0xa9b0b3, 8, 'metal'); for (const s of [-1, 1]) { f.prism([[0, 8.2], [s * 1.6, 10.2], [s * 2.6, 10.7], [s * 2.6, 10.8], [s * 1.55, 10.32], [0, 8.5]][s > 0 ? 'slice' : 'reverse'](), -0.04, 0.04, 0xa9b0b3, 'metal'); f.box(Math.min(s * 2.4, s * 3.1), Math.max(s * 2.4, s * 3.1), 10.66, 10.8, -0.13, 0.13, 0xd9dddf, 'metal'); } post(x, z, 0.2); };
   for (let u = -190; u < 140; u += 27) { mast(...C.xz(u, 49.5)); mast(...C.xz(u + 13, 80)); }
