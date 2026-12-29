@@ -2,7 +2,7 @@
 import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js?v=32';
 import { makePeople } from './people.js?v=32';
-import { makeAnimals } from './animals.js?v=32';
+import { makeAnimals } from './animals.js?v=33';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
@@ -992,7 +992,7 @@ let wasDriving = false;
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
 const account = startAccount({
   begin() { inMenu = false; sound.town(); quests.start(); if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
-  setVip(v) { vip = v; if (!vip && person === 'sntf') person = ''; },
+  setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
     return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...((driving || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get() };
@@ -1077,6 +1077,40 @@ async function ready() {
   } catch (e) { console.warn(e); }
   window.loadShow(1); warm = 20; await rest();
 }
+// Полёт: свободная камера для съёмки, только у владельца игры. Герой стоит на месте, на экране ничего нет
+const flyRow = document.querySelector('#flyrow'), flyEl = document.querySelector('#fly'), flyBar = document.querySelector('#flybar'), FLY_SPEED = { slow: 3, mid: 10, fast: 32 };
+const fly = { on: false, pos: new THREE.Vector3(), v: new THREE.Vector3(), yaw: 0, pitch: 0, toYaw: 0, toPitch: 0, move: null, look: null, x: 0, y: 0, speed: 'mid', zoom: 0, tap: 0, hide: 0, at: { x: 0, z: 0, soar: true } };
+const flyDir = new THREE.Vector3();
+function shadows(size) { const c = sun.shadow.camera; Object.assign(c, { left: -size, right: size, top: size, bottom: -size }); c.updateProjectionMatrix(); }
+function flyShow() { flyBar.classList.add('on'); clearTimeout(fly.hide); fly.hide = setTimeout(() => flyBar.classList.remove('on'), 6500); }
+function takeOff() {
+  if (fly.on || !vip || inMenu || pick) return; camera.getWorldDirection(flyDir); fly.on = true; fly.pos.copy(camera.position); fly.v.set(0, 0, 0); fly.yaw = fly.toYaw = Math.atan2(-flyDir.x, -flyDir.z); fly.pitch = fly.toPitch = Math.asin(flyDir.y);
+  fly.zoom = zoom; if (!driving && zoom === 0) zoom = VIEWS[0]; dropStick(); for (const k in keys) keys[k] = false; document.querySelector('#options').hidden = true; flyEl.hidden = false; gameEl.classList.add('flying'); shadows(55); flyShow();
+}
+function land() { if (!fly.on) return; fly.on = false; fly.move = fly.look = null; fly.x = fly.y = 0; if (!driving) zoom = fly.zoom; flyEl.hidden = true; gameEl.classList.remove('flying'); shadows(24); scene.fog.near = 25; scene.fog.far = 110; }
+document.querySelector('#flygo').addEventListener('click', takeOff); document.querySelector('#flyend').addEventListener('click', land);
+const flyKeys = [...flyBar.querySelectorAll('[data-fly]')], flyMark = () => flyKeys.forEach((b) => b.setAttribute('aria-pressed', b.dataset.fly === fly.speed)); flyMark();
+for (const b of flyKeys) b.addEventListener('click', () => { fly.speed = b.dataset.fly; flyMark(); flyShow(); });
+{ // левая половина экрана двигает, правая поворачивает, два быстрых касания показывают кнопки
+  const pad = document.querySelector('#flypad'), side = (e) => { const r = pad.getBoundingClientRect(); return rotated.matches ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width; };
+  pad.addEventListener('pointerdown', (e) => { pad.setPointerCapture(e.pointerId); const t = e.timeStamp; if (t - fly.tap < 380) flyShow(); fly.tap = t;
+    if (side(e) < 0.5) { if (!fly.move) fly.move = { id: e.pointerId, x: e.clientX, y: e.clientY }; } else if (!fly.look) fly.look = { id: e.pointerId, x: e.clientX, y: e.clientY }; });
+  pad.addEventListener('pointermove', (e) => {
+    const m = fly.move, l = fly.look, turn = (dx, dy) => rotated.matches ? [dy, -dx] : [dx, dy];
+    if (m?.id === e.pointerId) { const [x, y] = turn(e.clientX - m.x, e.clientY - m.y), n = Math.max(60, Math.hypot(x, y)); fly.x = x / n; fly.y = -y / n; }
+    if (l?.id === e.pointerId) { const [dx, dy] = turn(e.clientX - l.x, e.clientY - l.y); l.x = e.clientX; l.y = e.clientY; fly.toYaw -= dx * 0.0045; fly.toPitch = THREE.MathUtils.clamp(fly.toPitch - dy * 0.0035, -1.5, 1.3); }
+  });
+  for (const t of ['pointerup', 'pointercancel']) pad.addEventListener(t, (e) => { if (fly.move?.id === e.pointerId) { fly.move = null; fly.x = fly.y = 0; } if (fly.look?.id === e.pointerId) fly.look = null; });
+}
+function flight(dt) {
+  const ease = 1 - Math.exp(-7 * dt); fly.yaw += (fly.toYaw - fly.yaw) * ease; fly.pitch += (fly.toPitch - fly.pitch) * ease;
+  const cp = Math.cos(fly.pitch), f = [-Math.sin(fly.yaw) * cp, Math.sin(fly.pitch), -Math.cos(fly.yaw) * cp], push = Math.min(1, Math.hypot(fly.x, fly.y)), v = FLY_SPEED[fly.speed] * push;
+  flyDir.set((f[0] * fly.y + Math.cos(fly.yaw) * fly.x) * v, f[1] * fly.y * v, (f[2] * fly.y - Math.sin(fly.yaw) * fly.x) * v); fly.v.lerp(flyDir, 1 - Math.exp(-3 * dt)); // разгон и остановка плавные
+  const p = fly.pos.addScaledVector(fly.v, dt); p.x = THREE.MathUtils.clamp(p.x, -420, 1050); p.z = THREE.MathUtils.clamp(p.z, -1350, 480); p.y = THREE.MathUtils.clamp(p.y, 0.35, 110);
+  camera.position.copy(p); camera.lookAt(p.x + f[0], p.y + f[1], p.z + f[2]); camera.updateMatrixWorld();
+  const l = Math.hypot(f[0], f[2]) || 1, ahead = Math.min(45, 6 + p.y * 1.4); fly.at.x = p.x + f[0] / l * ahead; fly.at.z = p.z + f[2] / l * ahead; fly.at.soar = p.y > 3; // люди и тени там, куда смотрит камера
+  scene.fog.near = 60; scene.fog.far = 300; const sx = Math.round(fly.at.x / 4) * 4, sz = Math.round(fly.at.z / 4) * 4; sun.position.set(sx + 22, 42, sz + 19); sun.target.position.set(sx, 0, sz);
+}
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
@@ -1090,15 +1124,16 @@ renderer.setAnimationLoop((now) => {
   updateDummy(dt * slow);
   drive(dt * slow);
   if (driving) shake *= Math.exp(-11 * dt); else update(dt * slow);
+  if (fly.on) flight(dt); const eye = fly.on ? fly.at : hero.position;
   rideButton.classList.toggle('show', canRide());
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
-  people.update(dt * slow, camera, hero.position, dummy.root.position, car);
-  animals.update(dt * slow, camera, hero.position, dummy.root.position, car);
+  people.update(dt * slow, camera, eye, dummy.root.position, car);
+  animals.update(dt * slow, camera, eye, dummy.root.position, car);
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
   quests.look(camera);
-  quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, hero.position.x, hero.position.z, canvas.height);
-  plaza.trees(camera, hero.position.x, hero.position.z);
+  quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
+  plaza.trees(camera, eye.x, eye.z);
   if (cityMap.open) return; // под картой город не рисуется
   renderer.render(scene, camera);
   drawMap();

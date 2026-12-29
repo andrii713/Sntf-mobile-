@@ -85,7 +85,7 @@ export function makeAnimals(scene, plaza, people, sound) {
       const put = (k, m, b) => { const s = sets[k], i = n[k]++; s.setMatrixAt(i, m); if (b) s.setColorAt(i, b.color); };
       for (const f of flocks) {
         const c = spots[f.spot], flying = f.birds.some((b) => b.air); if (!flying && Math.hypot(c[0] - hero.x, c[1] - hero.z) > FAR) continue;
-        const threats = car.driven ? [[car.position.x, car.position.z, Math.abs(car.speed) > 1 ? 4 + Math.abs(car.speed) * 0.35 : 2]] : [[hero.x, hero.z, pace > 3 ? 3.4 : 1.1]];
+        const threats = car.driven ? [[car.position.x, car.position.z, Math.abs(car.speed) > 1 ? 4 + Math.abs(car.speed) * 0.35 : 2]] : hero.soar ? [] : [[hero.x, hero.z, pace > 3 ? 3.4 : 1.1]];
         for (const d of dogs) threats.push([d.root.position.x, d.root.position.z, d.speed > 2 ? 2.6 : 0.8]);
         if (!flying) out: for (const b of f.birds) for (const [x, z, r] of threats) if (Math.hypot(b.x - x, b.z - z) < r) { rise(f, x, z); break out; }
         for (const b of f.birds) {
