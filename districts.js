@@ -1,6 +1,6 @@
 // 8-й квартал и БАМ: улицы и дома по карте OpenStreetMap, к каждому ведёт дорога без домов. Далеко от камеры не рисуются
 import * as T from './lib/three.js';
-import DATA from './districts-data.js?v=84';
+import DATA from './districts-data.js?v=85';
 
 export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, logo }) {
   const NAMES = [['CENTRUL COMERCIAL BUM', '', '#ffffff'], ['BUM', '#c3202b', '#ffffff'], ['Linella', '#d3202c', '#ffffff'], ['FARMACIE', '#1f7a45', '#ffffff'], ['ALIMENTARA', '#27508f', '#ffffff'], ['ȘCOALĂ', '', '#5b3a2a'], ['CARTIERUL 8', '#27508f', '#ffffff'], ['BAM', '#27508f', '#ffffff']];

@@ -1,6 +1,6 @@
 // Уборка снега: будка у ёлки выдаёт лопату, по площади 10 сугробов. 15 лей за сугроб, 50 за все, снова через 5 минут
 import * as T from './lib/three.js';
-import DIG from './dig-data.js?v=84';
+import DIG from './dig-data.js?v=85';
 const PAY = 15, BONUS = 50, WAIT = 300e3, SWINGS = 3;
 // места в координатах площади (как у подарков): ёлка стоит на (12, 67)
 const BOOTH = [21, 58], DRIFTS = [[4, 76], [16, 79], [26, 72], [30, 63], [25, 50], [13, 52], [2, 53], [-8, 66], [-5, 80], [36, 72]];
@@ -72,6 +72,7 @@ export function makeSnow({ scene, plaza, hero, sound, pay, bones, face, busy, on
 
   return {
     restore, pose,
+    door: () => ({ x: at.x + Math.sin(yaw) * 3, z: at.z + Math.cos(yaw) * 3, heading: yaw + Math.PI }), // перед окошком, лицом к нему
     get: () => ({ ...s }),
     set(v) { if (v && typeof v === 'object') { s = { on: v.on === true, done: v.done & 1023, next: Number(v.next) || 0 }; show(); } },
     marks: () => [{ x: at.x, z: at.z, color: '#7fd4ff', name: 'Уборка снега' }, ...drifts.filter((m) => m.visible).map((m) => ({ x: m.position.x, z: m.position.z, color: '#ffffff' }))],
