@@ -1,16 +1,17 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=73';
-import { makePeople } from './people.js?v=73';
-import { makeAnimals } from './animals.js?v=73';
+import FENCE from './fence-data.js?v=74';
+import { buildSquare } from './square.js?v=74';
+import { makePeople } from './people.js?v=74';
+import { makeAnimals } from './animals.js?v=74';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=73';
+import { buildSchools, makeSchool } from './school.js?v=74';
 import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=73';
-import { parks } from './fill.js?v=73';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=74';
+import { parks } from './fill.js?v=74';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -988,6 +989,11 @@ let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 onExam = () => school.on;
+// видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
+const fence = new THREE.Group(); scene.add(fence);
+{ const cells = new Map(), geo = new THREE.BoxGeometry(2.3, 0.8, 0.4), mats = [0xd5222a, 0xf2f2f2].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 })), o = new THREE.Object3D();
+  for (let i = 0; i < FENCE.length; i += 3) { const key = Math.floor(FENCE[i] / 200) + ':' + Math.floor(FENCE[i + 1] / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(FENCE.slice(i, i + 3)); }
+  for (const list of cells.values()) mats.forEach((m, c) => { const part = list.filter((_, i) => i % 2 === c); if (!part.length) return; const mesh = new THREE.InstancedMesh(geo, m, part.length); part.forEach(([x, z, a], i) => { o.position.set(x, 0.4, z); o.rotation.y = a; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.computeBoundingSphere(); fence.add(mesh); }); }
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, path = way(), k = path ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше
@@ -1170,6 +1176,7 @@ renderer.setAnimationLoop((now) => {
     g.visible = !taxi.on && (car.level !== i || Math.hypot(car.position.x - s.spot[0], car.position.z - s.spot[1]) > 3);
     if (g.visible && !driving && Math.hypot(hero.position.x - s.spot[0], hero.position.z - s.spot[1]) < 3.2) { car.taxi(i); car.restore(...s.spot, s.heading); g.visible = false; }
   });
+  fence.visible = !school.on;
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
