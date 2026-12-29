@@ -1,0 +1,984 @@
+// SNTF MOBILE: персонаж, площадка, камера и управление.
+import * as THREE from './lib/three.js';
+import { buildSquare } from './square.js';
+import { makePeople } from './people.js';
+import { makeCar, carSound } from './car.js';
+
+const WALK_SPEED = 1.25;  // метров в секунду
+const RUN_SPEED = 5.2;
+const JUMP_SPEED = 4.2;
+const GRAVITY = 12;
+// Где можно ходить: площадь и отдельно площадь у примэрии и парк. Прямоугольники: запад, восток, север, юг
+const ZONES = [[-214, 214, -214, 214], [70, 330, -430, -190], [200, 420, -345, -92]];
+const EDGE = [[-214, -214], [70, -214], [70, -430], [330, -430], [330, -345], [420, -345], [420, -92], [214, -92], [214, 214], [-214, 214]];
+function keepInside(p) {
+  let best = 1e9, x = p.x, z = p.z;
+  for (const [w, e, n, s] of ZONES) {
+    const cx = Math.min(e, Math.max(w, p.x)), cz = Math.min(s, Math.max(n, p.z)), d = Math.hypot(cx - p.x, cz - p.z);
+    if (d < best) { best = d; x = cx; z = cz; }
+  }
+  p.x = x; p.z = z;
+}
+// Скорость, с которой записаны анимации: нужна, чтобы ноги не скользили.
+const WALK_CLIP_SPEED = 0.88;
+const BACK_SPEED = 1.1;    // назад, лицом вперёд
+const BACK_CLIP_SPEED = 1.0;
+const RUN_CLIP_SPEED = 5.91;
+const TIRED_SPEED = 0.7;   // устал: еле идёт
+const TIRED_CLIP_SPEED = 0.6;
+
+const canvas = document.querySelector('#scene');
+const loading = document.querySelector('#loading');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true;
+
+const SKY = 0xbaccd9; // цвет неба у горизонта
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(SKY, 25, 110);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
+
+// Небо с облаками: рисуется один раз при запуске, дальше это готовая картинка
+{
+  const sky = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.ShaderMaterial({
+    side: THREE.BackSide, depthWrite: false,
+    vertexShader: 'varying vec3 v; void main(){ v = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    uniforms: { ground: { value: 0 } },
+    fragmentShader: `varying vec3 v; uniform float ground;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }
+      float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(h(i), h(i+vec2(1,0)), f.x), mix(h(i+vec2(0,1)), h(i+vec2(1,1)), f.x), f.y); }
+      float fb(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a*n(p); p = p*2.03 + 7.; a *= .5; } return s; }
+      void main(){
+        vec3 d = normalize(v); float y = max(d.y, 0.);
+        vec3 c = mix(vec3(.73,.80,.85), vec3(.30,.47,.67), pow(y, .55));
+        vec2 q = d.xz / (y + .12) * 1.5;
+        float k = smoothstep(.46, .78, fb(q + fb(q*1.3)*.7));
+        c = mix(c, mix(vec3(.70,.73,.77), vec3(.97,.96,.93), fb(q*2.+3.)*1.3), k * smoothstep(0., .14, d.y) * .9);
+        c = mix(c, vec3(.46,.46,.47), ground * smoothstep(.02, -.06, d.y));
+        gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);
+      }`
+  }));
+  const target = new THREE.WebGLCubeRenderTarget(1024, { type: THREE.HalfFloatType });
+  const tmp = new THREE.Scene();
+  tmp.add(sky);
+  new THREE.CubeCamera(0.1, 50, target).update(renderer, tmp);
+  scene.background = target.texture;
+  // Те же облака и земля дают мягкий свет и отражения на коже, ткани и молнии
+  sky.material.uniforms.ground.value = 1;
+  const probe = new THREE.WebGLCubeRenderTarget(128, { type: THREE.HalfFloatType });
+  new THREE.CubeCamera(0.1, 50, probe).update(renderer, tmp);
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromCubemap(probe.texture).texture;
+  scene.environmentIntensity = 0.75;
+  pmrem.dispose(); probe.dispose();
+  sky.geometry.dispose(); sky.material.dispose();
+}
+
+// Свет
+scene.add(new THREE.HemisphereLight(0xdfeaf5, 0x6b6660, 0.75));
+const sun = new THREE.DirectionalLight(0xfff0dc, 3);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 95 });
+sun.shadow.normalBias = 0.02;
+scene.add(sun, sun.target);
+
+// Площадь Василе Александри в Бельцах
+const plaza = buildSquare(scene);
+const people = makePeople(scene, plaza);
+const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car); // ВАЗ 2107 рядом с местом старта
+let driving = false, lookAway = 0, driveYaw = 0;
+const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру
+
+// Персонаж
+const hero = new THREE.Group();
+hero.rotation.order = 'YXZ';
+hero.position.set(...HERO_START);
+hero.rotation.y = Math.PI + START_YAW; // спиной к камере
+const headMats = [];      // голова и волосы: прячем в виде от первого лица
+const bones = {};
+let face = null;          // сетка лица с морганием и улыбкой
+scene.add(hero);
+let mixer = null;
+// Каждое движение разделено на ноги (таз, поясница, ноги) и верх (грудь, руки, голова):
+// так можно идти и одновременно бить руками.
+const legs = {}, upper = {};
+function splitClips(mixer, clips, legs, upper, idleName) {
+  const isUpper = (t) => !/^(Bip01)?[_ ]?(Bip01|Pelvis|Spine|[LR][_ ](Thigh|Calf|Foot|Toe\w*))\./.test(t.name);
+  const add = (list, name, clip, tracks) => {
+    const a = list[name] = mixer.clipAction(new THREE.AnimationClip(name + (list === legs ? '_legs' : '_upper'), clip.duration, tracks));
+    if (/^(Punch|Kick|BackStop|Jump|RunJump|Super|Hit|Fall|Death)/.test(name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+    a.play();
+    a.setEffectiveWeight(name === idleName ? 1 : 0);
+  };
+  const track = (clip, bone) => clip.tracks.find((t) => t.name.endsWith(bone + '.quaternion'));
+  const at = (t, time, q) => q.fromArray(t.createInterpolant(new Float32Array(4)).evaluate(time));
+  const idle = clips.find((c) => c.name === idleName), a = new THREE.Quaternion(), b = new THREE.Quaternion();
+  const hips = at(track(idle, 'Pelvis'), 0, new THREE.Quaternion()).multiply(at(track(idle, 'Spine'), 0, b)).invert();
+  for (const clip of clips) {
+    add(legs, clip.name, clip, clip.tracks.filter((t) => !isUpper(t)));
+    const up = clip.tracks.filter(isUpper);
+    add(upper, clip.name, clip, up);
+    if (!/^(Guard|Punch)/.test(clip.name)) continue;
+    // Вариант «на ходу»: поворот таза из удара переносится в грудь, потому что таз занят ходьбой
+    const chest = track(clip, 'Spine1').clone(), pelvis = track(clip, 'Pelvis'), spine = track(clip, 'Spine');
+    chest.times.forEach((time, i) => {
+      a.copy(hips).multiply(at(pelvis, time, b)).multiply(at(spine, time, b)).multiply(b.fromArray(chest.values, i * 4)).toArray(chest.values, i * 4);
+    });
+    add(upper, clip.name + 'W', clip, up.map((t) => t.name === chest.name ? chest : t));
+  }
+}
+// Все слои одного движения идут по одному времени
+const layers = (name) => [legs[name], upper[name], upper[name + 'W']].filter(Boolean);
+const setRate = (name, rate) => layers(name).forEach((a) => a.setEffectiveTimeScale(rate));
+const restart = (name, time) => layers(name).forEach((a) => { a.reset().play(); a.time = time; });
+new THREE.GLTFLoader().load('models/hero.glb?v=hero-12', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (o.isMesh) {
+      o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+      if (/head|hair/.test(o.material.name)) headMats.push(o.material);
+      if (/head/.test(o.material.name)) face = o;
+    }
+    if (o.isBone) bones[o.name.replace(/^Bip01[_ ]/, '')] = o;
+  });
+  hero.add(gltf.scene);
+  mixer = new THREE.AnimationMixer(gltf.scene);
+  splitClips(mixer, gltf.animations, legs, upper, 'Idle');
+  loading.remove();
+}, undefined, (err) => {
+  console.error(err);
+  loading.textContent = 'Не удалось загрузить персонажа';
+});
+
+// Управление: клавиатура, кнопки и джойстик
+const keys = {};
+const CODES = { KeyW: 'up', ArrowUp: 'up', KeyS: 'down', ArrowDown: 'down', KeyA: 'left', ArrowLeft: 'left', KeyD: 'right', ArrowRight: 'right', ShiftLeft: 'run', ShiftRight: 'run', Space: 'jump', KeyF: 'hit', KeyC: 'crouch', KeyE: 'ride', KeyH: 'horn', KeyL: 'lights' };
+addEventListener('keydown', (e) => { if (CODES[e.code]) { if (!e.repeat && !keys[CODES[e.code]]) pressAction(CODES[e.code]); keys[CODES[e.code]] = true; e.preventDefault(); } });
+addEventListener('keyup', (e) => { if (CODES[e.code]) keys[CODES[e.code]] = false; });
+const buttons = document.querySelectorAll('[data-key]');
+// Стрелки и педали: палец можно перевести с одной на другую, не отрывая
+document.querySelectorAll('.pad').forEach((pad) => {
+  const pair = [...pad.querySelectorAll('[data-key]')]; let id = null;
+  const press = (b) => pair.forEach((o) => { keys[o.dataset.key] = o === b; o.classList.toggle('active', o === b); });
+  const at = (e) => { const c = pair.map((b) => { const r = b.getBoundingClientRect(); return Math.hypot(Math.max(r.left - e.clientX, 0, e.clientX - r.right), Math.max(r.top - e.clientY, 0, e.clientY - r.bottom)); }); return c[0] <= c[1] ? pair[0] : pair[1]; };
+  pad.addEventListener('pointerdown', (e) => { e.preventDefault(); if (id !== null) return; id = e.pointerId; pad.setPointerCapture(id); press(at(e)); });
+  pad.addEventListener('pointermove', (e) => { if (e.pointerId === id) press(at(e)); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) pad.addEventListener(t, (e) => { if (e.pointerId === id) { id = null; press(null); } });
+});
+buttons.forEach((b) => {
+  if (b.closest('.pad')) return;
+  const set = (on) => (e) => { e.preventDefault(); if (on && !keys[b.dataset.key]) pressAction(b.dataset.key); keys[b.dataset.key] = on; b.classList.toggle('active', on); };
+  b.addEventListener('pointerdown', set(true));
+  for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, set(false));
+});
+// Джойстик: наклон до края включает бег
+const stick = { x: 0, y: 0, id: null };
+const stickEl = document.querySelector('#stick'), knob = document.querySelector('#knob');
+const rotated = matchMedia('(orientation:portrait) and (pointer:coarse)'); // то же условие, что в index.html
+function moveStick(e) {
+  const b = stickEl.getBoundingClientRect(), R = b.width * 0.37;
+  let x = e.clientX - (b.left + b.width / 2), y = e.clientY - (b.top + b.height / 2);
+  if (rotated.matches) [x, y] = [y, -x]; // сцена повёрнута на 90°
+  const l = Math.max(1, Math.hypot(x, y) / R);
+  stick.x = x / R / l; stick.y = y / R / l;
+  knob.style.transform = `translate(${stick.x * R}px, ${stick.y * R}px)`;
+}
+function dropStick() { stick.id = null; stick.x = stick.y = 0; knob.style.transform = ''; }
+stickEl.addEventListener('pointerdown', (e) => { if (stick.id !== null) return; stick.id = e.pointerId; stickEl.setPointerCapture(e.pointerId); moveStick(e); });
+stickEl.addEventListener('pointermove', (e) => { if (e.pointerId === stick.id) moveStick(e); });
+for (const t of ['pointerup', 'pointercancel']) stickEl.addEventListener(t, (e) => { if (e.pointerId === stick.id) dropStick(); });
+
+addEventListener('blur', () => {
+  dropStick();
+  for (const k in keys) keys[k] = false;
+  buttons.forEach((b) => b.classList.remove('active'));
+});
+addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Камера: один палец поворачивает, два пальца (или колесо мыши) приближают
+const VIEWS = [2, 5, 0]; // плечо, издалека, от первого лица (0)
+const FIRST = 0.55;      // ближе этого включается вид от первого лица
+let yaw = START_YAW, pitch = 0.05, zoom = VIEWS[0], view = 0, px = 0, py = 0, pinch = 0;
+const touches = new Map();
+const gap = () => { const [a, b] = [...touches.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+function setZoom(z) {
+  if (zoom === 0 && z > 0) z = 0.7;
+  zoom = z < FIRST ? 0 : Math.min(z, 9);
+}
+canvas.addEventListener('pointerdown', (e) => {
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  canvas.setPointerCapture(e.pointerId);
+  px = e.clientX; py = e.clientY;
+  if (touches.size === 2) pinch = gap();
+});
+canvas.addEventListener('pointermove', (e) => {
+  if (!touches.has(e.pointerId)) return;
+  touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (touches.size === 2) {
+    const g = gap();
+    if (zoom === 0) { if (g < pinch * 0.85) { setZoom(0.7); pinch = g; } }
+    else { setZoom(zoom * pinch / Math.max(g, 1)); pinch = g; }
+    return;
+  }
+  if (touches.size > 2) return;
+  let dx = e.clientX - px, dy = e.clientY - py;
+  if (rotated.matches) [dx, dy] = [dy, -dx]; // сцена повёрнута на 90°
+  if (Math.abs(dx) + Math.abs(dy) > 0.5) lookAway = 1.6; // в машине камера ненадолго слушается пальца
+  yaw -= dx * 0.007;
+  pitch += dy * 0.005;
+  px = e.clientX; py = e.clientY;
+});
+for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => {
+  touches.delete(e.pointerId);
+  const rest = [...touches.values()][0];
+  if (rest) { px = rest.x; py = rest.y; }
+});
+canvas.addEventListener('wheel', (e) => { e.preventDefault(); if (zoom || e.deltaY > 0) setZoom((zoom || 0.7) * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+function nextView() { view = (view + 1) % VIEWS.length; zoom = VIEWS[view]; if (view === 0) pitch = 0.05; }
+document.querySelector('#cam').addEventListener('click', nextView);
+addEventListener('keydown', (e) => { if (e.code === 'KeyV') nextView(); });
+
+function resize() {
+  const { clientWidth: w, clientHeight: h } = canvas.parentElement;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  canvas.parentElement.classList.toggle('small', w < 760);
+  camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(canvas.parentElement);
+resize();
+
+// Боксёр: спокойно стоит, пока его не тронули, потом дерётся
+const dummy = {
+  root: new THREE.Group(), mixer: null, legs: {}, upper: {}, weight: {}, weightUp: {}, bones: {},
+  state: 'stand', time: 0,        // stand — на ногах, down — лежит, rise — встаёт
+  mode: 'calm', far: 0, near: 0,  // calm — спокоен, fight — дерётся
+  act: 'none', actTime: 0,        // none, wind (замах), punch, block, tired, hurt
+  hp: 100, ko: false, hand: 'L', series: [], landed: false, nextAttack: 1, effort: 0,
+  hits: 0, patience: 3, side: 1, sideTime: 2, move: null, shot: 'Hit_Head',
+  tilt: new THREE.Vector2(), spin: new THREE.Vector2(), yaw: 0, fly: new THREE.Vector3()
+};
+const BOXER_START = [19.6, 0, -35.5];
+dummy.root.position.set(...BOXER_START);
+scene.add(dummy.root);
+new THREE.GLTFLoader().load('models/boxer.glb?v=3', (gltf) => {
+  gltf.scene.traverse((o) => {
+    if (o.isBone) dummy.bones[o.name.replace(/^Bip01[_ ]/, '')] = o;
+    if (!o.isMesh) return;
+    o.castShadow = o.receiveShadow = true; o.frustumCulled = false;
+  });
+  dummy.root.add(gltf.scene);
+  dummy.mixer = new THREE.AnimationMixer(gltf.scene);
+  splitClips(dummy.mixer, gltf.animations, dummy.legs, dummy.upper, 'Idle_Loop');
+  for (const n in dummy.legs) dummy.weight[n] = n === 'Idle_Loop' ? 1 : 0;
+  for (const n in dummy.upper) dummy.weightUp[n] = n === 'Idle_Loop' ? 1 : 0;
+}, undefined, (err) => console.error(err));
+const boxerLayers = (name) => [dummy.legs[name], dummy.upper[name], dummy.upper[name + 'W']].filter(Boolean);
+const boxerRestart = (name, time) => boxerLayers(name).forEach((a) => { a.reset().play(); a.time = time; });
+function boxerAct(act) { dummy.act = act; dummy.actTime = 0; dummy.move = null; }
+
+// Глухой звук удара, без файлов
+let audio = null;
+function thud(power) {
+  try {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state === 'suspended') audio.resume();
+    const t = audio.currentTime, out = audio.createGain();
+    out.gain.setValueAtTime(0.5 * power, t);
+    out.gain.exponentialRampToValueAtTime(0.001, t + 0.22);
+    out.connect(audio.destination);
+    const o = audio.createOscillator();
+    o.frequency.setValueAtTime(150, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.16);
+    o.connect(out); o.start(t); o.stop(t + 0.24);
+    const len = Math.floor(audio.sampleRate * 0.05), buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 2;
+    const n = audio.createBufferSource(), f = audio.createBiquadFilter();
+    f.type = 'lowpass'; f.frequency.value = 1800;
+    n.buffer = buf; n.connect(f); f.connect(out); n.start(t);
+  } catch { /* без звука игра тоже работает */ }
+}
+
+let slowMo = 0; // замедление после суперудара
+let hitStop = 0, shake = 0;
+// Невидимый квадрат вокруг противника (половина стороны, метры). Бьёшь внутри — удар достаёт.
+const ZONE = 1.5;          // стоя: герой сам подойдёт вплотную
+const BODY = 0.05;         // боксёр чуть толще манекена, под которого меряли удары
+const ZONE_MOVING = 1;     // на ходу: только рядом
+function toDummy() {
+  const x = dummy.root.position.x - hero.position.x, z = dummy.root.position.z - hero.position.z;
+  return { x, z, d: Math.hypot(x, z), turn: wrap(Math.atan2(x, z) - hero.rotation.y) };
+}
+function inZone(half) {
+  const q = toDummy();
+  return dummy.mixer && dummy.state === 'stand' && Math.abs(q.x) <= half && Math.abs(q.z) <= half;
+}
+function landHit(kind, moving) {
+  const q = toDummy();
+  if (!inZone(moving ? ZONE_MOVING : ZONE)) return;
+  if (zoom === 0 && Math.abs(q.turn) > 1.2) return; // от первого лица надо смотреть на противника
+  const power = kind === 'S' ? 2.4 : kind === 'K' ? 1.6 : kind === 'R' ? 1.15 : 0.85, l = Math.max(q.d, 0.01);
+  const heavy = /^[KS]/.test(punch.hand);             // нога и суперудар пробивают блок
+  const blocked = dummy.act === 'block' && !heavy;
+  const damage = kind === 'S' ? 16 : kind === 'K' ? 12 : punch.hand === 'S' ? 6 : kind === 'R' ? 4 : 3;
+  dummy.mode = 'fight'; dummy.far = 0; heroHealth.safe = 0;
+  dummy.hp = Math.max(0, dummy.hp - damage * (blocked ? 0.15 : 1));
+  dummy.spin.x += q.x / l * power * (blocked ? 0.5 : 1.5);
+  dummy.spin.y += q.z / l * power * (blocked ? 0.5 : 1.5);
+  dummy.yaw = Math.atan2(-q.x, -q.z);
+  thud(Math.min(1, power * (blocked ? 0.35 : 0.75)));
+  hitStop = kind === 'S' ? 0.14 : kind === 'K' ? 0.09 : blocked ? 0.03 : 0.05;
+  if (kind === 'S') { slowMo = 0.5; dummy.fly.set(q.x / l * 3.6, 3.4, q.z / l * 3.6); } // отлетает назад
+  else if (punch.hand !== 'S' && !blocked) setRage(rage + 1);
+  shake = power * (blocked ? 0.5 : 1);
+  if (kind === 'K' || kind === 'S' || dummy.hp <= 0) {
+    dummy.state = 'down'; dummy.time = 0; boxerAct('none'); dummy.series = [];
+    dummy.ko = dummy.hp <= 0;
+    if (dummy.ko) { slowMo = 0.5; earn(50); }
+    boxerRestart('Death01', 0);
+  } else if (!blocked) {
+    // Удар сбивает его замах. Пропустив несколько подряд, он закроется перчатками
+    dummy.hits++;
+    const wasTired = dummy.act === 'tired';
+    if (!wasTired) { boxerAct('hurt'); dummy.series = []; }
+    dummy.shot = kind === 'R' ? 'Hit_Head' : 'Hit_Chest';
+    boxerRestart(dummy.shot, 0);
+  }
+}
+const rand = (a, b) => a + Math.random() * (b - a);
+// Удары боксёра: доворот и расстояние, с которого перчатка достаёт до лица
+const BOXER_PUNCH = { L: { clip: 'PunchL', hit: 0.194, end: 0.5, aim: 0.22 }, R: { clip: 'PunchR', hit: 0.271, end: 0.72, aim: -0.064 } };
+const BOXER_REACH = 1.24, BOXER_DAMAGE = 10, WIND_UP = 0.36;
+function boxerThink(dt) {
+  const x = hero.position.x - dummy.root.position.x, z = hero.position.z - dummy.root.position.z, d = Math.max(Math.hypot(x, z), 0.01);
+  const face = Math.atan2(x, z);
+  const go = (forward, side) => { // вперёд к герою и вбок вокруг него
+    const p = dummy.root.position;
+    p.x += (x / d * forward + z / d * side) * dt;
+    p.z += (z / d * forward - x / d * side) * dt;
+    keepInside(p);
+  };
+  dummy.actTime += dt; dummy.move = null;
+  if (heroDown.active || driving) { dummy.mode = 'calm'; boxerAct('none'); return; }
+  if (dummy.mode === 'calm') {
+    dummy.near = d < 1 ? dummy.near + dt : 0; // подошли вплотную
+    if (dummy.near > 0.8) { dummy.mode = 'fight'; dummy.nextAttack = 1; }
+    dummy.hp = Math.min(100, dummy.hp + 12 * dt);
+    return;
+  }
+  dummy.far = d > 6 ? dummy.far + dt : 0; // убежали — успокоился
+  if (dummy.far > 4) { dummy.mode = 'calm'; dummy.near = 0; boxerAct('none'); return; }
+  dummy.yaw = face;
+  if (dummy.act === 'hurt') {
+    if (dummy.hits >= dummy.patience && dummy.actTime > 0.12) { dummy.hits = 0; dummy.patience = Math.round(rand(2.5, 4.5)); boxerAct('block'); }
+    else if (dummy.actTime > 0.42) { boxerAct('none'); dummy.nextAttack = Math.min(dummy.nextAttack, 0.35); }
+  } else if (dummy.act === 'block') {
+    if (dummy.actTime > 0.95) { boxerAct('none'); dummy.nextAttack = 0; }
+  } else if (dummy.act === 'tired') {
+    if (dummy.actTime > 2.4) { boxerAct('none'); dummy.hits = 0; dummy.nextAttack = 0.6; }
+  } else if (dummy.act === 'wind') {
+    dummy.yaw = face - BOXER_PUNCH[dummy.hand].aim;
+    if (d > 1.02) go(0.6, 0);
+    if (dummy.actTime > WIND_UP) { boxerAct('punch'); dummy.landed = false; boxerRestart(BOXER_PUNCH[dummy.hand].clip, 0.05); }
+  } else if (dummy.act === 'punch') {
+    const p = BOXER_PUNCH[dummy.hand], t = dummy.legs[p.clip].time;
+    dummy.yaw = face - p.aim;
+    if (!dummy.landed && t >= p.hit - dt) {
+      dummy.landed = true; dummy.effort++;
+      // Пригнулся, подпрыгнул или отошёл — мимо
+      if (d < BOXER_REACH && crouched < 0.55 && hero.position.y < 0.5) hurtHero(x / d, z / d);
+    }
+    if (t >= p.end) {
+      if (dummy.series.length) { dummy.hand = dummy.series.shift(); boxerAct('wind'); dummy.actTime = WIND_UP - 0.1; }
+      else if (dummy.effort >= 5) { dummy.effort = 0; boxerAct('tired'); }
+      else { boxerAct('none'); dummy.nextAttack = rand(0.7, 1.7); }
+    }
+  } else {
+    dummy.nextAttack -= dt;
+    if (d > 1.45) { go(1.05, 0); dummy.move = 'Walk'; }
+    else if (d < 0.8) { go(-0.9, 0); dummy.move = 'Back'; }
+    else {
+      dummy.sideTime -= dt;
+      if (dummy.sideTime < 0) { dummy.sideTime = rand(1.2, 3); dummy.side = -dummy.side; }
+      go(0, dummy.side * 0.5); dummy.move = dummy.side > 0 ? 'SideL' : 'SideR';
+    }
+    if (dummy.nextAttack <= 0 && d < 1.6) {
+      dummy.hand = Math.random() < 0.6 ? 'L' : 'R';
+      dummy.series = Math.random() < 0.4 ? [dummy.hand === 'L' ? 'R' : 'L'] : [];
+      boxerAct('wind');
+    }
+  }
+}
+// Здоровье и поражение героя
+const heroHealth = { hp: 100, safe: 0, hurt: 0, push: new THREE.Vector2() };
+let lowered = 0;
+const heroDown = { active: false, time: 0 };
+const healthEl = document.querySelector('#health'), hurtEl = document.querySelector('#hurt'), fadeEl = document.querySelector('#fade');
+const foeEl = document.querySelector('#foe'), foeBar = foeEl.firstElementChild, moneyEl = document.querySelector('#money'), gainEl = document.querySelector('#gain');
+let money = 1250;
+function earn(sum) {
+  money += sum;
+  moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей';
+  gainEl.textContent = '+' + sum + ' лей';
+  gainEl.classList.remove('show'); void gainEl.offsetWidth; gainEl.classList.add('show');
+}
+function hurtHero(dx, dz) {
+  if (heroDown.active || (punch.active && punch.hand === 'S')) return; // суперудар не перебить
+  heroHealth.hp = Math.max(0, heroHealth.hp - BOXER_DAMAGE);
+  heroHealth.safe = 0; heroHealth.hurt = 0.38;
+  heroHealth.push.set(dx, dz).multiplyScalar(1.6);
+  thud(0.9); shake = 1.3; hitStop = 0.05;
+  hurtEl.classList.remove('show'); void hurtEl.offsetWidth; hurtEl.classList.add('show');
+  punch.active = false; punch.queued = 0; combo = 0;
+  if (heroHealth.hp > 0) { restart('HitHead', 0); return; }
+  heroDown.active = true; heroDown.time = 0; slowMo = 0.5;
+  setCrouch(false); dropStick(); for (const k in keys) keys[k] = false;
+  restart('Fall', 0); setRate('Fall', 1.4);
+}
+function updateHeroHealth(dt) {
+  const h = heroHealth;
+  h.safe += dt; h.hurt = Math.max(0, h.hurt - dt);
+  if (h.safe > 6 && !heroDown.active) h.hp = Math.min(100, h.hp + 5 * dt); // отдохнул от драки
+  healthEl.style.width = h.hp + '%';
+  hero.position.x += h.push.x * dt; hero.position.z += h.push.y * dt;
+  h.push.multiplyScalar(Math.exp(-9 * dt));
+  if (!heroDown.active) return;
+  heroDown.time += dt;
+  fadeEl.classList.toggle('show', heroDown.time > 1.7 && heroDown.time < 2.9);
+  if (heroDown.time > 2.9) { // приходит в себя
+    heroDown.active = false; h.hp = 100; h.push.set(0, 0); stamina = 1; tired = false; punch.guard = 0;
+    hero.position.set(...HERO_START); hero.rotation.y = Math.PI + START_YAW; yaw = START_YAW; pitch = 0.05;
+    dummy.root.position.set(...BOXER_START); dummy.yaw = 0; dummy.mode = 'calm'; dummy.near = 0; dummy.hp = 100; dummy.effort = 0; boxerAct('none');
+    for (const w of [weight, weightUp]) for (const n in w) w[n] = n === 'Idle' ? 1 : 0;
+  }
+}
+// Полоска здоровья над боксёром, видна только в драке
+const foePos = new THREE.Vector3();
+function drawFoeBar() {
+  const show = dummy.mixer && dummy.mode === 'fight' && !dummy.ko && !heroDown.active;
+  if (show) {
+    foePos.copy(dummy.root.position); foePos.y += dummy.state === 'stand' ? 2 : 1.1;
+    foePos.project(camera);
+    foeEl.style.left = (foePos.x * 50 + 50) + '%'; foeEl.style.top = (50 - foePos.y * 50) + '%';
+    foeBar.style.width = dummy.hp + '%';
+  }
+  foeEl.classList.toggle('show', Boolean(show && foePos.z < 1 && Math.abs(foePos.x) < 1 && Math.abs(foePos.y) < 1));
+}
+function updateDummy(dt) {
+  if (!dummy.mixer) return;
+  dummy.time += dt;
+  if (dummy.state === 'down' && dummy.time > (dummy.ko ? 5 : 2)) { dummy.state = 'rise'; dummy.time = 0; }
+  else if (dummy.state === 'rise' && dummy.time > 1.7) {
+    dummy.state = 'stand'; dummy.hits = 0; dummy.effort = 0; dummy.nextAttack = 0.8;
+    if (dummy.ko) { dummy.ko = false; dummy.hp = 100; dummy.mode = 'calm'; dummy.near = -2; }
+  }
+  if (dummy.state === 'stand') boxerThink(dt);
+  if (dummy.fly.lengthSq() > 0) {
+    const p = dummy.root.position;
+    p.addScaledVector(dummy.fly, dt);
+    dummy.fly.y -= 11 * dt;
+    keepInside(p);
+    if (p.y <= 0) { p.y = 0; dummy.fly.set(0, 0, 0); thud(0.8); shake = 0.8; }
+  }
+  // Пружина: наклон от удара и возврат с покачиванием
+  for (const k of ['x', 'y']) {
+    dummy.spin[k] += (-70 * dummy.tilt[k] - 5 * dummy.spin[k]) * dt;
+    dummy.tilt[k] += dummy.spin[k] * dt;
+  }
+  const lean = dummy.state === 'stand' ? 1 : 0.25;
+  dummy.root.rotation.order = 'XZY';
+  dummy.root.rotation.set(dummy.tilt.y * lean, dummy.root.rotation.y + wrap(dummy.yaw - dummy.root.rotation.y) * (1 - Math.exp(-10 * dt)), -dummy.tilt.x * lean);
+  plaza.resolve(dummy.root.position);
+  car.push(dummy.root.position);
+  // Какое движение играть ногам и какое верху
+  const d = dummy, fall = d.state !== 'stand';
+  const pose = fall ? 'Death01' : d.act === 'hurt' ? d.shot : d.act === 'punch' ? BOXER_PUNCH[d.hand].clip : d.act === 'block' ? 'Block' : d.act === 'tired' ? 'TiredIdle' : d.mode === 'calm' ? 'Idle_Loop' : d.move ?? 'Guard';
+  const poseUp = d.move && !fall ? 'GuardW' : pose, rate = fall ? 16 : d.act === 'hurt' ? 26 : d.act === 'punch' ? 24 : 9;
+  blend(d.weight, d.legs, pose, rate, dt); blend(d.weightUp, d.upper, poseUp, rate, dt);
+  if (fall) boxerLayers('Death01').forEach((a) => {
+    const end = a.getClip().duration - 0.002;
+    a.setEffectiveTimeScale(0);
+    a.time = d.state === 'down' ? Math.min(end, d.time * 1.5) : Math.max(0, end - d.time * 1.4);
+  });
+  boxerLayers('PunchL').concat(boxerLayers('PunchR')).forEach((a) => a.setEffectiveTimeScale(1.1));
+  d.mixer.update(dt);
+  // Замах: чуть скручивается и приседает, чтобы удар было видно заранее
+  d.wind = THREE.MathUtils.damp(d.wind ?? 0, d.act === 'wind' ? (d.hand === 'L' ? -1 : 1) : 0, 14, dt);
+  if (Math.abs(d.wind) > 0.01 && d.bones.Spine1) {
+    boxerTurn(d.bones.Spine1, d.wind * 0.42);
+  }
+}
+const btAxis = new THREE.Vector3(), btQ = new THREE.Quaternion(), btQ2 = new THREE.Quaternion();
+function boxerTurn(bone, angle) { // поворот кости вокруг вертикали
+  bone.parent.updateWorldMatrix(true, false);
+  bone.parent.getWorldQuaternion(btQ).invert();
+  bone.quaternion.premultiply(btQ2.setFromAxisAngle(btAxis.set(0, 1, 0).applyQuaternion(btQ), angle));
+}
+
+const NAMES = ['Idle', 'Walk', 'Run', 'Guard', 'PunchL', 'PunchR', 'Kick2', 'Kick3', 'Back', 'BackStop', 'JumpStart', 'JumpLand', 'RunJump', 'Super', 'CrouchIdle', 'CrouchWalk', 'TiredWalk', 'TiredIdle', 'HitHead', 'HitChest', 'Fall'];
+const weight = Object.fromEntries(NAMES.map((n) => [n, n === 'Idle' ? 1 : 0]));
+const weightUp = { ...weight, GuardW: 0, PunchLW: 0, PunchRW: 0 };
+let twist = 0; // поворот груди к противнику на ходу
+function blend(weights, list, target, rate, dt) {
+  let sum = 0;
+  for (const n in weights) { weights[n] = THREE.MathUtils.damp(weights[n], n === target ? 1 : 0, rate, dt); sum += weights[n]; }
+  for (const n in weights) list[n].setEffectiveWeight(weights[n] / sum);
+}
+let wasMovingBack = false, backing = false, backStop = 0; // пятится; сколько ещё доигрывать остановку
+let speed = 0, vy = 0, dist = 2, heading = Math.PI + START_YAW, lean = 0;
+// Actions are triggered by a new press, not by holding a button.
+// Прыжок с места: присед, толчок, приземление. С бега: сразу полёт вперёд. settle — доигрывает приземление.
+const jump = { phase: 'ground', time: 0, queued: false, run: false, settle: 0 };
+// Комбо: левой, правой — три раза подряд, седьмой удар ногой: в одном комбо двойной, в следующем с разворота. Потом герой держит стойку.
+// Секунды внутри клипа: start — откуда начать, hit — момент попадания, chain — когда можно следующий удар, end — конец.
+const PUNCH = {
+  // aim — куда в этот момент приходит кулак или стопа: угол от взгляда героя и расстояние до середины противника
+  L: { clip: 'PunchL', start: 0.06, hit: 0.194, aim: [[0.22, 0.99]], chain: 0.36, end: 0.62 },
+  R: { clip: 'PunchR', start: 0.08, hit: 0.271, aim: [[-0.064, 0.95]], chain: 0.60, end: 0.88 },
+  // Двойной: early — первое, лёгкое попадание, hit — второе, сбивает с ног
+  K2: { clip: 'Kick2', start: 0.04, early: [0.517], hit: 0.74, aim: [[0.61, 1.35], [0.765, 1.16]], chain: 1.25, end: 1.45 },
+  K3: { clip: 'Kick3', start: 0.04, hit: 0.86, aim: [[0.303, 0.98]], chain: 1.22, end: 1.42 },
+  // Суперудар: три размашистых и последний сверху
+  S: { clip: 'Super', start: 0.1, early: [0.483, 1.055, 1.79], hit: 2.59, aim: [[0.45, 1.3], [0.45, 0.78], [-0.77, 1.39], [-0.02, 1.22]], chain: 3.2, end: 3.3, rate: 1.35 }
+};
+// Выносливость: бег, прыжки и удары её тратят, потом она восстанавливается. Полная — линия на экране прячется.
+const STAMINA_ON = false; // усталость пока выключена, true — вернуть
+const STAMINA = { run: 0.12, jump: 0.12, punch: 0.035, kick: 0.08, super: 0.2, rest: 0.6, fill: 0.2, ready: 0.45 };
+let stamina = 1, restIn = 0, tired = false, breath = 0;
+const staminaEl = document.querySelector('#stamina'), staminaBar = staminaEl.firstElementChild;
+function spend(value) {
+  if (!STAMINA_ON) return;
+  stamina = Math.max(0, stamina - value);
+  restIn = STAMINA.rest;
+  if (stamina === 0) tired = true; // бежать нельзя, пока не отдохнёт
+}
+function updateStamina(running, dt) {
+  if (running) spend(STAMINA.run * dt);
+  else if (restIn > 0) restIn -= dt;
+  else stamina = Math.min(1, stamina + STAMINA.fill * dt);
+  if (stamina > STAMINA.ready) tired = false;
+  breath = THREE.MathUtils.damp(breath, tired ? 1 : THREE.MathUtils.clamp((0.6 - stamina) / 0.6, 0, 1) * 0.7, 3, dt);
+  staminaBar.style.transform = `scaleX(${stamina.toFixed(3)})`;
+  staminaEl.classList.toggle('show', stamina < 0.995);
+  staminaEl.classList.toggle('half', stamina <= 0.6 && stamina > 0.3);
+  staminaEl.classList.toggle('low', stamina <= 0.3);
+}
+// Приседание: кнопка включает и выключает. Бег, прыжок и удар поднимают героя.
+let crouch = false, crouched = 0; // crouched — плавно от 0 до 1, для камеры
+const crouchButton = document.querySelector('#crouch');
+function setCrouch(on) { crouch = on; crouchButton.classList.toggle('on', on); }
+const CROUCH_SPEED = 0.95, CROUCH_CLIP_SPEED = 0.76;
+const PUNCH_RATE = 1.15; // насколько быстрее оригинала
+const GUARD_TIME = 2;    // сколько секунд держать стойку после удара
+const COMBO = 'LRLRLRK';  // K — удар ногой, какой именно, решает nextPunch
+const COMBO_PAUSE = 0.7;  // если не бить дольше, комбо начинается сначала
+let combo = 0;            // сколько ударов серии уже сделано
+let special = 'K3'; // последний спецудар; первым будет двойной
+// Ярость: каждое попадание заполняет кольцо вокруг кнопки удара. Полное — следующий удар рядом с противником будет суперударом.
+const RAGE_FULL = 12;
+let rage = 0;
+const rageRing = document.querySelector('#rage'), hitButton = document.querySelector('#hit');
+function setRage(value) {
+  rage = Math.min(RAGE_FULL, value);
+  rageRing.style.strokeDashoffset = 1 - rage / RAGE_FULL;
+  rageRing.style.opacity = rage ? 1 : 0;
+  hitButton.classList.toggle('full', rage === RAGE_FULL);
+}
+const punch = { rate: 1, wait: 0, early: 0, active: false, hand: 'L', queued: 0, guard: 0, landed: true };
+function nextPunch() {
+  let hand = COMBO[combo];
+  combo = (combo + 1) % COMBO.length;
+  if (rage === RAGE_FULL && inZone(ZONE)) { hand = 'S'; combo = punch.queued = 0; setRage(0); }
+  if (hand === 'K') hand = special = special === 'K2' ? 'K3' : 'K2';
+  punch.rate = (PUNCH[hand].rate ?? PUNCH_RATE) * (tired ? 0.75 : 1); // уставший бьёт медленнее
+  spend(hand === 'S' ? STAMINA.super : hand[0] === 'K' ? STAMINA.kick : STAMINA.punch);
+  setCrouch(false);
+  punch.hand = hand; punch.active = true; punch.guard = GUARD_TIME; punch.landed = false; punch.early = 0;
+  punch.wait = 0.45; // не дольше этого ждать, пока герой подойдёт вплотную
+  restart(PUNCH[hand].clip, PUNCH[hand].start);
+}
+function pressAction(key) {
+  if (key === 'ride') return ride();
+  if (key === 'lights' && driving) { car.lights = !car.lights; lightsButton.classList.toggle('on', car.lights); return; }
+  if (driving) return;
+  if (heroDown.active) return;
+  if (key === 'crouch' && jump.phase === 'ground' && !punch.active) setCrouch(!crouch);
+  if (key === 'jump' && jump.phase === 'ground') { setCrouch(false); spend(STAMINA.jump); jump.queued = true; punch.active = false; punch.queued = punch.guard = 0; }
+  if (key !== 'hit' || !mixer || jump.phase !== 'ground') return;
+  if (punch.active && punch.hand === 'S') return;
+  if (punch.active) punch.queued = Math.min(combo ? COMBO.length - combo : 1, punch.queued + 1);
+  else {
+    if (punch.guard < GUARD_TIME - COMBO_PAUSE) combo = 0;
+    nextPunch();
+  }
+}
+// Apply an additive rotation in character-space, after the base motion is sampled.
+const motionAxis = new THREE.Vector3(), motionParent = new THREE.Quaternion(), motionQuat = new THREE.Quaternion();
+function motionBone(name, axis, angle) {
+  const bone = bones[name]; if (!bone || Math.abs(angle) < 0.0001) return;
+  motionAxis.set(axis[0], axis[1], axis[2]).applyAxisAngle(new THREE.Vector3(0, 1, 0), hero.rotation.y);
+  bone.parent.updateWorldMatrix(true, false);
+  bone.parent.getWorldQuaternion(motionParent).invert();
+  motionAxis.applyQuaternion(motionParent).normalize();
+  bone.quaternion.premultiply(motionQuat.setFromAxisAngle(motionAxis, angle));
+  bone.updateWorldMatrix(false, true);
+}
+function animateActions(running) {
+  if (Math.abs(twist) > 0.001) { motionBone('Spine1', [0,1,0], twist * 0.5); motionBone('Spine2', [0,1,0], twist * 0.5); }
+  // Тяжёлое дыхание: чем меньше сил, тем заметнее поднимаются грудь и плечи
+  if (breath > 0.01 && !punch.active) {
+    const wave = Math.sin(clock * 7.5) * breath;
+    motionBone('Spine2', [1,0,0], -0.045 * wave);
+    motionBone('L_Clavicle', [0,0,1], 0.05 * wave);
+    motionBone('R_Clavicle', [0,0,1], -0.05 * wave);
+  }
+}
+
+const headPos = new THREE.Vector3();
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// Живость: взгляд, моргание, микродвижения глаз
+let neck = 0.35, lookY = 0, lookX = 0, eyeX = 0, eyeY = 0, nextEye = 1, nextBlink = 2, blink = 0, smile = 0, clock = 0;
+const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), ax = new THREE.Vector3();
+function turnBone(bone, ay, axr) {
+  if (!bone) return;
+  bone.parent.getWorldQuaternion(qa).invert();
+  bone.quaternion.premultiply(qb.setFromAxisAngle(ax.set(0, 1, 0).applyQuaternion(qa), ay));
+  if (axr) bone.quaternion.premultiply(qb.setFromAxisAngle(ax.set(Math.cos(hero.rotation.y), 0, -Math.sin(hero.rotation.y)).applyQuaternion(qa), axr));
+}
+function alive(dt) {
+  clock += dt;
+  const rel = wrap(yaw + Math.PI - hero.rotation.y - twist), toCam = wrap(yaw - hero.rotation.y - twist);
+  let ty = 0, tx = 0;
+  if (Math.abs(rel) < 1.7) { ty = THREE.MathUtils.clamp(rel, -1, 1); tx = THREE.MathUtils.clamp(pitch, -0.4, 0.4); }
+  else if (Math.abs(toCam) < 1.2 && dist < 3.5) { ty = toCam; tx = THREE.MathUtils.clamp(-pitch, -0.35, 0.35); }
+  if (zoom === 0) tx = 0;
+  lookY = THREE.MathUtils.damp(lookY, ty, 5, dt);
+  lookX = THREE.MathUtils.damp(lookX, tx, 5, dt);
+  hero.updateMatrixWorld(true);
+  // К шее привязаны плечи, поэтому во время удара она не поворачивается за камерой, иначе кулак уходит вбок
+  neck = THREE.MathUtils.damp(neck, punch.active ? 0 : 0.35, 30, dt);
+  turnBone(bones.Neck, lookY * neck, lookX * neck);
+  bones.Neck?.updateMatrixWorld(true);
+  turnBone(bones.Head, lookY * 0.4, lookX * 0.45);
+  bones.Head?.updateMatrixWorld(true);
+  if (clock > nextEye) { nextEye = clock + 0.6 + Math.random() * 2.2; eyeX = (Math.random() - 0.5) * 0.22; eyeY = (Math.random() - 0.5) * 0.08; }
+  turnBone(bones.LEye, eyeX + lookY * 0.15, eyeY);
+  turnBone(bones.REye, eyeX + lookY * 0.15, eyeY);
+  if (clock > nextBlink) { blink = 1; nextBlink = clock + 1.8 + Math.random() * 3.5; }
+  blink = Math.max(0, blink - dt / 0.17);
+  smile = THREE.MathUtils.damp(smile, Math.abs(toCam) < 0.6 && dist < 1.4 ? 0.35 : 0, 2, dt);
+  if (face) {
+    const m = face.morphTargetInfluences, d = face.morphTargetDictionary;
+    m[d.Blink] = Math.sin(blink * Math.PI);
+    m[d.Smile] = smile;
+  }
+}
+// Машина: сесть, ехать, выйти
+const lightsButton = document.querySelector('#lights'), exitButton = document.querySelector('#exit');
+const rideButton = document.querySelector('#ride'), speedEl = document.querySelector('#speed'), gameEl = document.querySelector('#game');
+const canRide = () => !driving && !heroDown.active && !punch.active && jump.phase === 'ground' && Math.hypot(hero.position.x - car.position.x, hero.position.z - car.position.z) < 3.4;
+// Герой сидит за рулём: поза собрана поворотом костей из спокойной стойки
+const seat = new THREE.Group(); let seated = null; car.root.add(seat);
+function sitDown() {
+  hero.visible = false; if (!mixer) return;
+  blend(weight, legs, 'Idle', 1e3, 1); blend(weightUp, upper, 'Idle', 1e3, 1); mixer.update(0);
+  hero.position.set(0, 0, 0); hero.rotation.set(0, 0, 0); hero.updateMatrixWorld(true);
+  for (const [n, a] of SIT) motionBone(n, a[0], a[1]);
+  seated = hero.children.find((o) => o.getObjectByName(bones.Pelvis.name)); seat.add(seated); seat.position.set(...SEAT); seat.scale.setScalar(0.9); for (const m of headMats) m.colorWrite = m.depthWrite = true;
+}
+function standUp() { hero.visible = true; if (seated) { hero.add(seated); seated = null; } }
+const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
+const SEAT = [0.36, -0.81, -0.17];
+const SIT = [['Spine', [X, -0.16]], ['L_Thigh', [X, -1.42]], ['R_Thigh', [X, -1.42]], ['L_Calf', [X, 0.95]], ['R_Calf', [X, 0.95]], ['L_UpperArm', [X, -1.0]], ['R_UpperArm', [X, -1.0]], ['L_Forearm', [X, -0.62]], ['R_Forearm', [X, -0.62]], ['L_UpperArm', [Y, -0.12]], ['R_UpperArm', [Y, 0.12]], ['Neck', [X, 0.14]]];
+let steerKey = 0;
+// Панель приборов
+const gauge = (() => {
+  const NS = 'http://www.w3.org/2000/svg', rect = (to, x, y, w, h, extra) => { const e = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: 1.6, ...extra })) e.setAttribute(k, v); to.append(e); return e; };
+  const q = (s) => document.querySelector(s), ticks = [], fuel = [], N = 30;
+  for (let i = 0; i < N; i++) { const u = i / (N - 1), x = 26 + u * 220, y = 26 - 15.5 * (1 - (2 * u - 1) ** 2); ticks.push(rect(q('#revs'), x - 2.4, y, 4.8, 10, { transform: `rotate(${(2 * u - 1) * 8} ${x} ${y + 5})`, class: u > 0.83 ? 'hot' : '' })); }
+  for (let i = 0; i < 8; i++) fuel.push(rect(q('#fuel'), 38 + i * 7.6, 63, 5.6, 12));
+  const ring = q('#hull'), L = 2 * Math.PI * 21; let was = '';
+  const set = (el, on) => el.classList.toggle('on', on);
+  return () => {
+    const n = Math.round(motor.revs * N * 0.92), f = car.fuel / car.tank, low = f < 0.16, h = car.health;
+    speedEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
+    const now = [n, Math.ceil(f * 8), low, h, car.lights, car.hand, car.signal, car.blinkOn, Math.abs(car.speed) < 3].join(); if (now === was) return; was = now;
+    ticks.forEach((t, i) => set(t, i < n)); fuel.forEach((t, i) => set(t, i < Math.ceil(f * 8))); q('#fuelbox').classList.toggle('low', low);
+    ring.setAttribute('stroke-dasharray', `${L * h} ${L}`); ring.setAttribute('stroke', h > 0.6 ? '#7ff0a4' : h > 0.3 ? '#ffd257' : '#ff5a5f');
+    set(q('#l-head'), car.lights); set(q('#l-hand'), car.hand); set(q('#l-engine'), h < 0.35); set(q('#l-left'), car.signal > 0 && car.blinkOn); set(q('#l-right'), car.signal < 0 && car.blinkOn);
+    exitButton.classList.toggle('wait', Math.abs(car.speed) >= 3);
+  };
+})();
+function ride() {
+  if (driving) {
+    if (Math.abs(car.speed) > 3) return; // на ходу не выйти
+    // Сначала водительская дверь, потом остальные стороны: туда, где свободно
+    const spot = new THREE.Vector3();
+    for (const [u, f] of [[1.45, 0], [-1.45, 0], [0, -2.95], [0, 2.45]]) {
+      const [x, z] = car.place(u, f); spot.set(x, 0, z); plaza.resolve(spot); keepInside(spot); car.push(spot);
+      if (Math.hypot(spot.x - x, spot.z - z) < 0.3) break;
+    }
+    standUp(); hero.position.copy(spot); hero.rotation.y = car.heading; heading = car.heading; speed = 0;
+    driving = car.driven = false; motor.stop(); zoom = VIEWS[view];
+  } else {
+    if (!canRide()) return;
+    setCrouch(false); punch.guard = 0; driving = car.driven = true; sitDown(); motor.start(); lookAway = 0; pitch = 0.22; dist = 4;
+  }
+  dropStick(); for (const k in keys) keys[k] = false;
+  gameEl.classList.toggle('driving', driving);
+}
+function drive(dt) {
+  // Стрелки плавные: коротко нажал — чуть повернул, держишь — поворачивает сильнее
+  const key = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), rate = key ? (key * steerKey < 0 ? 7 : 2.6) : 6;
+  steerKey += THREE.MathUtils.clamp(key - steerKey, -rate * dt, rate * dt);
+  car.update(dt, { gas: keys.gas || keys.up ? 1 : 0, brake: keys.brake || keys.down ? 1 : 0, steer: steerKey, turn: key, hand: keys.hand || keys.jump });
+  motor.horn(Boolean(driving && keys.horn));
+  motor.update(dt);
+  if (!driving) return;
+  if (car.crash > 2.5) shake = Math.min(2.5, car.crash * 0.25);
+  hero.position.set(car.position.x, 0, car.position.z); hero.rotation.y = car.heading; heading = car.heading;
+  gauge();
+  if (mixer) updateHeroHealth(dt);
+  lookAway -= dt;
+  const hood = zoom === 0, behind = car.heading + Math.PI;
+  if (hood || lookAway < 0) { yaw += wrap(behind - yaw) * (1 - Math.exp(-(hood ? 30 : 3.2) * dt)); pitch = THREE.MathUtils.damp(pitch, hood ? 0.03 : 0.22, 3, dt); }
+  pitch = THREE.MathUtils.clamp(pitch, -0.05, 1.1);
+  const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
+  if (hood) {
+    camera.position.set(0, 0.72, 0.62).applyQuaternion(car.root.quaternion).add(car.position);
+    camera.lookAt(camera.position.x - dx, camera.position.y - dy, camera.position.z - dz);
+  } else {
+    dist = THREE.MathUtils.damp(dist, (zoom > 3 ? 8 : 6.3) + Math.abs(car.speed) * 0.07, 4, dt);
+    const tx = car.position.x, tz = car.position.z, ty = 1.15, reach = Math.max(2.6, dist * plaza.view(tx, tz, tx + dx * dist, tz + dz * dist));
+    camera.position.set(tx + dx * reach, Math.max(0.4, ty + dy * reach), tz + dz * reach);
+    camera.lookAt(tx, ty, tz); camera.rotateX(-0.085); // машина выше панели
+  }
+  finishFrame();
+}
+function finishFrame() {
+  if (shake > 0.01) {
+    camera.position.x += (Math.random() - 0.5) * 0.035 * shake;
+    camera.position.y += (Math.random() - 0.5) * 0.035 * shake;
+  }
+  const sx = Math.round(hero.position.x / 4) * 4, sz = Math.round(hero.position.z / 4) * 4;
+  sun.position.set(sx + 22, 42, sz + 19); sun.target.position.set(sx, 0, sz);
+}
+function update(dt) {
+  let side = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x;
+  let ahead = (keys.up ? 1 : 0) - (keys.down ? 1 : 0) - stick.y;
+  const push = Math.hypot(stick.x, stick.y);
+  if (Math.hypot(side, ahead) < 0.15 || heroDown.active) side = ahead = 0;
+  if (mixer) updateHeroHealth(dt);
+  const kicking = punch.active && /^[KS]/.test(punch.hand); // ногой и суперударом бьёт только стоя
+  const moving = mixer && !kicking && (side || ahead);
+  const fighting = punch.active || punch.guard > GUARD_TIME - COMBO_PAUSE; // бьёт или только что ударил
+  const running = moving && !fighting && !tired && (keys.run || push > 0.9);
+  if (running && jump.phase === 'ground') setCrouch(false);
+  if (mixer) updateStamina(running && jump.phase === 'ground', dt);
+  crouched = THREE.MathUtils.damp(crouched, crouch ? 1 : 0, 8, dt);
+  const first = zoom === 0;
+  const pace = moving && fighting ? 0.85 : 1;
+  if (moving) heading = yaw + Math.PI + Math.atan2(-side, ahead); // направление от камеры: «вверх» всегда от зрителя
+  // Идёт и бьёт рядом с противником: грудь к нему, ноги куда ведёт джойстик
+  const foe = toDummy(), foeDir = Math.atan2(foe.x, foe.z);
+  const circling = moving && fighting && !first && inZone(ZONE);
+  // Джойстик вниз не до края — герой пятится. До края — разворачивается и бежит.
+  const wasBacking = backing;
+  if (circling) backing = Math.abs(wrap(heading - foeDir)) > (backing ? 1.4 : 1.75);
+  else if (moving) backing = !running && ahead < 0 && Math.abs(side) < -ahead * (backing ? 1.2 : 0.8);
+  if (backing !== wasBacking && !fighting) speed = 0;
+  if (moving || punch.active || jump.phase !== 'ground' || jump.queued) backStop = 0;
+  else if (backing && wasMovingBack && !crouch) { backStop = 0.75; restart('BackStop', 0.35); }
+  wasMovingBack = moving && backing;
+  backStop = Math.max(0, backStop - dt);
+  speed = THREE.MathUtils.damp(speed, moving ? (running ? RUN_SPEED * (stamina < 0.3 ? 0.82 : 1) : (crouch ? CROUCH_SPEED : backing ? BACK_SPEED : tired ? TIRED_SPEED : WALK_SPEED) * pace) : 0, jump.phase === 'air' && !moving ? 1 : 9, dt); // в полёте разгон сохраняется
+
+  let turn = 0, twistTo = 0;
+  if (moving && !first) {
+    let face = heading + (backing ? Math.PI : 0);
+    if (circling) {
+      const off = wrap(foeDir - face);
+      face += THREE.MathUtils.clamp(off, -0.45, 0.45);
+      twistTo = THREE.MathUtils.clamp(wrap(foeDir - face - (punch.active ? PUNCH[punch.hand].aim[0][0] : 0)), -1.3, 1.3);
+    }
+    turn = wrap(face - hero.rotation.y);
+    hero.rotation.y += turn * (1 - Math.exp(-11 * dt));
+  }
+  twist = THREE.MathUtils.damp(twist, twistTo, 24, dt);
+  if (first && punch.active && !moving) yaw = hero.rotation.y - Math.PI;
+  if (first) hero.rotation.y = yaw + Math.PI; // от первого лица тело смотрит туда же, куда вы
+  lean = THREE.MathUtils.damp(lean, THREE.MathUtils.clamp(-turn * 0.5, -0.16, 0.16) * speed / RUN_SPEED, 7, dt);
+  hero.rotation.z = lean;
+  if (speed > 0.02) {
+    const dir = first || (moving && fighting) ? heading : hero.rotation.y + (backing ? Math.PI : 0);
+    hero.position.x += Math.sin(dir) * speed * dt;
+    hero.position.z += Math.cos(dir) * speed * dt;
+    keepInside(hero.position);
+  }
+
+  plaza.resolve(hero.position); // стены, деревья, фонари и лавки
+  if (hero.position.y < 0.5) car.push(hero.position);
+
+  // Прыжок: подготовка, полёт и мягкое приземление.
+  if (jump.queued && mixer && jump.phase === 'ground') {
+    jump.run = running; jump.time = 0; jump.settle = 0;
+    if (running) { jump.phase = 'air'; vy = JUMP_SPEED; restart('RunJump', 0.1); setRate('RunJump', 1); }
+    else { jump.phase = 'prepare'; restart('JumpStart', 0); setRate('JumpStart', 1); }
+  }
+  jump.queued = false;
+  jump.time += dt;
+  if (jump.phase === 'prepare' && jump.time >= 0.14) { jump.phase = 'air'; jump.time = 0; vy = JUMP_SPEED; }
+  if (jump.phase === 'air') {
+    hero.position.y += vy * dt; vy -= GRAVITY * dt;
+    if (hero.position.y <= 0) { hero.position.y = 0; vy = 0; jump.phase = 'land'; jump.time = 0; jump.settle = jump.run ? 0.35 : 0.6; if (!jump.run) { restart('JumpLand', 0.08); setRate('JumpLand', 1.25); } }
+  } else if (jump.phase === 'land' && jump.time >= 0.24) { jump.phase = 'ground'; jump.time = 0; }
+  const air = jump.phase === 'air';
+  if (!air) jump.settle = Math.max(0, jump.settle - dt);
+  const jumpClip = air || jump.phase === 'prepare' ? (jump.run ? 'RunJump' : 'JumpStart')
+    : jump.settle > (moving ? (jump.run ? 0.2 : 0.42) : 0) ? (jump.run ? 'RunJump' : 'JumpLand') : null;
+  // Сквозь стоящего манекена пройти нельзя
+  const near0 = toDummy();
+  if (dummy.mixer && dummy.state !== 'down' && (!punch.active || moving) && near0.d < (fighting ? 0.7 : 0.55)) {
+    const gap = fighting ? 0.7 : 0.55;
+    const l = Math.max(near0.d, 0.001);
+    hero.position.x -= near0.x / l * (gap - near0.d);
+    hero.position.z -= near0.z / l * (gap - near0.d);
+  }
+  let closing = false; // подбегает к противнику перед ударом
+  if (punch.active) {
+    const p = PUNCH[punch.hand], q = toDummy();
+    // Целится не корпусом, а кулаком или стопой: доворот и расстояние свои для каждого удара
+    const [aimTurn, aimDist] = p.aim[Math.min(punch.early, p.aim.length - 1)];
+    const turnLeft = wrap(q.turn - (first ? 0 : aimTurn)), gap = q.d - (moving ? aimDist - 0.19 : aimDist) - BODY; // на ходу рука достаёт чуть меньше
+    const near = inZone(ZONE), approach = (k, back, ahead) => {
+      const step = THREE.MathUtils.clamp(gap * (1 - Math.exp(-k * dt)), -back * dt, ahead * dt) / Math.max(q.d, 0.01);
+      hero.position.x += q.x * step;
+      hero.position.z += q.z * step;
+    };
+    if (!moving && near) {
+      // Герой сам поворачивается к противнику и подходит на расстояние удара
+      if (!punch.landed) {
+        hero.rotation.y += turnLeft * (1 - Math.exp(-20 * dt));
+        approach(20, 4, 5);
+      }
+      punch.wait -= dt;
+      if (Math.abs(gap) < 0.12 && Math.abs(turnLeft) < 0.25) punch.wait = 0;
+      closing = punch.wait > 0 && gap > 0.25;
+    } else {
+      punch.wait = 0;
+      // На ходу слегка подтягивается, чтобы кулак достал
+      if (moving && near && !punch.landed) approach(16, 2.5, 2.5);
+    }
+    setRate(p.clip, punch.wait > 0 ? 0 : punch.rate);
+    const t = legs[p.clip].time, ahead = punch.rate * dt;
+    // Заминка должна застать кулак ровно в точке касания, а не на кадр позже
+    const freezeAt = (time) => layers(p.clip).forEach((a) => { a.time = time - ahead; });
+    if (p.early && t + ahead >= p.early[punch.early]) { freezeAt(p.early[punch.early]); punch.early++; landHit('R', moving); }
+    if (!punch.landed && t + ahead >= p.hit) { freezeAt(p.hit); punch.landed = true; landHit(punch.hand[0], moving); }
+    if (punch.queued && t >= p.chain) { punch.queued--; nextPunch(); }
+    else if (t >= p.end) punch.active = false;
+  } else punch.guard = moving && !fighting ? 0 : Math.max(0, punch.guard - dt);
+
+  if (mixer) {
+    const hit = punch.active ? PUNCH[punch.hand].clip : null;
+    const step = running ? 'Run' : crouch ? 'CrouchWalk' : backing ? 'Back' : tired && !fighting ? 'TiredWalk' : 'Walk';
+    const target = heroDown.active ? 'Fall' : heroHealth.hurt > 0 && !hit && !moving && !jumpClip ? 'HitHead' : hit && !moving ? (closing ? 'Run' : hit) : jumpClip ? jumpClip : moving ? step : backStop > 0 ? 'BackStop' : crouch ? 'CrouchIdle' : punch.guard > 0 ? 'Guard' : tired ? 'TiredIdle' : 'Idle';
+    const targetUp = heroDown.active ? 'Fall' : heroHealth.hurt > 0 && !hit && !jumpClip ? 'HitHead' : hit ? (moving ? hit + 'W' : hit) : moving && fighting && !jumpClip ? 'GuardW' : target;
+    blend(weight, legs, target, hit && !moving ? 32 : jumpClip ? 18 : target === 'Idle' ? 6 : 10, dt);
+    blend(weightUp, upper, targetUp, hit ? 32 : jumpClip ? 18 : targetUp === 'Idle' ? 6 : 10, dt);
+    const back = first && ahead < -0.3 ? -1 : 1; // пятится, если идти назад от первого лица
+    setRate('TiredWalk', TIRED_SPEED / TIRED_CLIP_SPEED);
+    setRate('CrouchWalk', (backing ? -1 : 1) * CROUCH_SPEED / CROUCH_CLIP_SPEED);
+    setRate('Walk', pace * WALK_SPEED / WALK_CLIP_SPEED);
+    setRate('Back', pace * BACK_SPEED / BACK_CLIP_SPEED);
+    setRate('Run', back * (stamina < 0.3 ? 0.82 : 1) * RUN_SPEED / RUN_CLIP_SPEED);
+    mixer.update(dt);
+    animateActions(running);
+    alive(dt);
+  }
+
+  pitch = THREE.MathUtils.clamp(pitch, first ? -1.2 : -0.35, first ? 1.2 : 1.1);
+  const cp = Math.cos(pitch), dx = Math.sin(yaw) * cp, dy = Math.sin(pitch), dz = Math.cos(yaw) * cp;
+  for (const m of headMats) m.colorWrite = m.depthWrite = !first;
+  if (first) {
+    dist = 0.7;
+    // В бою камера следует за головой, иначе плечо и воротник закрывают обзор
+    const fight = Math.min(1, 1 - weightUp.Idle - weightUp.Walk - weightUp.Run - weightUp.Back - weightUp.BackStop);
+    const out = running ? 0.26 : 0.15, fx = Math.sin(hero.rotation.y), fz = Math.cos(hero.rotation.y);
+    if (bones.Head) bones.Head.getWorldPosition(headPos).sub(hero.position); else headPos.set(0, 1.58, 0);
+    const mix = THREE.MathUtils.lerp;
+    const ex = hero.position.x + mix(fx * out, headPos.x + fx * 0.09, fight);
+    const ey = hero.position.y + mix(1.68, headPos.y + 0.12, fight);
+    const ez = hero.position.z + mix(fz * out, headPos.z + fz * 0.09, fight);
+    camera.position.set(ex, ey, ez);
+    camera.lookAt(ex - dx, ey - dy, ez - dz);
+  } else {
+    // Вблизи камера смотрит на лицо, на средней дистанции стоит у правого плеча, на бегу отъезжает
+    dist = THREE.MathUtils.damp(dist, heroDown.active ? Math.max(zoom, 3.6) : zoom * (running ? 1.4 : moving ? 1.15 : 1), 5, dt);
+    lowered = THREE.MathUtils.damp(lowered, heroDown.active ? 1 : 0, 4, dt); // упал — камера смотрит вниз
+    const near = THREE.MathUtils.smoothstep(dist, 0.8, 1.9), far = THREE.MathUtils.smoothstep(dist, 2.5, 6);
+    const off = 0.48 * near * (1 - 0.6 * far);
+    const tx = hero.position.x + Math.cos(yaw) * off, tz = hero.position.z - Math.sin(yaw) * off;
+    const ty = 1.65 - 0.15 * near - 0.3 * far - 0.5 * crouched - 0.8 * lowered + hero.position.y * 0.5;
+    const reach = dist * plaza.view(tx, tz, tx + dx * dist, tz + dz * dist); // у стены камера подъезжает ближе
+    camera.position.set(tx + dx * reach, Math.max(0.15, ty + dy * reach), tz + dz * reach);
+    camera.lookAt(tx, ty, tz);
+  }
+  if (shake > 0.01) {
+    shake *= Math.exp(-11 * dt);
+    camera.position.x += (Math.random() - 0.5) * 0.035 * shake;
+    camera.position.y += (Math.random() - 0.5) * 0.035 * shake;
+  }
+  // Солнце переезжает шагами по 4 м, иначе края теней дрожат на ходу
+  const sx = Math.round(hero.position.x / 4) * 4, sz = Math.round(hero.position.z / 4) * 4;
+  sun.position.set(sx + 22, 42, sz + 19);
+  sun.target.position.set(sx, 0, sz);
+}
+
+// Мини-карта: площадь сверху, рамка показывает край
+const map = document.querySelector('#map').getContext('2d');
+function drawMap() {
+  const S = 232, k = 3; // точек на метр
+  map.setTransform(1, 0, 0, 1, 0, 0);
+  map.clearRect(0, 0, S, S);
+  map.fillStyle = '#15171cd9';
+  map.fillRect(0, 0, S, S);
+  map.translate(S / 2, S / 2);
+  map.rotate(yaw);
+  map.translate(-hero.position.x * k, -hero.position.z * k);
+  map.fillStyle = '#4a4e57';
+  const border = () => { map.beginPath(); for (const [x, z] of EDGE) map.lineTo(x * k, z * k); map.closePath(); };
+  border(); map.fill();
+  plaza.draw(map, k, hero.position.x, hero.position.z);
+  map.strokeStyle = '#d5d8dd';
+  map.lineWidth = 4;
+  border(); map.stroke();
+  if (!driving) { map.save(); map.translate(car.position.x * k, car.position.z * k); map.rotate(-car.heading); map.fillStyle = '#e0452f'; map.fillRect(-3, -7, 6, 14); map.restore(); }
+  map.fillStyle = '#ffc83d'; // манекен
+  map.beginPath(); map.arc(dummy.root.position.x * k, dummy.root.position.z * k, 8, 0, Math.PI * 2); map.fill();
+  map.translate(hero.position.x * k, hero.position.z * k);
+  map.rotate(Math.PI - hero.rotation.y);
+  map.fillStyle = '#fff';
+  map.beginPath(); map.moveTo(0, -18); map.lineTo(14, 16); map.lineTo(0, 8); map.lineTo(-14, 16); map.fill();
+}
+
+let last = performance.now();
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
+  last = now;
+  // Короткая заминка в момент попадания делает удар весомее
+  const slow = hitStop > 0 ? 0.08 : slowMo > 0 ? 0.3 : 1;
+  if (hitStop <= 0) slowMo = Math.max(0, slowMo - dt);
+  hitStop = Math.max(0, hitStop - dt);
+  updateDummy(dt * slow);
+  drive(dt * slow);
+  if (driving) shake *= Math.exp(-11 * dt); else update(dt * slow);
+  rideButton.classList.toggle('show', canRide());
+  if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
+  people.update(dt * slow, camera, hero.position, dummy.root.position, car);
+  drawFoeBar();
+  plaza.trees(camera, hero.position.x, hero.position.z);
+  renderer.render(scene, camera);
+  drawMap();
+});
