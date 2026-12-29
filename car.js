@@ -21,7 +21,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   const read = () => { const q = unit.rotation; turn.set(q.x, q.y, q.z, q.w); up.set(0, 1, 0).applyQuaternion(turn); at.set(unit.x, unit.y, unit.z).addScaledVector(up, -lift); turn.multiply(back); }; // в движке перед машины смотрит в другую сторону
   import('./lib/drive.js').then(async (m) => {
     await m.initPhysics(); const R = m.RAPIER; world = m.createWorld();
-    const ground = world.createCollider(R.ColliderDesc.cuboid(2000, 0.5, 2000).setTranslation(0, -0.5, 0));
+    const ground = world.createCollider(R.ColliderDesc.cuboid(3500, 0.5, 3500).setTranslation(0, -0.5, 0));
     const w = CAR.box[0], l = CAR.box[2], c = CAR.boxAt, high = c[1] + CAR.height - 0.56, hull = []; // углы кузова срезаны, чтобы не цеплялся за стены
     for (const y of [high - CAR.box[1], high + CAR.box[1]]) for (const [a, b] of [[w, l - 0.35], [w - 0.28, l]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) hull.push(sx * (a - 0.03), y, sz * (b - 0.03) - c[2]);
     const geometry = m.createVehicleGeometry({ wheelbase: CAR.base, originHeight: 0.56, radius: CAR.wheel, restLength: REST, frontArea: 1.95, chassisColliders: [{ type: 'roundedConvexHull', radiusM: 0.03, pointsM: hull }], wheels: WHEELS.map(([s, f]) => ({ x: -s * CAR.track, z: -f * CAR.base / 2, front: f > 0, width: 0.17 })) });

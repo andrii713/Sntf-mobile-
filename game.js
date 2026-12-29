@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=45';
-import { makePeople } from './people.js?v=45';
-import { makeAnimals } from './animals.js?v=45';
+import { buildSquare } from './square.js?v=46';
+import { makePeople } from './people.js?v=46';
+import { makeAnimals } from './animals.js?v=46';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
-import { makeCar, carSound } from './car.js?v=21';
+import { makeCar, carSound } from './car.js?v=22';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=45';
-import { parks } from './fill.js?v=45';
+import { makeTaxi } from './taxijob.js?v=46';
+import { parks } from './fill.js?v=46';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -25,6 +25,7 @@ const LAND = [[38.3879, -350.2349, -0.8873, 0.4612, [-24, 24, -14, 22]], [774, -
 const OPEN = []; // все проезжие дороги: ехать можно по каждой, с запасом по 8 м от края
 function keepInside(p) {
   for (const [w, e, n, s] of ZONES) if (p.x >= w && p.x <= e && p.z >= n && p.z <= s) return;
+  { let inside = false; for (let i = 0, j = EDGE.length - 1; i < EDGE.length; j = i++) { const [ax, az] = EDGE[j], [bx, bz] = EDGE[i]; if ((az > p.z) !== (bz > p.z) && p.x < (bx - ax) * (p.z - az) / (bz - az) + ax) inside = !inside; } if (inside) return; } // внутри карты ходить и ездить можно везде, мешают только здания
   let best = 1e9, x = p.x, z = p.z;
   for (const [w, e, n, s] of ZONES) { const cx = Math.min(e, Math.max(w, p.x)), cz = Math.min(s, Math.max(n, p.z)), d = Math.hypot(cx - p.x, cz - p.z); if (d < best) { best = d; x = cx; z = cz; } }
   for (const [ox, oz, rx, rz, [u0, u1, w0, w1]] of LAND) { const u = (p.x - ox) * rx + (p.z - oz) * rz, w = -(p.x - ox) * rz + (p.z - oz) * rx, a = Math.min(u1, Math.max(u0, u)), b = Math.min(w1, Math.max(w0, w)), d = Math.hypot(a - u, b - w); if (d < 1e-6) return; if (d < best) { best = d; x = ox + rx * a - rz * b; z = oz + rz * a + rx * b; } }
