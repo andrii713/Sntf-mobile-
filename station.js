@@ -1,6 +1,6 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import D from './station-data.js?v=81';
+import D from './station-data.js?v=82';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
@@ -34,6 +34,7 @@ export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, 
 
   // ---------- Дома ----------
   for (const [n, flat] of D.homes) {
+    if (flat[0] === 627.4 && flat[1] === -449.7) continue; // корпус снесён: тут дорога
     const p = pairs(flat); if (p.some(([x, z]) => { const dx = x - 935.4, dz = z + 850.3, a = -0.74 * dx + 0.67 * dz, b = -0.67 * dx - 0.74 * dz; return Math.abs(a) < 14 && b > -44 && b < 8; })) continue; // тут здание с AvtoKris
     const cx = p.reduce((s, q) => s + q[0], 0) / p.length, cz = p.reduce((s, q) => s + q[1], 0) / p.length, big = n > 4, u = (cx - gx) * dx + (cz - gz) * dz, w = -(cx - gx) * dz + (cz - gz) * dx;
     const shop = !big && u > -140 && u < 75 && w > -190 && w < 0;

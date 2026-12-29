@@ -1,13 +1,13 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=81';
-import { decorate } from './decor.js?v=81';
-import { buildStation } from './station.js?v=81';
-import S2 from './station-data.js?v=81';
-import { buildDistricts } from './districts.js?v=81';
-import S3 from './districts-data.js?v=81';
-import { buildFill, greens, parks, gas } from './fill.js?v=81';
-import { signSetup, buildSigns } from './signs.js?v=81';
+import D from './square-data.js?v=82';
+import { decorate } from './decor.js?v=82';
+import { buildStation } from './station.js?v=82';
+import S2 from './station-data.js?v=82';
+import { buildDistricts } from './districts.js?v=82';
+import S3 from './districts-data.js?v=82';
+import { buildFill, greens, parks, gas } from './fill.js?v=82';
+import { signSetup, buildSigns } from './signs.js?v=82';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -434,20 +434,7 @@ export function buildSquare(scene) {
     const bronze = 0x2c2d2d; for (let k = 0; k < 9; k++) { const u = K - 3 + k * 0.72, t = between(14.2, 16.4); C.prism([[u, between(10.6, 11.6)], [u + 0.5, 10.7], [u + 0.62, t], [u - 0.1, t - between(0.2, 0.9)]], 0.2, between(0.5, 0.9), bronze, 'metal'); }
     for (let k = 0; k < 4; k++) { const u = K - 2.2 + k * 1.5, y = 11 + (k % 2) * 0.35; C.round(u, 1.05, y, y + 2.5, 0.5, 0.26, bronze, 8, 'metal'); C.round(u, 1.05, y + 2.5, y + 2.8, 0.15, 0.24, bronze, 8, 'metal'); C.round(u, 1.05, y + 2.8, y + 3.2, 0.24, 0.12, bronze, 8, 'metal'); C.box(u - 0.62, u + 0.62, y + 1.9, y + 2.25, 0.85, 1.25, bronze, 'metal'); }
     for (const s of [-1, 1]) for (let k = 0; k < 5; k++) C.prism([[K + s * 2.6, 11.4 + k * 0.3], [K + s * 2.6, 11.55 + k * 0.3], [K + s * 5.1, 12.3 + k * 0.42], [K + s * 5.1, 12.2 + k * 0.42]].slice()[s > 0 ? 'slice' : 'reverse'](), 0.5, 0.65, bronze, 'metal');
-    // терраса на столбах, под ней тень
-    const local = terrace.map(([x, z]) => [(x + 17.2) * 0.592 + (z + 82.9) * -0.806, Math.min(8.2, (x + 17.2) * 0.806 + (z + 82.9) * 0.592)]), slab = [];
-    local.forEach(([u, w]) => { if (u < 40 && !slab.some((p) => Math.hypot(p[0] - u, p[1] - w) < 0.2)) slab.push([u, w]); });
-    const deck = slab.map(([u, w]) => C.xz(u, w));
-    B.wall('plain', deck, 3.35, 4.2, white); B.flat('walk', deck, 4.2, 0xe9e4da, 0.4); B.flat('plain', [C.xz(-39, 1.2), C.xz(39, 1.2), C.xz(39, 1.3), C.xz(-39, 1.3)], 0.02, 0x111111);
-    C.box(-39, 39, 0, 3.4, 0.4, 1.2, 0x4d4843);
-    deck.forEach((b, i) => { const a = deck[(i || deck.length) - 1], f = Frame.edge(B, a, b), m = local && [(f.x + 17.2) * 0.806 + (f.z + 82.9) * 0.592]; if (f.len < 0.8 || m[0] < 2) return; f.box(-f.len / 2, f.len / 2, 3.38, 3.42, -4, 0, 0xcfcac0); for (const y of [4.55, 4.85, 5.15]) f.box(-f.len / 2, f.len / 2, y, y + 0.05, -0.12, -0.07, 0x3a2f2c, 'metal'); });
-    for (let u = -36; u < 40; u += 4.6) { if (u > -17 && u < 5) continue; C.box(u - 0.28, u + 0.28, 0, 3.4, 3.4, 3.96, white); }
-    for (const [u0, u1] of [[-15.9, -8.3], [-3.7, 3.6]]) { // лестницы
-      const n = 14; for (let k = 0; k < n; k++) C.box(u0, u1, 0, 4.2 - k * 0.3, 8.0 + k * 0.68, 8.0 + (k + 1) * 0.68, k % 2 ? 0x9b958a : 0xa7a196);
-      for (const u of [u0 - 0.35, u1]) { C.B.quad('plain', [C.at(u + 0.35, 0.1, 17.9), C.at(u + 0.35, 0.1, 8), C.at(u + 0.35, 5, 8), C.at(u + 0.35, 0.9, 17.9)], [[0, 0], [0, 0], [0, 0], [0, 0]], 0x6f6b66); C.B.quad('plain', [C.at(u, 0.1, 8), C.at(u, 0.1, 17.9), C.at(u, 0.9, 17.9), C.at(u, 5, 8)], [[0, 0], [0, 0], [0, 0], [0, 0]], 0x6f6b66); C.B.quad('plain', [C.at(u, 0.9, 17.9), C.at(u + 0.35, 0.9, 17.9), C.at(u + 0.35, 5, 8), C.at(u, 5, 8)], [[0, 0], [0, 0], [0, 0], [0, 0]], white); C.box(u - 0.15, u + 0.5, 0, 1.1, 17.6, 18.2, white); }
-    }
-    C.box(-7.95, -4.05, 2.4, 4.3, 10.4, 10.7, 0xffffff, 'brick', 0.24); sign(C, 4, -7.6, -4.4, 2.9, 3.8, 10.73); C.box(-7.95, -4.05, 0, 2.4, 8.4, 8.6, 0x1b1a19);
-    solid(terrace, true);
+    // террасу убрали: тут проезд по дворовой дороге
     for (const [u0, u1, w] of [[-36, -20, 21], [9, 24, 21], [28, 42, 21], [-34, -18, 36]]) { // белые клумбы
       C.box(u0, u1, 0, 0.55, w, w + 2.6, 0xe5e1d8); C.box(u0 + 0.2, u1 - 0.2, 0.55, 0.58, w + 0.2, w + 2.4, 0x3b3226); solid([C.xz(u0, w + 2.6), C.xz(u1, w + 2.6), C.xz(u1, w), C.xz(u0, w)]);
     }
