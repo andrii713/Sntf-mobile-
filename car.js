@@ -252,6 +252,11 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     at0.copy(at); turn0.copy(turn); pose();
   };
   car.tank = CAR.tank; car.level = 0;
+  let mark = null;
+  car.learner = (v) => { // учебная машина: белый знак L на крыше
+    if (v && !mark) { const map = art(64, 64, (q) => { q.fillStyle = '#fff'; q.fillRect(0, 0, 64, 64); q.fillStyle = '#d0141c'; q.font = '900 52px sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('L', 32, 36); }); mark = new T.Mesh(new T.BoxGeometry(0.34, 0.3, 0.34), new T.MeshBasicMaterial({ map })); mark.position.set(0, 1.08, -0.3); vaz.add(mark); }
+    if (mark) mark.visible = v;
+  };
   car.parked = (n) => { // стоящая копия машины уровня n для показа; null, пока модель не загрузилась
     if (n) load(n); const o = others[n]; if (n ? !o : !vazWheels.length || !yellow) return null;
     const g = new T.Group(), body = (n ? o.group : vaz).clone(true), d = o?.dim ?? { x: CAR.track, front: CAR.base / 2, rear: -CAR.base / 2, r: CAR.wheel }; body.visible = true; g.add(body);

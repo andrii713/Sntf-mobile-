@@ -1,16 +1,16 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=58';
-import { makePeople } from './people.js?v=58';
-import { makeAnimals } from './animals.js?v=58';
+import { buildSquare } from './square.js?v=59';
+import { makePeople } from './people.js?v=59';
+import { makeAnimals } from './animals.js?v=59';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools } from './school.js?v=58';
+import { buildSchools, makeSchool } from './school.js?v=59';
 import { bigMap } from './map.js?v=28';
 import { makeQuests } from './quest.js?v=27';
-import { makeCar, carSound } from './car.js?v=25';
+import { makeCar, carSound } from './car.js?v=26';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=58';
-import { parks } from './fill.js?v=58';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=59';
+import { parks } from './fill.js?v=59';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -969,7 +969,7 @@ const map = document.querySelector('#map').getContext('2d');
 const quests = makeQuests({ scene, plaza, hero, sound, spine: () => bones.Spine2, onTalk(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); },
   playerName() { const n = document.querySelector('#who').textContent; return n.includes('_') ? n.split('_')[0] : ''; },
   pay(sum) { money += sum; moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; } });
-const taxi = makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange() { account.save(); } });
+const taxi = makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange() { account.save(); }, allowed: () => school.licensed() && !school.on });
 // Своя метка: касание по большой карте, путь по дорогам; повторное касание или приезд убирают
 let pin = null, pinNodes = null;
 const pinPath = () => { pinNodes ??= graph(plaza.roads); const p = driving ? car.position : hero.position; return roadRoute(pinNodes, p.x, p.z, pin.x, pin.z)?.points ?? null; };
@@ -981,7 +981,9 @@ function way() {
   return pin.way;
 }
 const marks = () => [...quests.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
-plaza.places.push(...buildSchools(scene, plaza)); // автошколы на домах и на карте
+const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // автошколы на домах и на карте
+const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, keepInside, money: () => money, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
+  onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, path = way(), k = path ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше
@@ -1021,15 +1023,15 @@ const account = startAccount({
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ? [taxi.home.x, taxi.home.z, taxi.home.heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get() };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get() };
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi);
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school);
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
-    if (driving || taxi.on) return;
+    if (driving || taxi.on || school.on) return;
     if (s.car?.every((v) => okNum(v, -4000, 4000))) { const p = new THREE.Vector3(s.car[0], 0, s.car[1]); keepInside(p); car.restore(p.x, p.z, s.car[2]); }
     if (s.hero?.every((v) => okNum(v, -4000, 4000))) { const p = new THREE.Vector3(s.hero[0], 0, s.hero[1]); keepInside(p); plaza.resolve(p); car.push(p); hero.position.copy(p); hero.rotation.y = heading = s.hero[2]; yaw = s.hero[2] + Math.PI; }
   }
@@ -1164,6 +1166,7 @@ renderer.setAnimationLoop((now) => {
     g.visible = !taxi.on && (car.level !== i || Math.hypot(car.position.x - s.spot[0], car.position.z - s.spot[1]) > 3);
     if (g.visible && !driving && Math.hypot(hero.position.x - s.spot[0], hero.position.z - s.spot[1]) < 3.2) { car.taxi(i); car.restore(...s.spot, s.heading); g.visible = false; }
   });
+  school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);

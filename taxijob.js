@@ -1,7 +1,7 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=58';
+import { copy } from './people.js?v=59';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -51,7 +51,7 @@ export function route(list, ax, az, bx, bz) { // A*
   return { points, length };
 }
 
-export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange }) {
+export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange, allowed }) {
   const $ = (s) => document.querySelector(s), btn = $('#taxibtn'), quit = $('#taxiquit'), info = $('#taxiinfo');
   const tierNow = () => save.trips >= NEXT[1] ? 2 : save.trips >= NEXT[0] ? 1 : 0; // какая по счёту машина
   const booths = parks.map(([x, z, rx, rz, , W]) => { const at = (u, w) => [x + rx * u - rz * w, z + rz * u + rx * w]; return { door: at(5.4, W - 5), spawn: at(-1, W - 10), heading: Math.atan2(-rz, rx) }; });
@@ -103,7 +103,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     on = false; car.taxi(null); car.restore(home.x, home.z, home.heading); car.health = home.health; home = null; quit.hidden = true; info.hidden = true; say('');
   }
   let booth = null;
-  btn.addEventListener('click', () => { if (!on && booth) { begin(booth); btn.hidden = true; } });
+  btn.addEventListener('click', () => { if (!on && booth && allowed && !allowed()) { say('Нужны права: сдай экзамен в автошколе ForȘaj или AvtoKris.', 6); info.hidden = false; info.textContent = said; return; } if (!on && booth) { begin(booth); btn.hidden = true; } });
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
   function finish() {
@@ -121,7 +121,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     const driving = car.driven, p = hero.position;
     booth = driving || busy || on ? null : booths.find((b) => Math.hypot(p.x - b.door[0], p.z - b.door[1]) < 4) ?? null;
     if (btn.hidden !== !booth) btn.hidden = !booth;
-    if (!on) return;
+    if (!on) { if (performance.now() < saidUntil) { info.hidden = false; info.textContent = said; } else if (info.textContent === said && said) info.hidden = true; return; }
     if (leaving) { leaving.man.mixer.update(dt); leaving.t += dt; if (step(leaving.man, leaving.x, leaving.z, dt) && leaving.t > 3 || leaving.t > 12) { scene.remove(leaving.man.root); leaving = null; } }
     const slow = Math.abs(car.speed) < 1.2;
     if (!job && !driving && car.level !== tierNow()) car.taxi(tierNow()); // новая машина появляется, когда выйдешь из старой
