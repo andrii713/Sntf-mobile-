@@ -8,7 +8,7 @@ const inApp = /TikTok|musical_ly|Bytedance|trill|Instagram|FBAN|FBAV|Telegram|; 
 
 export function startAccount(game) { // game: get() — что сохранить, set(s) — восстановить
   const start = $('#start'), note = $('#start-note'), google = [...document.querySelectorAll('.google')], play = $('#play'), mail = $('.mail'), form = $('#nickform'), nameIn = $('#name1'), lastIn = $('#name2'), who = $('#who'), out = $('#signout'), del = $('#delete');
-  let sb = null, user = null, nick = '', playing = false, sent = '', busy = false, canGoogle = true;
+  let sb = null, user = null, nick = '', playing = false, sent = '', busy = false, canGoogle = true, choosing = false, offline = false;
   const say = (t) => { note.textContent = t; $('#account-note').textContent = t; };
   let waiting = false; try { waiting = Boolean(localStorage.getItem('sntf-mobile-auth')) || new URLSearchParams(location.search).has('code'); } catch { /* память закрыта */ } // уже входил: кнопки не мелькают
   const me = $('#me'), hello = () => {
@@ -17,7 +17,7 @@ export function startAccount(game) { // game: get() — что сохранит�
   };
   const show = () => {
     who.textContent = user ? nick || 'без ника' : 'гость'; hello();
-    for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle; mail.hidden = Boolean(user) || waiting; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; play.hidden = !form.hidden;
+    if (user || waiting) choosing = false; for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle || !choosing && start.contains(b); mail.hidden = !choosing; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; play.hidden = !form.hidden || choosing;
   };
   const letters = (v) => { v = v.replace(/[^A-Za-zА-Яа-яЁёЇїІіЄєҐґĂăÂâÎîȘșȚțŞşŢţ]/g, ''); return v.charAt(0).toUpperCase() + v.slice(1); };
   const clean = (n) => n.split('_').map(letters).join('_');
@@ -30,7 +30,7 @@ export function startAccount(game) { // game: get() — что сохранит�
   };
   const enter = async () => { // вошёл: взять сохранение из базы, у нового игрока спросить ник
     const { data, error } = await sb.from('players').select('nick,save,updated_at,vip').eq('id', user.id).maybeSingle();
-    if (error) { user = null; say('Нет связи с сохранением. Можно играть гостем.'); show(); return; }
+    if (error) { user = null; offline = true; say('Нет связи с сохранением, прогресс останется в телефоне'); show(); return; }
     const mine = store.get();
     if (data) { nick = data.nick; game.setVip(data.vip); const newer = mine.uid === user.id && mine.at > Date.parse(data.updated_at) + 2000; const s = newer ? mine.s : data.save; if (s && s.v) game.set(s); say(`С возвращением! На счету ${(s?.money ?? 1250).toLocaleString('ru-RU')} лей`); }
     else { // имя из регистрации
@@ -61,7 +61,7 @@ export function startAccount(game) { // game: get() — что сохранит�
     const town = () => dark(() => { start.hidden = true; $('#game').classList.remove('menu-open'); game.begin(); });
     if (game.person()) town(); else dark(() => { start.hidden = true; game.pick(() => { game.begin(); save(true); }); });
   };
-  play.addEventListener('click', go);
+  play.addEventListener('click', () => { if (user && nick || offline) return go(); choosing = true; say('Выбери, как зайти'); show(); });
   // Имя, фамилия и пароль
   const box = $('#mailbox'), mnote = $('#mailnote'), mgo = $('#mailgo'), pass = $('#pass'), m1 = $('#m1'), m2 = $('#m2'); let isNew = true; const REMEMBER = 'Запомни пароль: восстановить его нельзя'; mnote.textContent = REMEMBER;
   const login = async (n) => { const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(n.toLowerCase())); return [...new Uint8Array(h)].slice(0, 20).map((b) => b.toString(16).padStart(2, '0')).join('') + '@players.sntf.store'; }; // базе нужен адрес, поэтому он собирается из имени, писем туда нет
@@ -102,5 +102,5 @@ export function startAccount(game) { // game: get() — что сохранит�
     const [{ data }, set] = await Promise.all([sb.auth.getSession(), fetch(URL_ + '/auth/v1/settings', { headers: { apikey: KEY } }).then((r) => r.json())]);
     if (location.search) history.replaceState(null, '', location.pathname);
     canGoogle = Boolean(set.external?.google); user = data.session?.user ?? null; if (failed) say('Вход отменён'); if (user) await enter(); waiting = false; show();
-  } catch (e) { console.warn(e); waiting = false; say('Нет связи, можно играть гостем'); show(); } })();
+  } catch (e) { console.warn(e); waiting = false; offline = true; choosing = false; say('Нет связи, прогресс сохранится только в телефоне'); show(); } })();
 }
