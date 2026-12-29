@@ -1,10 +1,12 @@
 // Задания. Первая миссия: Дед Мороз у ёлки растерял подарки, даёт мешок на спину. Состояние хранится в сохранении, миссия одна на игрока
 import * as T from './lib/three.js';
+import { marker } from './marker.js?v=87';
 const REWARD = 200, GIFTS = [['C', -42, 72], ['C', 0, 57.5], ['C', 30, 59], ['C', 36, 80], ['C', 66, 66], ['C', 98, 71], ['alley', 30, 4.6], ['alley', 73, -4.6]];
 const left = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'подарок' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'подарка' : 'подарков'}`;
 
 export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk, onChange, spine }) {
   const { C } = plaza.frames, [sx, sz] = C.xz(3.5, 62), root = new T.Group(); root.position.set(sx, 0, sz); scene.add(root); plaza.circles.push([sx, sz, 0.45]);
+  const ring = marker(scene, sx, sz, 1.3);
   const home = Math.atan2(-C.rx, -C.rz); root.rotation.y = home; let s = { state: 'new', got: [] }, intro = 0, introEnd = 0, said = 0, mixer = null, acts = {}, now = '', talking = false, clock = 0;
   const red = new T.MeshStandardMaterial({ color: 0xa5161c, roughness: 0.85, side: T.DoubleSide }), fur = new T.MeshStandardMaterial({ color: 0xf1f2f5, roughness: 1 }), gold = new T.MeshStandardMaterial({ color: 0xe2ad3c, roughness: 0.4, metalness: 0.5, emissive: 0x3a2500 });
   const part = (g, m, x, y, z, to = root) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; to.add(o); return o; };
@@ -64,7 +66,7 @@ export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk,
       if (!talking) return; const dx = hero.position.x - sx, dz = hero.position.z - sz, a = Math.atan2(dx, dz) + 0.62; camera.position.set(sx + Math.sin(a) * 2.2, 1.6, sz + Math.cos(a) * 2.2); camera.lookAt(sx, 1.16, sz);
     },
     update(dt, busy, hidden) {
-      clock += dt; carry(dt, hidden); if (intro > 0 && (intro = (introEnd - performance.now()) / 1000) <= 0) { intro = 0; onTalk(false); act('idle'); } const d = Math.hypot(hero.position.x - sx, hero.position.z - sz); if (d < 70) mixer?.update(dt); if (d < 22 && sound.ctx) sound.ready(s.state === 'new' ? 'ded_start' : s.state === 'done' ? 'ded_after' : done() ? 'ded_finish' : 'ded_search'); root.visible = d < 170;
+      clock += dt; carry(dt, hidden); if (intro > 0 && (intro = (introEnd - performance.now()) / 1000) <= 0) { intro = 0; onTalk(false); act('idle'); } const d = Math.hypot(hero.position.x - sx, hero.position.z - sz); if (d < 70) mixer?.update(dt); if (d < 22 && sound.ctx) sound.ready(s.state === 'new' ? 'ded_start' : s.state === 'done' ? 'ded_after' : done() ? 'ded_finish' : 'ded_search'); root.visible = ring.visible = d < 170;
       const want = d < 7 ? Math.atan2(hero.position.x - sx, hero.position.z - sz) : home, turn = Math.atan2(Math.sin(want - root.rotation.y), Math.cos(want - root.rotation.y)); root.rotation.y += turn * Math.min(1, dt * 3);
       mark.position.y = 2.75 + Math.sin(clock * 3) * 0.07; const hide = busy || talking || intro > 0 || d > 3; if (talkBtn.hidden !== hide) talkBtn.hidden = hide;
       if (s.state === 'on') gifts.forEach((g, i) => { if (!g.visible) return; g.userData.box.position.y = 0.65 + Math.sin(clock * 2.2 + i) * 0.08; g.userData.box.rotation.y = clock * 1.1 + i; if (Math.hypot(hero.position.x - g.position.x, hero.position.z - g.position.z) < 1.35) { s.got.push(i); sound.play('pick', 0.8); if (done()) sound.play('good', 0.6); show(); onChange(); } });

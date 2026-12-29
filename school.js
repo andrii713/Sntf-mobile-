@@ -1,6 +1,7 @@
 // Автошколы по настоящим адресам: ForȘaj (str. Conev, 48 — БАМ) и AvtoKris (bd. Ștefan cel Mare, 1/6 — автовокзал).
 // Районы в игре сдвинуты ближе к центру, поэтому точки пересчитаны тем же сдвигом, что и сами районы.
 import * as T from './lib/three.js';
+import { marker } from './marker.js?v=87';
 
 const SCHOOLS = [
   { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
@@ -129,7 +130,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   const close = () => { box.hidden = true; box.replaceChildren(); onMenu(false); };
   const sheet = (title, buttons) => { box.replaceChildren(); const card = el('div', '', box); el('div', '', card, title); for (const [label, run] of buttons) el('button', '', card, label).addEventListener('click', run); box.hidden = false; onMenu(true); };
   const charge = (k) => { const cost = price(k); if (money() < cost) { close(); say(`Нужно ${cost} лей, а у тебя ${money()}.`); return false; } pay(-cost); save[k]++; onChange(); return true; };
-  const zones = places.map((p) => { const z = beacon(0x35e06a); z.position.set(p[0], 0, p[1]); scene.add(z); return z; }); // зелёный круг: сюда идти
+  const zones = places.map((p) => marker(scene, p[0], p[1], 2)); // круг: сюда идти
 
   function test() {
     if (!charge('t')) return;

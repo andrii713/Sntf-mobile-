@@ -1,7 +1,8 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=86';
+import { marker } from './marker.js?v=87';
+import { copy } from './people.js?v=87';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -102,7 +103,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     drop(); if (leaving) { scene.remove(leaving.man.root); leaving = null; }
     on = false; car.taxi(null); car.restore(home.x, home.z, home.heading); car.health = home.health; home = null; quit.hidden = true; info.hidden = true; say('');
   }
-  let booth = null;
+  let booth = null; for (const b of booths) marker(scene, b.door[0], b.door[1], 1.6);
   btn.addEventListener('click', () => { if (!on && booth && allowed && !allowed()) { say('Нужны права: сдай экзамен в автошколе ForȘaj или AvtoKris.', 6); info.hidden = false; info.textContent = said; return; } if (!on && booth) { begin(booth); btn.hidden = true; } });
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
