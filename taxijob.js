@@ -1,7 +1,7 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=48';
+import { copy } from './people.js?v=49';
 
 const START = 20, PER5 = 1.5, GOAL = 20; // лей за посадку, лей за каждые 5 метров, поездок до Crown Victoria
 const WHO = [
@@ -89,7 +89,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     const to = stop(from.x, from.z, 120, 900); if (!to) return;
     const who = pick(WHO), j = job = { who, from, to, state: 'pickup', man: null, meters: 0, hits: 0, hurt: 0, at: 0, line: false };
     person(who.model).then((man) => { if (job !== j) { scene.remove(man.root); return; } j.man = man; man.root.position.set(from.sx, 0, from.sz); }).catch(console.warn);
-    way = route(nodes, car.position.x, car.position.z, from.x, from.z); beacon.position.set(from.sx, 0, from.sz); beacon.visible = true; say(`Новый заказ: ${who.name}`); sound.play('pick', 0.8);
+    way = route(nodes, car.position.x, car.position.z, from.x, from.z); beacon.position.set(from.sx, 0, from.sz); beacon.visible = true; say(`${who.name} · ${way ? Math.round(way.length) : 0} м`, 5); sound.play('pick', 0.8);
   }
 
   function begin(booth) {
@@ -106,7 +106,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
   function finish() {
-    const j = job, km = Math.min(j.meters, j.limit), fare = Math.round(START + Math.floor(km / 5) * PER5);
+    const j = job, km = Math.min(j.meters, j.limit), fare = Math.round((START + Math.floor(km / 5) * PER5) * 0.85); // минус 15%
     const stars = Math.max(1, 5 - j.hits), tip = j.hits === 0 ? Math.round(fare * 0.15) : j.hits === 1 ? Math.round(fare * 0.05) : 0;
     earn(fare + tip); save.trips++; save.stars += stars; sound.play('good', 0.8); sound.play('doorclose', 0.9);
     say(`${j.who.name}: «${j.who.bye}»  +${fare} лей${tip ? `, чаевые ${tip}` : ''}  ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${save.trips === GOAL ? '  Открыта Crown Victoria!' : ''}`, 7);
@@ -141,10 +141,9 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
       if (job && way && (again -= dt) <= 0) { again = 2; const goal2 = job.state === 'ride' ? job.to : job.from; way = route(nodes, car.position.x, car.position.z, goal2.x, goal2.z); }
     }
     shine.opacity = 0.24 + Math.sin(performance.now() * 0.004) * 0.08;
-    const rating = save.trips ? (save.stars / save.trips).toFixed(1) : '—', d = job ? Math.round(Math.hypot(car.position.x - beacon.position.x, car.position.z - beacon.position.z)) : 0;
-    const line = !driving ? 'Садись в такси' : !job ? 'Ждём заказ…' : job.state === 'ride' ? `Вези: ${job.who.name} · ${d} м` : job.state === 'board' ? 'Пассажир садится…' : `Забери: ${job.who.name} · ${d} м · у метки остановись`;
-    const next = `${line}\n★ ${rating} · поездок ${save.trips}${save.trips < GOAL ? ` из ${GOAL} до Crown Victoria` : ''}${performance.now() < saidUntil && said ? `\n${said}` : ''}`;
-    info.hidden = busy; if (next !== text) info.textContent = text = next;
+    // текст виден, только пока что-то говорится; куда ехать показывает карта
+    const next = performance.now() < saidUntil ? said : '';
+    info.hidden = busy || !next; if (next !== text) info.textContent = text = next;
   }
 
   return {

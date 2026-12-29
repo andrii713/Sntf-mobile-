@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=48';
-import { makePeople } from './people.js?v=48';
-import { makeAnimals } from './animals.js?v=48';
+import { buildSquare } from './square.js?v=49';
+import { makePeople } from './people.js?v=49';
+import { makeAnimals } from './animals.js?v=49';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=22';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=48';
-import { parks } from './fill.js?v=48';
+import { makeTaxi } from './taxijob.js?v=49';
+import { parks } from './fill.js?v=49';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -972,7 +972,7 @@ const taxi = makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside,
 const marks = () => [...quests.marks(), ...taxi.marks()];
 const cityMap = bigMap({ plaza, marks, path: () => taxi.route, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
-  const S = 232, k = 3; // точек на метр
+  const S = 232, k = taxi.route ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше
   map.setTransform(1, 0, 0, 1, 0, 0);
   map.clearRect(0, 0, S, S);
   map.fillStyle = '#15171cd9';
@@ -990,7 +990,7 @@ function drawMap() {
   if (!driving) { map.save(); map.translate(car.position.x * k, car.position.z * k); map.rotate(-car.heading); map.fillStyle = '#e0452f'; map.fillRect(-3, -7, 6, 14); map.restore(); }
   map.fillStyle = '#ffc83d'; // манекен
   map.beginPath(); map.arc(dummy.root.position.x * k, dummy.root.position.z * k, 8, 0, Math.PI * 2); map.fill();
-  const way = taxi.route; if (way) { map.strokeStyle = '#ffd34d'; map.lineWidth = 7; map.lineJoin = 'round'; map.beginPath(); for (const [x, z] of way) map.lineTo(x * k, z * k); map.stroke(); }
+  const way = taxi.route; if (way) { map.strokeStyle = '#ffd34d'; map.lineWidth = 11; map.lineCap = 'round'; map.lineJoin = 'round'; map.beginPath(); for (const [x, z] of way) map.lineTo(x * k, z * k); map.stroke(); }
   for (const m of marks()) { let x = m.x - hero.position.x, z = m.z - hero.position.z; const l = Math.max(Math.abs(x), Math.abs(z)) * k / 100; if (l > 1) { if (!m.name) continue; x /= l; z /= l; } map.fillStyle = m.color; map.strokeStyle = '#fff'; map.lineWidth = 3; map.beginPath(); map.arc((hero.position.x + x) * k, (hero.position.z + z) * k, 9, 0, 7); map.fill(); map.stroke(); }
   map.translate(hero.position.x * k, hero.position.z * k);
   map.rotate(Math.PI - hero.rotation.y);
