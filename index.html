@@ -6,7 +6,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>SNTF Mobile</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="modulepreload" href="game.js?v=68" />
+  <link rel="modulepreload" href="game.js?v=69" />
   <link rel="modulepreload" href="lib/three.js" />
   <link rel="modulepreload" href="square.js?v=68" />
   <link rel="modulepreload" href="square-data.js?v=68" />
@@ -172,7 +172,7 @@
     #steer .glass { width:90px; height:90px; top:0; } #left { left:0; } #right { left:102px; }
     #pedals { right:calc(24px + var(--r)); bottom:calc(20px + var(--b)); width:170px; height:126px; }
     #gas { right:0; bottom:0; width:68px; height:126px; border-radius:24px; } #brake { right:82px; bottom:0; width:88px; height:88px; border-radius:24px; }
-    #horn, #lights { left:calc(232px + var(--l)); width:46px; height:46px; } #horn { bottom:calc(20px + var(--b)); } #lights { bottom:calc(78px + var(--b)); }
+    #horn, #lights { width:46px; height:46px; bottom:calc(106px + var(--b)); } #lights { left:calc(50% - 136px); } #horn { left:calc(50% - 82px); } /* над приборной панелью, не налезают */
     #lights.on { background:linear-gradient(160deg,#ffe08a,#ffb52e); color:#1a1c20; border-color:#fffb; box-shadow:0 0 22px #ffc04daa; }
     #hand { right:calc(126px + var(--r)); bottom:calc(120px + var(--b)); width:48px; height:48px; color:#ff9d96; } #hand.active { color:#c22; }
     #exit { right:calc(22px + var(--r)); top:calc(106px + var(--t)); width:44px; height:44px; transition:opacity .2s; } #exit.wait { opacity:.35; }
@@ -180,7 +180,7 @@
     #dash svg { display:block; } #dash rect { fill:#fff; fill-opacity:.24; } #revs .on { fill:url(#revs-c); fill-opacity:1; } #revs .hot { fill:#ff5a5f; fill-opacity:.5; } #revs .hot.on { fill:#ff5a5f; fill-opacity:1; }
     #fuel .on { fill:#7ff0a4; fill-opacity:1; } #fuelbox.low .on { fill:#ff5a5f; } #fuelbox.low { color:#ff5a5f; animation:low 1s infinite; } @keyframes low { 50% { opacity:.35; } }
     .tell { stroke:#fff; stroke-opacity:.45; } #l-head.on { stroke:#7ff0a4; stroke-opacity:1; } #l-hand.on, #l-engine.on { stroke:#ff5a5f; stroke-opacity:1; } #l-left.on, #l-right.on { stroke:#7ff0a4; stroke-opacity:1; }
-    .small #dash { transform:translateX(-45%) scale(.7); transform-origin:50% 100%; } .small #steer { left:calc(10px + var(--l)); } .small #horn, .small #lights { left:calc(212px + var(--l)); width:40px; height:40px; } .small #pedals { right:calc(10px + var(--r)); } .small #hand { right:calc(112px + var(--r)); }
+    .small #dash { transform:translateX(-45%) scale(.7); transform-origin:50% 100%; } .small #steer { left:calc(10px + var(--l)); } .small #horn, .small #lights { width:40px; height:40px; bottom:calc(80px + var(--b)); } .small #lights { left:calc(50% - 90px); } .small #horn { left:calc(50% - 44px); } .small #pedals { right:calc(10px + var(--r)); } .small #hand { right:calc(112px + var(--r)); }
   </style>
 </head>
 <body>
@@ -256,6 +256,6 @@
       <li>Звуки: Kenney (CC0); Oculus Audio Pack, Meta (CC BY 4.0, сокращены)</li>
       <li>three.js (MIT), supabase-js (MIT), иконки Lucide (ISC)</li></ul></div></div>
   </main>
-  <script type="module" src="game.js?v=68"></script>
+  <script type="module" src="game.js?v=69"></script>
 </body>
 </html>
