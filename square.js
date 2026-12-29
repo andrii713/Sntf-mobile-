@@ -1,12 +1,12 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=39';
-import { buildStation } from './station.js?v=39';
-import S2 from './station-data.js?v=39';
-import { buildDistricts } from './districts.js?v=39';
-import S3 from './districts-data.js?v=39';
-import { buildFill, greens, parks } from './fill.js?v=39';
-import { signSetup, buildSigns } from './signs.js?v=39';
+import D from './square-data.js?v=40';
+import { buildStation } from './station.js?v=40';
+import S2 from './station-data.js?v=40';
+import { buildDistricts } from './districts.js?v=40';
+import S3 from './districts-data.js?v=40';
+import { buildFill, greens, parks } from './fill.js?v=40';
+import { signSetup, buildSigns } from './signs.js?v=40';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1079,7 +1079,7 @@ export function buildSquare(scene) {
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
   return {
     towns, roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
-    places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [960, -635, 'Evimall', 1, '#ffc247'], [-774, 306, '8-й квартал', 1, '#3ddc84'], [-482, -1660, 'БАМ', 1, '#3ddc84'], [-492, -1597, 'ТЦ Bum', 2], [-128, -753, 'Orso', 2, '#ffc247'], [-452, -1209, 'Orso', 2, '#ffc247'], [784, -283, 'Orso', 2, '#ffc247'], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3], ...parks.map(([x, z]) => [x, z, 'Таксопарк', 1, '#ffd21e'])],
+    places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [960, -635, 'Evimall', 1, '#ffc247'], [-774, 306, '8-й квартал', 1, '#3ddc84'], [-482, -1660, 'БАМ', 1, '#3ddc84'], [-492, -1597, 'ТЦ Bum', 2], [-128, -753, 'Orso', 2, '#ffc247'], [-452, -1209, 'Orso', 2, '#ffc247'], [784, -283, 'Orso', 2, '#ffc247'], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3], [740, -716, 'Petrom', 2, '#ffd21e'], [828, -603, 'Rompetrol', 2, '#f08a1c'], ...parks.map(([x, z]) => [x, z, 'Таксопарк', 1, '#ffd21e'])],
     resolve(p) {
       const R = 0.38;
       for (let pass = 0; pass < 2; pass++) for (const s of near(p.x, p.z, R)) {

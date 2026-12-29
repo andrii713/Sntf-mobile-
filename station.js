@@ -1,6 +1,6 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import D from './station-data.js?v=39';
+import D from './station-data.js?v=40';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
@@ -182,8 +182,7 @@ export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, 
     const c = own.crona, ce = front(c, F.nx, F.nz); solid(c, true); rel(c, 0, 6.6, 0xe2d6bf); rel(c, 5.6, 6.7, 0xd9772f); B.flat('roof', c, 6.7, 0xb7babb, 0.2); glass(ce, -ce.len / 2 + 0.6, ce.len / 2 - 0.6, 0.3, 3.4, 0.05, 9, 0xeceeec, 0x44535c); name(ce, 13, -4.4, 4.4, 4.2, 5.5, 0.08);
     const b = own.blue, be = front(b, -1, 0); solid(b, true); rel(b, 0, 5.4, 0xdfe3e6); rel(b, 4.6, 5.6, 0x1e78c2); B.flat('roof', b, 5.6, 0x2a8bd8, 0.2); glass(be, -be.len / 2 + 0.6, be.len / 2 - 0.6, 0.3, 3.8, 0.05, 8, 0xd8dcdc, 0x4a6f8c);
     const m = own.petrom; solid(m, true); rel(m, 0, 4.4, 0xe3e5df); m.forEach((q, i) => { const e = Frame.edge(B, m[(i || m.length) - 1], q); if (e.len > 4) glass(e, -e.len / 2 + 0.4, e.len / 2 - 0.4, 0.6, 3.4, 0.04, Math.round(e.len / 1.6), 0xf0f1ee, 0x4d6470); }); B.flat('roof', m, 5, 0x6fae4d, 0.2); rel(m, 4.4, 5, 0x6fae4d);
-    const fuel = (x, z, a, col, i, t) => { const f = new Frame(B, x, z, Math.cos(a), Math.sin(a)); f.box(-9, 9, 4.8, 5.7, -4.5, 4.5, col); f.box(-8.9, 8.9, 4.7, 4.8, -4.4, 4.4, 0xf2f3f0); name(f, i, -5, 5, 4.85, 5.65, 4.53); { const r = new Frame(B, x, z, -Math.cos(a), -Math.sin(a)); name(r, i, -5, 5, 4.85, 5.65, 4.53); } for (const u of [-6, 6]) { f.box(u - 0.2, u + 0.2, 0, 4.7, -0.2, 0.2, 0xd9dcdc); f.box(u - 2, u + 2, 0, 0.18, -0.7, 0.7, 0xb9b8b2); for (const q of [-1.2, 1.2]) { f.box(u + q - 0.35, u + q + 0.35, 0.18, 1.9, -0.28, 0.28, t); f.box(u + q - 0.26, u + q + 0.26, 1.2, 1.65, -0.3, 0.3, 0x20262b, 'metal'); } solid([f.xz(u - 2, 0.7), f.xz(u + 2, 0.7), f.xz(u + 2, -0.7), f.xz(u - 2, -0.7)]); } tar([f.xz(-13, -9), f.xz(13, -9), f.xz(13, 9), f.xz(-13, 9)].reverse()); shine(f.at(0, 4.6, 0)); };
-    fuel(...R(-32, 56), 0.1, 0xffd21e, 10, 0x1c3f94); fuel(...R(54, 165), 0.068, 0xf08a1c, 11, 0xe0e2e2); { const f = new Frame(B, ...R(80, 164), 0, 1); f.box(-7, 7, 0, 3.8, -4, 0, 0xe6e7e4); glass(f, -6.4, 6.4, 0.4, 3, 0.04, 8, 0x33383c, 0x4b5b63); const q = new Frame(B, ...R(84, 164), 0, -1); glass(q, -6.4, 6.4, 0.4, 3, 0.04, 8, 0x33383c, 0x4b5b63); f.box(-7.2, 7.2, 3.8, 4.2, -4.2, 0.2, 0xf08a1c); solid([f.xz(-7, 0), f.xz(7, 0), f.xz(7, -4), f.xz(-7, -4)], true); } }
+  }
   // где дорога кончается: красно-белое ограждение
   for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 4, z + uz * 4, -uz, ux), L = w / 2 + 2.5; for (let u = -L; u < L - 0.1; u += 2.2) { const e = Math.min(L, u + 2.1); f.prism([[u, 0], [e, 0], [e, 0.3], [u, 0.3]], -0.32, 0.32, 0xb9b7b0); for (let k = 0, q = u; q < e - 0.05; k++, q += 0.42) f.box(q, Math.min(e, q + 0.42), 0.3, 0.95, -0.14, 0.14, k % 2 ? 0xf0efea : 0xc4262e); } solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
   B.build(scene);

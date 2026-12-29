@@ -1,8 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=39';
-import { makePeople } from './people.js?v=39';
-import { makeAnimals } from './animals.js?v=39';
+import { buildSquare } from './square.js?v=40';
+import { makePeople } from './people.js?v=40';
+import { makeAnimals } from './animals.js?v=40';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';

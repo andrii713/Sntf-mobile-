@@ -1,8 +1,10 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import DATA from './fill-data.js?v=39';
+import { serviceSetup, buildService } from './service.js?v=40';
+import DATA from './fill-data.js?v=40';
 
-export function buildFill(scene, { Builder, Frame, M, solid, post, shine }) {
+export function buildFill(scene, kit) {
+  const { Builder, Frame, M, solid, post, shine } = kit;
   const group = new T.Group(); scene.add(group);
   const land = new Builder(M, (x, z) => 'f' + Math.floor(x / 500) + '_' + Math.floor(z / 500)), B = new Builder(M, (x, z) => 't' + Math.floor(x / 160) + '_' + Math.floor(z / 160));
   for (let i = 0; i < DATA.grass.length; i += 4) { const [a, b, c, d] = DATA.grass.slice(i, i + 4); land.flat('grass', [[a, b], [c, b], [c, d], [a, d]], 0, 0xffffff, 0.35); }
@@ -18,25 +20,7 @@ export function buildFill(scene, { Builder, Frame, M, solid, post, shine }) {
     solid(box4(f, -2.1, 2.1, -0.86, 0.86)); };
   const lamp = (f, u, w) => { f.round(u, w, 0, 6.4, 0.11, 0.07, 0x9aa1a5, 6, 'metal'); f.box(u - 0.4, u + 0.4, 6.4, 6.52, w - 0.16, w + 0.16, 0xe6e8e4); post(...f.xz(u, w), 0.15); shine(f.at(u, 6.3, w)); };
 
-  // ---------- Таксопарки ----------
-  for (const [x, z, rx, rz, L, W] of DATA.taxi) { const f = new Frame(B, x, z, rx, rz), yellow = 0xf6c21a, G = 4.5;
-    B.flat('tar', box4(f, -L, L, -W, W), 0.004, 0xe8e6e0, 0.2); B.flat('tar', box4(f, -G + 0.5, G - 0.5, W, W + 6), 0.004, 0xe8e6e0, 0.2);
-    const fence = (g, a, b, w) => { g.box(a, b, 0, 0.35, w - 0.12, w + 0.12, 0xb3b0a8); for (const y of [0.5, 1.15, 1.8]) g.box(a, b, y, y + 0.06, w - 0.03, w + 0.03, yellow, 'metal'); const n = Math.ceil((b - a) / 2.6); for (let k = 0; k <= n; k++) { const u = a + (b - a) * k / n; g.box(u - 0.05, u + 0.05, 0.3, 2.05, w - 0.05, w + 0.05, 0x2b2e33, 'metal'); } const m = Math.floor((b - a) / 0.44); for (let k = 1; k < m; k++) { const u = a + (b - a) * k / m; g.box(u - 0.015, u + 0.015, 0.5, 1.86, w - 0.015, w + 0.015, 0x4a4e54, 'metal'); } solid(box4(g, a, b, w - 0.15, w + 0.15)); };
-    fence(f, -L, -G, W); fence(f, G, L, W); fence(f, -L, L, -W); const side = new Frame(B, x, z, f.nx, f.nz); fence(side, -W, W, -L); fence(side, -W, W, L);
-    // ворота: столбы, жёлтая балка с вывеской, поднятый шлагбаум
-    for (const u of [-G, G]) { f.box(u - 0.25, u + 0.25, 0, 5, W - 0.25, W + 0.25, 0x2b2e33); solid(box4(f, u - 0.25, u + 0.25, W - 0.25, W + 0.25)); }
-    f.box(-G - 0.4, G + 0.4, 5, 6.3, W - 0.3, W + 0.3, yellow); for (let k = 0, u = -G - 0.4; u < G + 0.3; u += 0.35, k++) for (const r of [0, 1]) if ((k + r) % 2) f.box(u, Math.min(G + 0.4, u + 0.35), 4.65 + r * 0.17, 4.82 + r * 0.17, W - 0.3, W + 0.3, 0x15161a);
-    const back = new Frame(B, x, z, -rx, -rz); word(f, 6, -3, 3, 5.05, 6.25, W + 0.33); word(back, 6, -3, 3, 5.05, 6.25, -W + 0.33);
-    for (let k = 0; k < 9; k++) f.box(G - 0.62, G - 0.5, 1 + k * 0.42, 1.42 + k * 0.42, W - 0.5, W - 0.4, k % 2 ? 0xffffff : 0xc4262e);
-    // диспетчерская у ворот
-    { const a = G + 2, b = G + 9, w0 = W - 6.5, w1 = W - 2; f.box(a, b, 0, 3.1, w0, w1, 0xe9e5d8); f.box(a - 0.3, b + 0.3, 3.1, 3.4, w0 - 0.3, w1 + 0.3, 0x2b2e33); f.box(a - 0.01, b + 0.01, 0, 0.5, w0 - 0.02, w1 + 0.02, yellow); const q = new Frame(B, ...f.xz(a, (w0 + w1) / 2), f.nx, f.nz); // стена к проезду
-      q.box(-1.9, 0.3, 1, 2.3, 0, 0.05, 0x4b6470, 'metal'); for (const u of [-1.95, -0.8, 0.3]) q.box(u - 0.04, u + 0.04, 0.95, 2.35, 0.05, 0.1, 0xf4f4f0); q.box(0.8, 1.8, 0.1, 2.3, 0, 0.06, 0x6b4a34); f.box(a + 0.8, b - 0.8, 1, 2.3, w1, w1 + 0.05, 0x4b6470, 'metal'); f.box(a + 0.8, b - 0.8, 1, 2.3, w0 - 0.05, w0, 0x4b6470, 'metal');
-      f.box(a + 1, b - 1, 3.4, 4.5, w1 - 0.5, w1 - 0.3, yellow); word(f, 6, a + 1.1, b - 1.1, 3.45, 4.45, w1 - 0.27); solid(box4(f, a, b, w0, w1), true); shine(f.at(a - 0.4, 3, (w0 + w1) / 2)); }
-    // места и машины вдоль задней стороны и слева от ворот
-    const slots = []; for (let u = -L + 2.2; u <= L - 2; u += 3) slots.push([u, -W + 3.4, 1]); for (let u = -L + 2.2; u <= -G - 4; u += 3) slots.push([u, W - 3.4, -1]);
-    slots.forEach(([u, w, s], i) => { B.flat('paint', box4(f, u - 1.56, u - 1.44, w - 2.6, w + 2.6), 0.012, 0xffffff); if ([1, 2, 4, 5, 8, 11, 12, 14, 17, 19, 20, 23].includes(i % 25)) car(...f.xz(u, w), f.nx * s, f.nz * s, i % 5 === 4 ? 0xf0f0ec : yellow, true); });
-    for (const u of [-L + 1, 0, L - 1]) lamp(f, u, -W + 0.6); lamp(f, -L + 1, W - 0.7); lamp(f, L - 1, W - 0.7);
-  }
+  serviceSetup(kit); buildService(kit, B, DATA.taxi); // заправки и таксопарки
 
   // ---------- Частные дома ----------
   for (const [x, z, rx, rz, n] of DATA.houses) { const f = new Frame(B, x, z, rx, rz), wall = [0xe4dcc9, 0xd9ccb4, 0xc9d3cf, 0xe6d3b0, 0xd8c3bd][n % 5], roof = [0x8d4a38, 0x7b5a48, 0x6d7478, 0x9a5a3c][n % 4], trim = [0x3f6f9e, 0x5b7f4a, 0xf0efe8, 0x7a4a2c][(n >> 3) % 4], S = 4.3, w0 = -6, w1 = 2;
