@@ -1,15 +1,15 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=55';
-import { makePeople } from './people.js?v=55';
-import { makeAnimals } from './animals.js?v=55';
+import { buildSquare } from './square.js?v=56';
+import { makePeople } from './people.js?v=56';
+import { makeAnimals } from './animals.js?v=56';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=26';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=25';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi } from './taxijob.js?v=55';
-import { parks } from './fill.js?v=55';
+import { makeTaxi } from './taxijob.js?v=56';
+import { parks } from './fill.js?v=56';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1155,6 +1155,7 @@ renderer.setAnimationLoop((now) => {
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
+  { const far = scene.fog.far + 20; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); } } // всё, что дальше тумана, не рисуется
   for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : t.near ?? 125); // далёкие куски районов не рисуются, украшения дворов пропадают раньше
   plaza.trees(camera, eye.x, eye.z);
   if (cityMap.open) return; // под картой город не рисуется
