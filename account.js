@@ -13,11 +13,11 @@ export function startAccount(game) { // game: get() — что сохранит�
   let waiting = false; try { waiting = Boolean(localStorage.getItem('sntf-mobile-auth')) || new URLSearchParams(location.search).has('code'); } catch { /* память закрыта */ } // уже входил: кнопки не мелькают
   const me = $('#me'), hello = () => {
     const known = Boolean(user && nick); me.hidden = !known; if (known) { $('#hello').textContent = nick; $('#face').textContent = [...nick][0].toUpperCase(); }
-    play.textContent = waiting ? 'Вхожу…' : 'Играть'; play.disabled = waiting;
+    play.lastElementChild.textContent = waiting ? 'Вхожу…' : 'Играть'; play.disabled = waiting;
   };
   const show = () => {
     who.textContent = user ? nick || 'без ника' : 'гость'; hello();
-    for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; play.hidden = !form.hidden; start.classList.toggle('naming', !form.hidden);
+    for (const b of google) b.hidden = Boolean(user) || waiting || !canGoogle; out.hidden = del.hidden = !user; form.hidden = !user || Boolean(nick) || waiting; play.hidden = !form.hidden;
   };
   const save = async (now) => {
     if (!playing) return; const s = game.get(); if (!s) return; const text = JSON.stringify(s);
@@ -29,7 +29,7 @@ export function startAccount(game) { // game: get() — что сохранит�
     if (error) { user = null; say('Нет связи с сохранением. Можно играть гостем.'); show(); return; }
     const mine = store.get();
     if (data) { nick = data.nick; const newer = mine.uid === user.id && mine.at > Date.parse(data.updated_at) + 2000; const s = newer ? mine.s : data.save; if (s && s.v) game.set(s); say(`С возвращением! На счету ${(s?.money ?? 1250).toLocaleString('ru-RU')} лей`); }
-    else say('Ник потом увидят другие игроки');
+    else say('Придумай ник, его увидят другие игроки');
     show();
   };
   form.addEventListener('submit', async (e) => {

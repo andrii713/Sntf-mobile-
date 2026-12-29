@@ -982,19 +982,12 @@ startAccount({
   }
 });
 
-// Меню: камера медленно летит по известным местам города. Точка: откуда, куда смотреть, сдвиг за 9 секунд
-const TOUR = [[[16, 3, -36], [-14, 7.5, -70], [10, 1, -6]], [[-196.1, 2.6, -115.2], [-190, 4.2, -93], [12, .6, -8]], [[150, 4.6, -352], [181, 7, -318], [15, .8, -5]], [[-262, 2.7, -147], [-222, 3.4, -170], [9, .5, -6]]];
-let inMenu = true, tourTime = 0; const shadeEl = document.querySelector('#shade'), aim = new THREE.Vector3();
-function tour(dt) {
-  tourTime += dt; const n = Math.floor(tourTime / 9) % TOUR.length, t = tourTime % 9, [from, to, move] = TOUR[n], k = t / 9 - 0.5;
-  if (!shadeEl.style.zIndex) shadeEl.classList.toggle('on', t > 8.2 || tourTime < 0.05);
-  camera.position.set(from[0] + move[0] * k, from[1] + move[1] * k, from[2] + move[2] * k); aim.set(to[0] + move[0] * k * 0.35, to[1], to[2] + move[2] * k * 0.35); camera.lookAt(aim);
-}
-
+let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
+  if (inMenu && ++warm > 30) return;
   // Короткая заминка в момент попадания делает удар весомее
   const slow = hitStop > 0 ? 0.08 : slowMo > 0 ? 0.3 : 1;
   if (hitStop <= 0) slowMo = Math.max(0, slowMo - dt);
@@ -1006,8 +999,7 @@ renderer.setAnimationLoop((now) => {
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, hero.position, dummy.root.position, car);
   drawFoeBar();
-  if (inMenu) tour(dt);
-  if (inMenu) plaza.trees(camera, camera.position.x, camera.position.z); else plaza.trees(camera, hero.position.x, hero.position.z);
+  plaza.trees(camera, hero.position.x, hero.position.z);
   renderer.render(scene, camera);
   drawMap();
 });
