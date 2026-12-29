@@ -3,7 +3,7 @@ import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js';
 import { makePeople } from './people.js';
 import { makeCar, carSound } from './car.js';
-import { startAccount } from './account.js';
+import { startAccount } from './account.js?v=17';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
