@@ -1,7 +1,7 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import { serviceSetup, buildService } from './service.js?v=40';
-import DATA from './fill-data.js?v=40';
+import { serviceSetup, buildService } from './service.js?v=41';
+import DATA from './fill-data.js?v=41';
 
 export function buildFill(scene, kit) {
   const { Builder, Frame, M, solid, post, shine } = kit;
@@ -20,7 +20,7 @@ export function buildFill(scene, kit) {
     solid(box4(f, -2.1, 2.1, -0.86, 0.86)); };
   const lamp = (f, u, w) => { f.round(u, w, 0, 6.4, 0.11, 0.07, 0x9aa1a5, 6, 'metal'); f.box(u - 0.4, u + 0.4, 6.4, 6.52, w - 0.16, w + 0.16, 0xe6e8e4); post(...f.xz(u, w), 0.15); shine(f.at(u, 6.3, w)); };
 
-  serviceSetup(kit); buildService(kit, B, DATA.taxi); // заправки и таксопарки
+  serviceSetup(kit); buildService(kit, B, DATA.taxi, DATA.gas); // заправки и таксопарки
 
   // ---------- Частные дома ----------
   for (const [x, z, rx, rz, n] of DATA.houses) { const f = new Frame(B, x, z, rx, rz), wall = [0xe4dcc9, 0xd9ccb4, 0xc9d3cf, 0xe6d3b0, 0xd8c3bd][n % 5], roof = [0x8d4a38, 0x7b5a48, 0x6d7478, 0x9a5a3c][n % 4], trim = [0x3f6f9e, 0x5b7f4a, 0xf0efe8, 0x7a4a2c][(n >> 3) % 4], S = 4.3, w0 = -6, w1 = 2;
@@ -45,4 +45,4 @@ export function buildFill(scene, kit) {
   B.build(group);
   return group.children.map((m) => { m.geometry.computeBoundingSphere(); const q = m.geometry.boundingSphere; return { m, x: q.center.x, z: q.center.z, r: q.radius }; });
 }
-export const greens = DATA.trees, parks = DATA.taxi;
+export const greens = DATA.trees, parks = DATA.taxi, gas = DATA.gas;
