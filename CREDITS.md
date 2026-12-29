@@ -26,3 +26,4 @@
 - Dogs (`models/animals/dog1.glb`, `dog2.glb`): Husky and Shiba Inu from Ultimate Animated Animals by Quaternius (https://quaternius.com), CC0, smoothed, one material.
 - Pigeon (`models/animals/pigeon.glb`): "low poly 3d pigeon model" by mujtaba-io (https://opengameart.org/content/low-poly-3d-pigeon-model-rigged-animated-untextured), CC0; coloured, folded wings added.
 - Sounds `bark*`: "Dog Barking (Mono)" by haeldb (https://opengameart.org/content/dog-barking-mono), CC0, cut into single barks. `wings*`: made from "bird_flap" of "Flap Splat Poo - Yo Frankie!" (https://opengameart.org/content/flap-splat-poo-yo-frankie), Blender Foundation, submitted by lamoot, CC BY 3.0, layered into a flock.
+- Bus station district map: © OpenStreetMap contributors, ODbL 1.0 (road from the centre shortened). The mosaic on the bus station wall is an original drawing, not a copy of the real one.

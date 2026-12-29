@@ -1,8 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=24';
-import { makePeople } from './people.js?v=28';
-import { makeAnimals } from './animals.js?v=29';
+import { buildSquare } from './square.js?v=30';
+import { makePeople } from './people.js?v=30';
+import { makeAnimals } from './animals.js?v=30';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
@@ -16,9 +16,13 @@ const JUMP_SPEED = 4.2;
 const GRAVITY = 12;
 // Где можно ходить: площадь и отдельно площадь у примэрии и парк. Прямоугольники: запад, восток, север, юг
 const ZONES = [[-300, 214, -214, 214], [70, 330, -430, -190], [200, 420, -345, -92]];
-const EDGE = [[-300, -214], [70, -214], [70, -430], [330, -430], [330, -345], [420, -345], [420, -92], [214, -92], [214, 214], [-300, 214]];
+const EDGE = [[729.0, -686.2], [729.0, -295.0], [952.0, -295.0], [952.0, -775.0], [867.3, -775.0], [922.9, -810.7], [784.0, -1027.0], [413.8, -789.2], [523.0, -619.2], [229.1, -430.0], [70.0, -430.0], [70.0, -214.0], [-300.0, -214.0], [-300.0, 214.0], [214.0, 214.0], [214.0, -92.0], [420.0, -92.0], [420.0, -345.0], [330.0, -345.0], [330.0, -430.0], [276.6, -430.0], [537.0, -597.3], [552.7, -572.9]]; // граница на карте
+const WAY = [[236, -419, 251, -429], [251, -429, 306.4, -464.6], [306.4, -464.6, 370, -505.5], [370, -505.5, 530.0, -608.3], [530.0, -608.3, 606.8, -655.2], [606.8, -655.2, 728, -750]]; // дорога к автовокзалу: отрезки, по 12.5 м в стороны
+const LAND = [[774, -765, 0.8414, -0.5404, [-290, 150, -215, 42]], [774, -765, 1, 0, [-45, 178, -10, 470]]]; // повёрнутые прямоугольники района: u0, u1, w0, w1
 function keepInside(p) {
   let best = 1e9, x = p.x, z = p.z;
+  for (const [ax, az, bx, bz] of WAY) { const ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((p.x - ax) * ex + (p.z - az) * ez) / (ex * ex + ez * ez))), qx = ax + ex * t, qz = az + ez * t, l = Math.hypot(p.x - qx, p.z - qz), d = Math.max(0, l - 12.5); if (d < best) { best = d; const k = l > 12.5 ? 12.5 / l : 1; x = qx + (p.x - qx) * k; z = qz + (p.z - qz) * k; } }
+  for (const [ox, oz, rx, rz, [u0, u1, w0, w1]] of LAND) { const u = (p.x - ox) * rx + (p.z - oz) * rz, w = -(p.x - ox) * rz + (p.z - oz) * rx, a = Math.min(u1, Math.max(u0, u)), b = Math.min(w1, Math.max(w0, w)), d = Math.hypot(a - u, b - w); if (d < best) { best = d; x = ox + rx * a - rz * b; z = oz + rz * a + rx * b; } }
   for (const [w, e, n, s] of ZONES) {
     const cx = Math.min(e, Math.max(w, p.x)), cz = Math.min(s, Math.max(n, p.z)), d = Math.hypot(cx - p.x, cz - p.z);
     if (d < best) { best = d; x = cx; z = cz; }
