@@ -1,18 +1,19 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=89';
-import { buildSquare } from './square.js?v=89';
-import { makePeople } from './people.js?v=89';
-import { makeAnimals } from './animals.js?v=89';
+import FENCE from './fence-data.js?v=90';
+import { buildSquare } from './square.js?v=90';
+import { makePeople } from './people.js?v=90';
+import { makeAnimals } from './animals.js?v=90';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=89';
+import { buildSchools, makeSchool } from './school.js?v=90';
 import { bigMap } from './map.js?v=28';
-import { makeSnow } from './snow.js?v=89';
-import { makeQuests } from './quest.js?v=89';
+import { makeGas } from './gas.js?v=90';
+import { makeSnow } from './snow.js?v=90';
+import { makeQuests } from './quest.js?v=90';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=89';
-import { parks } from './fill.js?v=89';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=90';
+import { parks } from './fill.js?v=90';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -53,7 +54,7 @@ const TIRED_CLIP_SPEED = 0.6;
 const canvas = document.querySelector('#scene');
 const loading = document.querySelector('#loading');
 // Каждая модель отмечается здесь, когда она скачана и поставлена в игру
-const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load = function (url, ok, progress, bad) { models.push(new Promise((end) => load.call(this, url, (g) => { try { ok(g); } finally { end(); } }, progress, (e) => { bad?.(e); end(); }))); }; }
+const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load = function (url, ok, progress, bad) { if (/models\/(people|animals|boxer)/.test(url)) return load.call(this, url, ok, progress, bad); models.push(new Promise((end) => load.call(this, url, (g) => { try { ok(g); } finally { end(); } }, progress, (e) => { bad?.(e); end(); }))); }; }
 { const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -986,23 +987,24 @@ function way() {
   if (performance.now() - pin.t > 2000) { pin.t = performance.now(); pin.way = pinPath(); }
   return pin.way;
 }
-const marks = () => [...quests.marks(), ...snow.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
+const marks = () => [...quests.marks(), ...snow.marks(), ...gas.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
 const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // автошколы на домах и на карте
 let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 onExam = () => school.on;
+const gas = makeGas({ car, sound, money: () => money, pay: earn, onChange() { account.save(); } });
 // Одна кнопка на все действия: говорить, взять снегоуборщик, такси, автошкола, сесть в машину. Свои кнопки скрыты, но решают, что сейчас можно
 const useButton = document.createElement('button'), useText = document.createElement('span'); useButton.id = 'use'; useButton.className = 'hud'; useButton.hidden = true;
 useButton.innerHTML = '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
 useButton.append(useText); document.querySelector('#taxiinfo').parentElement.append(useButton);
-{ const style = document.createElement('style'); style.textContent = `#talk,#snowbtn,#schoolbtn,#taxibtn,#ride{visibility:hidden!important;pointer-events:none!important}
+{ const style = document.createElement('style'); style.textContent = `#talk,#snowbtn,#schoolbtn,#taxibtn,#gasbtn,#ride{visibility:hidden!important;pointer-events:none!important}
   #use{position:absolute;right:calc(52px + var(--r));bottom:calc(128px + var(--b));z-index:47;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;color:#fff;background:linear-gradient(#8f1130,#4b0517);border:1px solid #ffffff70}
   #use span{position:absolute;right:72px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:10px;background:#141216b3;font:600 13px Inter,Roboto,sans-serif;pointer-events:none}
   .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
 let useTarget = null;
 function updateUse() {
-  useTarget = ['#talk', '#snowbtn', '#schoolbtn', '#taxibtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
+  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
   useButton.hidden = !useTarget; if (!useTarget) return;
   const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
 }
@@ -1052,11 +1054,11 @@ const account = startAccount({
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get() };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get(), fuel: n(car.fuel) };
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow);
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1199,6 +1201,7 @@ renderer.setAnimationLoop((now) => {
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
   snow.update(dt, driving || Boolean(pick) || heroDown.active);
+  gas.update(Boolean(pick) || school.on);
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
   { const far = scene.fog.far + 20; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); } } // всё, что дальше тумана, не рисуется

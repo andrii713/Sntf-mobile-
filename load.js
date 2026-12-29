@@ -7,8 +7,8 @@
   let now = 0; window.loadShow = (k) => { now = Math.max(now, Math.min(1, k)); bar.style.transform = `translateX(${now * 100 - 100}%)`; text.textContent = Math.floor(now * 100) + '%'; };
   let mine = ''; try { mine = JSON.parse(localStorage.getItem('sntf-save'))?.s?.person || ''; } catch { /* память закрыта */ }
   // Новому игроку нужны все герои, потому что он будет выбирать, остальным только свой
-  const list = [...FILES, ...HEROES.filter(([u]) => !mine && !u.includes('/sntf.') || mine && u.includes(`/${mine}.glb`))], total = list.reduce((s, f) => s + f[1], 0), done = new Map(), store = new Map();
-  const show = () => { let s = 0; for (const v of done.values()) s += v; loadShow(0.9 * Math.min(1, s / total)); };
+  const list = [...FILES, ...HEROES.filter(([u]) => !mine && !u.includes('/sntf.') || mine && u.includes(`/${mine}.glb`))], later = ([u]) => /^(models\/(people|animals|boxer)|sounds\/)/.test(u) || mine && u.startsWith('models/santa'), total = list.filter((f) => !later(f)).reduce((s, f) => s + f[1], 0), done = new Map(), store = new Map();
+  const show = () => { let s = 0; for (const [u, v] of done) if (!later([u])) s += v; loadShow(0.9 * Math.min(1, s / total)); };
   const room = (async () => { try { return await caches.open(ROOM); } catch { return null; } })();
   let waiting = [];
   const again = () => { const w = waiting; waiting = []; words.firstChild.data = normal; text.hidden = false; box.style.pointerEvents = ''; for (const go of w) go(); };
@@ -29,8 +29,10 @@
     for (let k = 0; !b; k++) { try { b = await take(url); try { c?.put(full(url), new Response(b.slice(0))).catch(() => {}); } catch { /* нет места */ } } catch (e) { console.warn(e); done.set(url, 0); if (k % 3 === 2) await stuck(); else await new Promise((ok) => setTimeout(ok, 700 * (k % 3 + 1))); } }
     done.set(url, size); show(); return b;
   }
-  const queue = list.map((f) => { let ok; store.set(full(f[0]), new Promise((q) => { ok = q; })); return async () => ok(await bring(f)); });
-  window.gameFiles = Promise.all(Array.from({ length: 6 }, async () => { while (queue.length) await queue.shift()(); }));
+  const job = (f) => { let ok; store.set(full(f[0]), new Promise((q) => { ok = q; })); return async () => ok(await bring(f)); };
+  const first = list.filter((f) => !later(f)).map(job), rest = list.filter(later).map(job);
+  const run = (queue, n) => Promise.all(Array.from({ length: n }, async () => { while (queue.length) await queue.shift()(); }));
+  window.gameFiles = run(first, 6); gameFiles.then(() => run(rest, 3));
   // Игра просит файл как обычно, а получает уже скачанный
   window.fetch = async (what, opt) => {
     const url = typeof what === 'string' ? full(what) : what?.url; if (!url || (opt?.method || what?.method || 'GET') !== 'GET') return real(what, opt);

@@ -1,7 +1,7 @@
 // Автошколы по настоящим адресам: ForȘaj (str. Conev, 48 — БАМ) и AvtoKris (bd. Ștefan cel Mare, 1/6 — автовокзал).
 // Районы в игре сдвинуты ближе к центру, поэтому точки пересчитаны тем же сдвигом, что и сами районы.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=89';
+import { marker } from './marker.js?v=90';
 
 const SCHOOLS = [
   { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
@@ -175,7 +175,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
     const school = chosen; if (!school) return;
     const S = SCHOOLS.find((q) => q.name === school.name), city = save.ground;
     if (!charge('p')) return;
-    const home = { x: car.position.x, z: car.position.z, heading: car.heading, health: car.health };
+    const home = { x: car.position.x, z: car.position.z, heading: car.heading, health: car.health, fuel: car.fuel };
     exam = { ...ground(S), home, step: 0, mistakes: 0, gate: 0, back: 0, stage: 'ground', mark: beacon(0x35e06a) }; scene.add(exam.mark);
     car.restore(...exam.at(-14, 4), exam.h); car.health = 1; car.learner(true); car.fuel = 30;
     const [x, z] = exam.at(-11.6, 4); hero.position.set(x, 0, z); quit.hidden = false;
@@ -276,7 +276,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
       const open = !licensed() || again;
       zones.forEach((z) => { z.visible = open && !exam; });
       const show = Boolean(door) && open && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `▶ Начать автошколу ${door.name}`;
-      if (pending && !car.driven) { car.restore(pending.x, pending.z, pending.heading); car.health = pending.health; pending = null; }
+      if (pending && !car.driven) { car.restore(pending.x, pending.z, pending.heading); car.health = pending.health; car.fuel = pending.fuel ?? car.fuel; pending = null; }
       if (exam && car.driven && !busy) { if (exam.stage === 'ground') runGround(); else if (exam.stage === 'city') runCity(dt); }
       const step = exam?.stage === 'ground' ? exam.course.steps[exam.step] : null, next = performance.now() < until ? said : step ? `${exam.step + 1}/${exam.course.steps.length} ${step.text}` : '';
       info.hidden = busy || !next; if (next !== text) info.textContent = text = next;
