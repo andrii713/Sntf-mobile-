@@ -1,8 +1,8 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js';
-import { buildStation } from './station.js?v=30';
-import S2 from './station-data.js?v=30';
+import D from './square-data.js?v=31';
+import { buildStation } from './station.js?v=31';
+import S2 from './station-data.js?v=31';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; i.src = `textures/${name}.webp?v=1`; });
@@ -1072,7 +1072,7 @@ export function buildSquare(scene) {
   // ---------- Для игры: стены, камера, мини-карта ----------
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
   return {
-    solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
+    roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
     places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3]],
     resolve(p) {
       const R = 0.38;

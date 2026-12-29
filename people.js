@@ -2,7 +2,7 @@
 // Живут только рядом с героем: ушедшие далеко появляются в другом месте, где их не видно.
 import * as T from './lib/three.js';
 import WAY from './walk-data.js';
-import S2 from './station-data.js?v=30';
+import S2 from './station-data.js?v=31';
 
 const WHO = ['female04', 'male03', 'female15', 'male07', 'female07', 'male13', 'female09', 'male02', 'female14', 'male11', 'female12', 'male14'];
 const COUNT = 20, NEAR = 10, FAR = 64; // сколько людей; ближе NEAR не появляются; дальше FAR уходят

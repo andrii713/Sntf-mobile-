@@ -1,7 +1,7 @@
 // Аккаунт и сохранение. Гость хранится в телефоне, после входа через Google — в отдельной базе игры (Supabase).
 // Ключ ниже открытый по назначению: доступ к строкам ограничен правилами базы, каждый видит только себя.
 const URL_ = 'https://crjyyrctyjfvmrgvqkpg.supabase.co', KEY = 'sb_publishable_oVyz2bHdgvWrOXF4qJC_Ww_3loj64dZ';
-const LOCAL = 'sntf-save', EVERY = 25000;
+const LOCAL = 'sntf-save', EVERY = 10000;
 const $ = (s) => document.querySelector(s);
 const store = { get() { try { return JSON.parse(localStorage.getItem(LOCAL)) || {}; } catch { return {}; } }, set(v) { try { localStorage.setItem(LOCAL, JSON.stringify(v)); } catch { /* память закрыта */ } } };
 const inApp = /TikTok|musical_ly|Bytedance|trill|Instagram|FBAN|FBAV|Telegram|; wv\)/i.test(navigator.userAgent); // Google не пускает из встроенных браузеров
@@ -101,7 +101,7 @@ export function startAccount(game) { // game: get() — что сохранит�
     playing = false; const { error } = await sb.rpc('delete_my_account'); if (error) { playing = true; say('Не получилось удалить'); return; } await sb.auth.signOut({ scope: 'local' }); store.set({}); location.reload();
   });
   { const mine = store.get(); if (!mine.uid && mine.s?.v) game.set(mine.s); }
-  show(); setInterval(save, EVERY); document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
+  show(); setInterval(save, EVERY); setInterval(() => { if (!playing) return; const s = game.get(); if (s) store.set({ uid: user?.id ?? null, at: Date.now(), s }); }, 2000); addEventListener('pagehide', () => save(true)); document.addEventListener('visibilitychange', () => { if (document.hidden) save(true); });
   (async () => { try {
     const m = await import('./lib/supabase.js');
     sb = m.createClient(URL_, KEY, { auth: { flowType: 'pkce', storageKey: 'sntf-mobile-auth' }, global: { fetch: (u, o) => fetch(u, { ...o, keepalive: o?.method === 'PATCH' }) } });

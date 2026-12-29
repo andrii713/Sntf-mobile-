@@ -1,13 +1,13 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=30';
-import { makePeople } from './people.js?v=30';
-import { makeAnimals } from './animals.js?v=30';
+import { buildSquare } from './square.js?v=31';
+import { makePeople } from './people.js?v=31';
+import { makeAnimals } from './animals.js?v=31';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=20';
-import { startAccount } from './account.js?v=26';
+import { startAccount } from './account.js?v=31';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -16,17 +16,17 @@ const JUMP_SPEED = 4.2;
 const GRAVITY = 12;
 // Где можно ходить: площадь и отдельно площадь у примэрии и парк. Прямоугольники: запад, восток, север, юг
 const ZONES = [[-300, 214, -214, 214], [70, 330, -430, -190], [200, 420, -345, -92]];
-const EDGE = [[729.0, -686.2], [729.0, -295.0], [952.0, -295.0], [952.0, -775.0], [867.3, -775.0], [922.9, -810.7], [784.0, -1027.0], [413.8, -789.2], [523.0, -619.2], [229.1, -430.0], [70.0, -430.0], [70.0, -214.0], [-300.0, -214.0], [-300.0, 214.0], [214.0, 214.0], [214.0, -92.0], [420.0, -92.0], [420.0, -345.0], [330.0, -345.0], [330.0, -430.0], [276.6, -430.0], [537.0, -597.3], [552.7, -572.9]]; // граница на карте
+const EDGE = [[217,-529],[249,-578],[314,-657],[316,-665],[310,-673],[303,-674],[296,-670],[253,-620],[228,-587],[226,-599],[188,-645],[179,-651],[170,-652],[160,-651],[148,-644],[145,-637],[149,-630],[156,-628],[167,-632],[172,-632],[208,-589],[180,-538],[178,-530],[179,-517],[132,-469],[54,-532],[-31,-629],[-38,-632],[-44,-630],[-50,-623],[-48,-614],[37,-516],[124,-447],[131,-432],[129,-430],[70,-430],[70,-402],[-7,-363],[-66,-328],[-95,-316],[-160,-303],[-253,-277],[-267,-271],[-275,-264],[-277,-259],[-277,-254],[-275,-249],[-270,-246],[-264,-245],[-255,-252],[-245,-255],[-154,-281],[-123,-288],[-81,-219],[-88,-214],[-300,-214],[-300,-69],[-318,-57],[-323,-46],[-321,-39],[-315,-34],[-307,-32],[-300,-34],[-300,214],[-67,214],[-78,232],[-80,239],[-80,247],[-67,262],[-50,272],[-81,383],[-79,391],[-73,396],[-66,395],[-60,389],[-9,214],[6,214],[3,229],[1,278],[5,286],[13,289],[20,287],[24,280],[26,231],[29,214],[110,214],[142,364],[147,370],[155,371],[163,366],[164,359],[133,214],[214,214],[214,156],[276,146],[380,135],[389,130],[390,125],[389,118],[384,114],[379,112],[243,127],[232,37],[277,38],[372,37],[389,29],[411,11],[496,100],[502,103],[508,102],[514,94],[512,85],[429,-4],[447,-22],[470,11],[517,69],[525,72],[534,71],[564,47],[567,43],[568,37],[566,32],[561,28],[556,27],[550,29],[527,47],[488,-3],[464,-38],[518,-88],[530,-100],[566,-168],[582,-216],[593,-265],[597,-306],[597,-342],[595,-352],[590,-357],[583,-358],[577,-355],[573,-349],[572,-293],[569,-268],[561,-232],[469,-253],[464,-252],[459,-249],[472,-307],[470,-334],[467,-340],[461,-343],[438,-342],[436,-378],[534,-402],[541,-410],[541,-416],[538,-421],[533,-424],[528,-424],[432,-400],[394,-478],[390,-481],[384,-483],[379,-482],[375,-478],[373,-469],[409,-395],[330,-376],[330,-430],[279,-430],[538,-595],[553,-573],[586,-594],[593,-589],[603,-588],[629,-595],[647,-607],[650,-611],[651,-619],[647,-624],[643,-626],[643,-631],[729,-686],[729,-369],[725,-365],[724,-360],[725,-355],[729,-351],[729,-314],[723,-311],[720,-303],[722,-296],[730,-293],[728,-264],[730,-257],[735,-252],[742,-250],[749,-251],[755,-256],[758,-263],[760,-293],[765,-293],[827,-282],[845,-288],[850,-295],[952,-295],[952,-775],[867,-775],[923,-811],[908,-834],[920,-843],[923,-850],[927,-847],[932,-846],[937,-847],[941,-851],[965,-825],[948,-805],[947,-800],[950,-794],[956,-791],[963,-792],[982,-813],[984,-807],[1003,-780],[998,-772],[1000,-764],[1004,-761],[1009,-760],[1017,-764],[1025,-775],[1025,-784],[1003,-816],[996,-848],[991,-857],[978,-872],[955,-893],[1044,-964],[1049,-973],[1047,-982],[1042,-987],[1037,-990],[1026,-988],[883,-875],[878,-882],[846,-935],[836,-946],[784,-1027],[414,-789],[522,-621],[307,-482],[302,-491],[345,-522],[437,-576],[442,-582],[441,-589],[435,-594],[427,-593],[334,-538],[285,-504],[281,-496],[280,-490],[290,-472],[251,-446],[241,-462],[242,-465],[255,-481],[275,-526],[325,-585],[328,-596],[321,-606],[349,-645],[351,-651],[348,-657],[341,-660],[334,-657],[301,-613],[299,-605],[306,-593],[259,-538],[243,-503]]; // граница на карте
 const WAY = [[236, -419, 251, -429], [251, -429, 306.4, -464.6], [306.4, -464.6, 370, -505.5], [370, -505.5, 530.0, -608.3], [530.0, -608.3, 606.8, -655.2], [606.8, -655.2, 728, -750]]; // дорога к автовокзалу: отрезки, по 12.5 м в стороны
 const LAND = [[774, -765, 0.8414, -0.5404, [-290, 150, -215, 42]], [774, -765, 1, 0, [-45, 178, -10, 470]]]; // повёрнутые прямоугольники района: u0, u1, w0, w1
+const OPEN = []; // все проезжие дороги: ехать можно по каждой, с запасом по 8 м от края
 function keepInside(p) {
+  for (const [w, e, n, s] of ZONES) if (p.x >= w && p.x <= e && p.z >= n && p.z <= s) return;
   let best = 1e9, x = p.x, z = p.z;
-  for (const [ax, az, bx, bz] of WAY) { const ex = bx - ax, ez = bz - az, t = Math.min(1, Math.max(0, ((p.x - ax) * ex + (p.z - az) * ez) / (ex * ex + ez * ez))), qx = ax + ex * t, qz = az + ez * t, l = Math.hypot(p.x - qx, p.z - qz), d = Math.max(0, l - 12.5); if (d < best) { best = d; const k = l > 12.5 ? 12.5 / l : 1; x = qx + (p.x - qx) * k; z = qz + (p.z - qz) * k; } }
-  for (const [ox, oz, rx, rz, [u0, u1, w0, w1]] of LAND) { const u = (p.x - ox) * rx + (p.z - oz) * rz, w = -(p.x - ox) * rz + (p.z - oz) * rx, a = Math.min(u1, Math.max(u0, u)), b = Math.min(w1, Math.max(w0, w)), d = Math.hypot(a - u, b - w); if (d < best) { best = d; x = ox + rx * a - rz * b; z = oz + rz * a + rx * b; } }
-  for (const [w, e, n, s] of ZONES) {
-    const cx = Math.min(e, Math.max(w, p.x)), cz = Math.min(s, Math.max(n, p.z)), d = Math.hypot(cx - p.x, cz - p.z);
-    if (d < best) { best = d; x = cx; z = cz; }
-  }
+  for (const [w, e, n, s] of ZONES) { const cx = Math.min(e, Math.max(w, p.x)), cz = Math.min(s, Math.max(n, p.z)), d = Math.hypot(cx - p.x, cz - p.z); if (d < best) { best = d; x = cx; z = cz; } }
+  for (const [ox, oz, rx, rz, [u0, u1, w0, w1]] of LAND) { const u = (p.x - ox) * rx + (p.z - oz) * rz, w = -(p.x - ox) * rz + (p.z - oz) * rx, a = Math.min(u1, Math.max(u0, u)), b = Math.min(w1, Math.max(w0, w)), d = Math.hypot(a - u, b - w); if (d < 1e-6) return; if (d < best) { best = d; x = ox + rx * a - rz * b; z = oz + rz * a + rx * b; } }
+  if (!OPEN.length) { for (const [ax, az, bx, bz] of WAY) OPEN.push([ax, az, bx - ax, bz - az, 12.5]); for (const r of plaza.roads) if (!/footway|path|steps|pedestrian/.test(r.kind)) for (let i = 1; i < r.line.length; i++) OPEN.push([...r.line[i - 1], r.line[i][0] - r.line[i - 1][0], r.line[i][1] - r.line[i - 1][1], r.w / 2 + 8]); }
+  for (const [ax, az, ex, ez, r] of OPEN) { const t = Math.min(1, Math.max(0, ((p.x - ax) * ex + (p.z - az) * ez) / (ex * ex + ez * ez || 1))), qx = ax + ex * t, qz = az + ez * t, l = Math.hypot(p.x - qx, p.z - qz); if (l <= r) return; if (l - r < best) { best = l - r; const k = r / l; x = qx + (p.x - qx) * k; z = qz + (p.z - qz) * k; } }
   p.x = x; p.z = z;
 }
 // Скорость, с которой записаны анимации: нужна, чтобы ноги не скользили.
@@ -987,15 +987,17 @@ function drawMap() {
 }
 
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
+let wasDriving = false;
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
 const account = startAccount({
-  begin() { inMenu = false; sound.town(); quests.start(); }, person: () => person, driving: () => driving, pick: openPick,
+  begin() { inMenu = false; sound.town(); quests.start(); if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...(person && { person }), quests: quests.get() };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: [car.position.x, car.position.z, car.heading].map(n), view, ...((driving || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get() };
   },
   set(s) {
+    wasDriving = Boolean(s.ride);
     quests.set(s.quests);
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
