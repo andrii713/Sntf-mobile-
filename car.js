@@ -12,6 +12,13 @@ const TUNE = {
   mass: 1050, frontWeight: 0.54, centerHeight: 0.52, engineMode: 'rated', peakTorqueNm: 92, peakPowerPs: 66, speedLimitKph: 110, drivetrain: 'rwd', tractionControl: true, targetSlip: 0.14,
   brake: 0.9, steeringSpeedReduction: 1.5, highSpeedSteering: 0.75, grip: 1.05, rearPeakSlipDeg: 7, rearSlideGripPct: 90, rearDiffLockPct: 25, frontSpring: 21, rearSpring: 17.9, frontAntiRoll: 7, rearAntiRoll: 3, rollAssist: 1, compression: 1100, rebound: 1900
 };
+// Машины таксиста по уровням: семёрка, потом Logan, потом E-class. Каждая следующая быстрее, лучше тормозит и держит дорогу
+const CARS = [
+  { len: 4.15, speed: 110, tune: {} },
+  { len: 4.4, speed: 140, file: 'models/cars/logan.glb?v=1', tune: { speedLimitKph: 140, peakTorqueNm: 130, peakPowerPs: 92, brake: 1.05, grip: 1.16, rearSlideGripPct: 93, frontSpring: 24, rearSpring: 21, rollAssist: 1.2 } },
+  { len: 4.7, speed: 180, file: 'models/cars/eclass.glb?v=1', tune: { speedLimitKph: 180, peakTorqueNm: 240, peakPowerPs: 184, brake: 1.25, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, rollAssist: 1.5, compression: 1500, rebound: 2500 } }
+];
+const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
 const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // сторона (плюс — левая) и перед/зад
 
@@ -27,7 +34,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     const geometry = m.createVehicleGeometry({ wheelbase: CAR.base, originHeight: 0.56, radius: CAR.wheel, restLength: REST, frontArea: 1.95, chassisColliders: [{ type: 'roundedConvexHull', radiusM: 0.03, pointsM: hull }], wheels: WHEELS.map(([s, f]) => ({ x: -s * CAR.track, z: -f * CAR.base / 2, front: f > 0, width: 0.17 })) });
     const dynamics = new m.LabVehicleDynamics(geometry), suspension = dynamics.prepareSuspension; dynamics.prepareSuspension = (v, dt) => suspension.call(dynamics, v, dt, (k) => k.handle === ground.handle); // колёса опираются только на землю, а не на стены
     world.step(); unit = new m.PhysicsVehicle(world, { x, y: 0, z, yaw: heading + Math.PI }, { dynamics, tuning: m.validateVehicleTuning(TUNE) });
-    lift = unit.y - CAR.height; box = new m.DrivetrainControl(); read(); at0.copy(at); turn0.copy(turn); D = R;
+    engine = m; lift = unit.y - CAR.height; tune(); box = new m.DrivetrainControl(); read(); at0.copy(at); turn0.copy(turn); D = R;
   }).catch((e) => console.error(e));
 
   // Стены и столбы попадают в физику, только когда машина рядом
@@ -51,25 +58,76 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     for (const s of want) if (!walls.has(s)) { if (!cache.has(s)) cache.set(s, Array.isArray(s) ? makePost(s) : makeWall(s)); walls.set(s, cache.get(s).map((c) => world.createCollider(c))); }
   }
 
-  const root = new T.Group(), wheels = []; scene.add(root);
+  const root = new T.Group(), wheels = [], vaz = new T.Group(), others = [], halos = []; scene.add(root); root.add(vaz);
+  let level = 0, shown = 0, engine = null, vazWheels = [];
+  const tune = () => { if (!engine || !unit) return; try { unit.setTuning(engine.validateVehicleTuning({ ...TUNE, ...CARS[level].tune })); } catch (e) { console.warn(e); } };
+  const dims = () => others[shown]?.dim ?? { x: CAR.track, front: CAR.base / 2, rear: -CAR.base / 2, r: CAR.wheel };
   const pose = () => {
     const k = late / STEP; root.position.lerpVectors(at0, at, k); root.quaternion.slerpQuaternions(turn0, turn, k);
-    WHEELS.forEach(([s, f], i) => { const g = wheels[i], w = unit?.wheelState[i]; if (!g) return; g.position.set(s * CAR.track, w ? lift - w.length : CAR.wheel - CAR.height, f * CAR.base / 2); g.rotation.set(0, w ? w.steering : 0, 0); g.children[0].rotation.x = roll[i]; });
+    WHEELS.forEach(([s, f], i) => { const g = wheels[i], w = unit?.wheelState[i]; if (!g) return; const d = dims(); g.position.set(s * d.x, w ? lift - w.length + d.r - CAR.wheel : d.r - CAR.height, f > 0 ? d.front : d.rear); g.rotation.set(0, w ? w.steering : 0, 0); g.children[0].rotation.x = roll[i]; });
   };
   const roll = [0, 0, 0, 0];
+  for (const [s] of WHEELS) { const steer = new T.Group(), spin = new T.Group(); steer.add(spin); root.add(steer); wheels.push(steer); }
+
+  // Номера размыты: маленькая картинка, растянутая на табличку. Ставится на кузов спереди и сзади
+  let blur = null;
+  function plates(body, to, frontY, rearY) {
+    if (!blur) { const a = document.createElement('canvas'); a.width = 34; a.height = 8; const q = a.getContext('2d'); q.fillStyle = '#dcdcd6'; q.fillRect(0, 0, 34, 8); q.fillStyle = '#2a4a8c'; q.fillRect(0, 0, 4, 8); q.fillStyle = '#222'; q.font = '700 7px sans-serif'; q.fillText('BL SN 107', 5, 6.5, 28); blur = new T.CanvasTexture(a); blur.colorSpace = T.SRGBColorSpace; }
+    body.updateWorldMatrix(true, true); const ray = new T.Raycaster(), inv = body.matrixWorld.clone().invert(), turnBody = new T.Quaternion().setFromRotationMatrix(body.matrixWorld);
+    for (const [end, y] of [[1, frontY], [-1, rearY]]) {
+      let far = null; // самая выступающая точка кузова на высоте таблички
+      for (const x of [-0.24, 0, 0.24]) for (const dy of [-0.05, 0, 0.05]) { ray.set(new T.Vector3(x, y + dy, end * 6).applyMatrix4(body.matrixWorld), new T.Vector3(0, 0, -end).applyQuaternion(turnBody)); const hit = ray.intersectObject(body, true)[0]; if (hit) { const z = hit.point.applyMatrix4(inv).z; if (far === null || z * end > far * end) far = z; } }
+      if (far === null) continue;
+      const m = new T.Mesh(new T.PlaneGeometry(0.57, 0.125), new T.MeshStandardMaterial({ map: blur, roughness: 0.6 })); m.position.set(0, y - CAR.height, far + end * 0.014 + (to === body ? 0 : MID)); if (end < 0) m.rotation.y = Math.PI; to.add(m);
+    }
+  }
+
+  // Шашечки и фонарь TAXI
+  const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; };
+  const checks = () => art(256, 32, (q) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 16, j * 16, 16, 16); } });
+  const topSign = (to, y, z) => { const word = art(128, 48, (q) => { q.fillStyle = '#ffd21e'; q.fillRect(0, 0, 128, 48); q.fillStyle = '#111'; q.font = '900 34px Inter,Roboto,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('TAXI', 64, 26); }); const lit = new T.MeshBasicMaterial({ map: word }), side = new T.MeshBasicMaterial({ color: 0xffd21e }), sign = new T.Mesh(new T.BoxGeometry(0.52, 0.18, 0.16), [side, side, side, side, lit, lit]); sign.position.set(0, y, z); to.add(sign); };
+
+  function load(n) { // Logan и E-class загружаются только когда понадобятся
+    if (others[n] !== undefined) return; others[n] = null;
+    new T.GLTFLoader().load(CARS[n].file, (gltf) => {
+      const group = new T.Group(), own = [], dim = {}, body = gltf.scene; body.updateMatrixWorld(true);
+      for (const [s, f] of WHEELS) { const w = body.getObjectByName((f > 0 ? 'F' : 'R') + (s > 0 ? 'L' : 'R')), p = w.position.clone(); w.removeFromParent(); w.position.set(0, 0, 0); w.traverse((o) => { if (o.isMesh) o.castShadow = true; }); own.push(w); dim.x = Math.abs(p.x); dim[f > 0 ? 'front' : 'rear'] = p.z + MID; dim.r = p.y; }
+      body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = o.material.name === 'paint' ? 2 : 1.4; } });
+      group.visible = false; // кузов пока отдельно: лучи меряют его в собственных координатах
+      if (n === 1) plates(body, group, 0.4, 0.515);
+      else {
+        plates(body, group, 0.38, 0.72);
+        const ray = new T.Raycaster(), mat = new T.MeshStandardMaterial({ map: checks(), roughness: 0.5 });
+        for (const s of [-1, 1]) { let x = 0.9; ray.set(new T.Vector3(s * 4, 0.62, 0), new T.Vector3(-s, 0, 0)); const hit = ray.intersectObject(body, true)[0]; if (hit) x = Math.abs(hit.point.x); const m = new T.Mesh(new T.PlaneGeometry(2.1, 0.12), mat); m.position.set(s * (x + 0.012), 0.62 - CAR.height, MID); m.rotation.y = s * Math.PI / 2; group.add(m); }
+        let top = 1.41; ray.set(new T.Vector3(0, 4, -0.05), new T.Vector3(0, -1, 0)); const roof = ray.intersectObject(body, true)[0]; if (roof) top = roof.point.y;
+        topSign(group, top + 0.08 - CAR.height, MID - 0.05);
+      }
+      body.position.set(0, -CAR.height, MID); group.add(body); root.add(group);
+      own.forEach((w, i) => { w.visible = false; wheels[i].children[0].add(w); });
+      others[n] = { group, wheels: own, dim }; show(); pose();
+    }, undefined, (e) => { others[n] = undefined; console.error(e); });
+  }
+  function show() { // видна машина нужного уровня; пока грузится — семёрка
+    shown = others[level] ? level : 0; vaz.visible = !shown;
+    for (const w of vazWheels) w.visible = !shown;
+    others.forEach((o, i) => { if (o) { o.group.visible = i === shown; for (const w of o.wheels) w.visible = i === shown; } });
+    const k = CARS[shown].len / CARS[0].len;
+    for (const [s, x, z] of halos) s.position.set(x * (shown ? 1.08 : 1), s.position.y, shown ? MID + (z - MID) * k : z);
+  }
   new T.GLTFLoader().load(CAR.model, (gltf) => {
     const wheel = gltf.scene.getObjectByName('Wheel'); wheel.removeFromParent(); wheel.position.set(0, 0, 0);
     gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.name === 'CarBody' || o.name === 'Under'; o.receiveShadow = true; } });
-    gltf.scene.position.y = -CAR.height; root.add(gltf.scene);
+    gltf.scene.position.y = -CAR.height; vaz.add(gltf.scene);
     const part = (n) => gltf.scene.getObjectByName(n);
     // Краска блестит и отражает небо, стёкла прозрачные
     const paint = part('CarBody').material; paint.side = T.DoubleSide; paint.roughness = 0.5; paint.metalness = 0.25; paint.envMapIntensity = 1.5; paint.color.setRGB(1.18, 1.08, 1.08);
     part('Details').material.envMapIntensity = 1.4;
     part('Windows').material = new T.MeshStandardMaterial({ color: 0x2a3438, roughness: 0.06, metalness: 0, transparent: true, opacity: 0.34, envMapIntensity: 2.2, side: T.DoubleSide, depthWrite: false }); part('Windows').renderOrder = 2;
     paintCab = paint; if (cab) livery(true);
-    cabin(root); lamps(part('Details_Transparent'), root);
-    for (const [s] of WHEELS) { const steer = new T.Group(), spin = new T.Group(), m = wheel.clone(); m.castShadow = true; if (s < 0) m.rotation.y = Math.PI; spin.add(m); steer.add(spin); root.add(steer); wheels.push(steer); }
-    pose();
+    plates(gltf.scene, gltf.scene, 0.42, 0.68); for (const m of gltf.scene.children.slice(-2)) if (m.geometry?.type === 'PlaneGeometry') m.position.y += CAR.height; // номера семёрки тоже размыты
+    cabin(vaz); lamps(part('Details_Transparent'), root);
+    vazWheels = WHEELS.map(([s], i) => { const m = wheel.clone(); m.castShadow = true; if (s < 0) m.rotation.y = Math.PI; wheels[i].children[0].add(m); return m; });
+    show(); pose();
   }, undefined, (e) => console.error(e));
 
   // Такси: перекраска в жёлтый, шашечки по бортам и фонарь на крыше
@@ -84,12 +142,10 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     }
     paintCab.map = v && yellow ? yellow : red; paintCab.color.setRGB(...(v ? [1.05, 1.05, 1.05] : [1.18, 1.08, 1.08]));
     if (v && !kit) {
-      kit = new T.Group(); root.add(kit);
-      const art = (w, h, draw) => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; draw(cv.getContext('2d')); const t = new T.CanvasTexture(cv); t.colorSpace = T.SRGBColorSpace; return t; };
-      const checks = art(256, 32, (q) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 16, j * 16, 16, 16); } });
-      for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(1.9, 0.11), new T.MeshStandardMaterial({ map: checks, roughness: 0.5 })); m.position.set(s * 0.845, 0.2, -0.25); m.rotation.y = s * Math.PI / 2; kit.add(m); }
-      const word = art(128, 48, (q) => { q.fillStyle = '#ffd21e'; q.fillRect(0, 0, 128, 48); q.fillStyle = '#111'; q.font = '900 34px Inter,Roboto,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('TAXI', 64, 26); });
-      const lit = new T.MeshBasicMaterial({ map: word }), side = new T.MeshBasicMaterial({ color: 0xffd21e }), sign = new T.Mesh(new T.BoxGeometry(0.52, 0.18, 0.16), [side, side, side, side, lit, lit]); sign.position.set(0, 1.04, -0.3); kit.add(sign);
+      kit = new T.Group(); vaz.add(kit);
+      const map = checks();
+      for (const s of [-1, 1]) { const m = new T.Mesh(new T.PlaneGeometry(1.9, 0.11), new T.MeshStandardMaterial({ map, roughness: 0.5 })); m.position.set(s * 0.845, 0.2, -0.25); m.rotation.y = s * Math.PI / 2; kit.add(m); }
+      topSign(kit, 1.04, -0.3);
     }
     if (kit) kit.visible = v;
   }
@@ -113,7 +169,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     for (const [n, s] of [['left', 1], ['right', -1]]) { lamp(n, pick(false, s), [[...orange, '#ff8a10']]); lamp(n, pick(true, s), [[232, 292, 422, 540, '#ff8a10'], [80, 100, 422, 540, '#ff8a10']]); }
     // Ореолы вокруг ламп и пятно света на дороге
     const cv = document.createElement('canvas'); cv.width = cv.height = 64; const q = cv.getContext('2d'), gr = q.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); q.fillStyle = gr; q.fillRect(0, 0, 64, 64); const dot = new T.CanvasTexture(cv);
-    const halo = (name, x, y, z, size, color) => { const s = new T.Sprite(new T.SpriteMaterial({ map: dot, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.position.set(x, y - CAR.height, z); s.scale.setScalar(size); s.visible = false; s.material.userData.mesh = s; const face = Math.sign(z); s.onBeforeRender = (r, w, cam) => { to.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)); s.material.opacity = (s.material.userData.k ?? 0) * T.MathUtils.clamp((eye.z * face - 1.5) / 2.5, 0, 1); }; to.add(s); (lights[name] ??= []).push(s.material); };
+    const halo = (name, x, y, z, size, color) => { const s = new T.Sprite(new T.SpriteMaterial({ map: dot, color, blending: T.AdditiveBlending, transparent: true, depthWrite: false, fog: false })); s.position.set(x, y - CAR.height, z); s.scale.setScalar(size); s.visible = false; s.material.userData.mesh = s; const face = Math.sign(z); s.onBeforeRender = (r, w, cam) => { to.worldToLocal(eye.setFromMatrixPosition(cam.matrixWorld)); s.material.opacity = (s.material.userData.k ?? 0) * T.MathUtils.clamp((eye.z * face - 1.5) / 2.5, 0, 1); }; to.add(s); halos.push([s, x, z]); (lights[name] ??= []).push(s.material); };
     for (const s of [-1, 1]) { halo('head', s * 0.56, 0.71, 1.84, 0.62, 0xfff0cf); halo('red', s * 0.5, 0.7, -2.32, 0.6, 0xff2a18); halo('back', s * 0.44, 0.63, -2.32, 0.3, 0xffffff); halo(s > 0 ? 'left' : 'right', s * 0.62, 0.63, -2.32, 0.42, 0xff8a10); halo(s > 0 ? 'left' : 'right', s * 0.7, 0.71, 1.8, 0.4, 0xff8a10); }
     const beam = document.createElement('canvas'); beam.width = 128; beam.height = 256; const b = beam.getContext('2d'), im = b.createImageData(128, 256);
     for (let y = 0; y < 256; y++) for (let x = 0; x < 128; x++) { const f = 1 - y / 255, u = (x - 63.5) / 63.5, wide = 0.3 + f * 0.62, k = Math.max(0, 1 - (u / wide) ** 2) ** 1.5 * Math.min(1, f * 7) * (1 - f) ** 1.3, i = (y * 128 + x) * 4; im.data[i] = 255; im.data[i + 1] = 240; im.data[i + 2] = 205; im.data[i + 3] = k * 255; } b.putImageData(im, 0, 0);
@@ -195,7 +251,11 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     if (unit) { unit.reset({ x, y: 0, z, yaw: h + Math.PI }); read(); } else { at.set(x, CAR.height, z); turn.setFromAxisAngle(UP, h); }
     at0.copy(at); turn0.copy(turn); pose();
   };
-  car.tank = CAR.tank; car.taxi = (v) => { cab = v; livery(v); }; pose();
+  car.tank = CAR.tank;
+  car.taxi = (n) => { // null — обычная семёрка, 0…2 — такси этого уровня
+    cab = n !== null; level = car.level = n ?? 0; livery(cab && level === 0); if (level) load(level); tune(); show(); pose();
+  };
+  pose();
   return car;
 }
 
@@ -227,7 +287,7 @@ export function carSound(car, volume = () => 1) {
     },
     stop() { this.horn(false); if (!ctx) return; on = false; master.gain.setTargetAtTime(0, ctx.currentTime, 0.12); setTimeout(() => { if (!on) ctx.suspend(); }, 900); },
     update(dt) {
-      const v = Math.abs(car.speed), G = CAR.gears;
+      const v = Math.abs(car.speed), G = CAR.gears.map((g) => g * CARS[car.level ?? 0].speed / CARS[0].speed);
       if (gear < G.length - 1 && v > G[gear]) gear++; else if (gear > 0 && v < G[gear - 1] - 1.5) gear--;
       rpm += (Math.min(MAX, Math.max(IDLE + car.throttle * 300, MAX * v / G[gear])) - rpm) * Math.min(1, 7 * dt); const k = (rpm - IDLE) / (MAX - IDLE); this.revs = Math.max(0, Math.min(1, rpm / MAX));
       if (!on || !ctx) return; const now = ctx.currentTime;

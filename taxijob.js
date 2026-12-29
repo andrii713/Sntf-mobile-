@@ -1,7 +1,7 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=51';
+import { copy } from './people.js?v=52';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -53,6 +53,7 @@ function route(list, ax, az, bx, bz) { // A*
 
 export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInside, onChange }) {
   const $ = (s) => document.querySelector(s), btn = $('#taxibtn'), quit = $('#taxiquit'), info = $('#taxiinfo');
+  const tierNow = () => save.trips >= NEXT[1] ? 2 : save.trips >= NEXT[0] ? 1 : 0; // какая по счёту машина
   const booths = parks.map(([x, z, rx, rz, , W]) => { const at = (u, w) => [x + rx * u - rz * w, z + rz * u + rx * w]; return { door: at(5.4, W - 5), spawn: at(-1, W - 10), heading: Math.atan2(-rz, rx) }; });
   let nodes = null, on = false, job = null, home = null, save = { trips: 0, stars: 0 }, wait = 0, way = null, again = 0, said = '', saidUntil = 0, leaving = null;
   const loader = new T.GLTFLoader(), cache = new Map();
@@ -95,22 +96,22 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
   function begin(booth) {
     nodes ??= graph(plaza.roads);
     on = true; home = { x: car.position.x, z: car.position.z, heading: car.heading, health: car.health };
-    car.restore(...booth.spawn, booth.heading); car.health = 1; car.taxi(true); wait = 3; quit.hidden = false; say('Ты принят! Твоё такси стоит во дворе. Садись в машину.', 7); sound.play('good', 0.6);
+    car.restore(...booth.spawn, booth.heading); car.health = 1; car.taxi(tierNow()); wait = 3; quit.hidden = false; say('Ты принят! Твоё такси стоит во дворе. Садись в машину.', 7); sound.play('good', 0.6);
   }
   function end() {
     drop(); if (leaving) { scene.remove(leaving.man.root); leaving = null; }
-    on = false; car.taxi(false); car.restore(home.x, home.z, home.heading); car.health = home.health; home = null; quit.hidden = true; info.hidden = true; say('');
+    on = false; car.taxi(null); car.restore(home.x, home.z, home.heading); car.health = home.health; home = null; quit.hidden = true; info.hidden = true; say('');
   }
   let booth = null;
   btn.addEventListener('click', () => { if (!on && booth) { begin(booth); btn.hidden = true; } });
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
   function finish() {
-    const j = job, km = Math.min(j.meters, j.limit), tier = save.trips >= NEXT[1] ? 2 : save.trips >= NEXT[0] ? 1 : 0; // какая по счёту машина
+    const j = job, km = Math.min(j.meters, j.limit), tier = tierNow();
     const fare = Math.round((START + Math.floor(km / 5) * PER5) * 0.85 * 1.15 ** tier); // минус 15%, с каждой новой машиной плюс 15%
     const stars = Math.max(1, 5 - j.hits), tip = j.hits > 1 ? 0 : Math.round(fare * ((j.hits ? 0.05 : 0.15) + 0.07 * tier)); // с новой машиной чаевые на 7% больше
     earn(fare + tip); save.trips++; save.stars += stars; sound.play('good', 0.8); sound.play('doorclose', 0.9);
-    say(`${j.who.name}: «${j.who.bye}»  +${fare} лей${tip ? `, чаевые ${tip}` : ''}  ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${save.trips === NEXT[0] ? '  Открыт Logan!' : save.trips === NEXT[1] ? '  Открыт E-class!' : ''}`, 7);
+    say(`${j.who.name}: «${j.who.bye}»  +${fare} лей${tip ? `, чаевые ${tip}` : ''}  ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${save.trips === NEXT[0] ? '  Открыт Logan! Выйди из машины.' : save.trips === NEXT[1] ? '  Открыт E-class! Выйди из машины.' : ''}`, 7);
     if (j.man) { j.man.root.visible = true; const [x, z] = car.place(-1.3, 0); j.man.root.position.set(x, 0, z); leaving = { man: j.man, x: j.to.sx, z: j.to.sz, t: 0 }; }
     job = null; way = null; beacon.visible = false; wait = 6; onChange();
   }
@@ -123,6 +124,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     if (!on) return;
     if (leaving) { leaving.man.mixer.update(dt); leaving.t += dt; if (step(leaving.man, leaving.x, leaving.z, dt) && leaving.t > 3 || leaving.t > 12) { scene.remove(leaving.man.root); leaving = null; } }
     const slow = Math.abs(car.speed) < 1.2;
+    if (!job && !driving && car.level !== tierNow()) car.taxi(tierNow()); // новая машина появляется, когда выйдешь из старой
     if (!job) { if (driving && (wait -= dt) <= 0) { wait = 3; order(); } }
     else {
       const j = job, goal = j.state === 'pickup' || j.state === 'board' ? j.from : j.to; j.man?.mixer.update(dt);

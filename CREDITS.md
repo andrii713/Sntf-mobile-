@@ -52,3 +52,7 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## Машины такси (CC Attribution 4.0, https://creativecommons.org/licenses/by/4.0/)
+- "Taxi 2" — solid3DDD, https://sketchfab.com/3d-models/taxi-2-0b5310fbf2c14b3e807c63f2ee1ca7bf (уменьшены текстуры)
+- "Mersedes-Benz E-class w212" — Black Snow, https://sketchfab.com/3d-models/none-820387a848a8449eb6565ff35e74388a (перекрашена, упрощена)
