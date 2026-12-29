@@ -28,7 +28,8 @@ const TIRED_SPEED = 0.7;   // устал: еле идёт
 const TIRED_CLIP_SPEED = 0.6;
 
 const canvas = document.querySelector('#scene');
-const loading = document.querySelector('#loading');
+const loading = document.querySelector('#loading'), HERO_SIZE = 2773588; clearInterval(window.loadTimer); window.loadShow(0.2);
+{ const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
@@ -145,9 +146,9 @@ new THREE.GLTFLoader().load('models/hero.glb?v=hero-12', (gltf) => {
   mixer = new THREE.AnimationMixer(gltf.scene);
   splitClips(mixer, gltf.animations, legs, upper, 'Idle');
   loading.remove();
-}, undefined, (err) => {
+}, (e) => window.loadShow(0.2 + 0.79 * Math.min(1, e.loaded / HERO_SIZE)), (err) => {
   console.error(err);
-  loading.textContent = 'Не удалось загрузить персонажа';
+  loading.textContent = 'Не загрузилось. Обнови страницу';
 });
 
 // Управление: клавиатура, кнопки и джойстик
