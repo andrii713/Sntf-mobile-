@@ -15,8 +15,8 @@ const TUNE = {
 // Машины таксиста по уровням: семёрка, потом Logan, потом E-class. Каждая следующая быстрее, лучше тормозит и держит дорогу
 const CARS = [
   { len: 4.15, speed: 110, tune: {} },
-  { len: 4.4, speed: 140, file: 'models/cars/logan.glb?v=1', tune: { speedLimitKph: 140, peakTorqueNm: 130, peakPowerPs: 92, brake: 1.05, grip: 1.16, rearSlideGripPct: 93, frontSpring: 24, rearSpring: 21, rollAssist: 1.2 } },
-  { len: 4.7, speed: 180, file: 'models/cars/eclass.glb?v=1', tune: { speedLimitKph: 180, peakTorqueNm: 240, peakPowerPs: 184, brake: 1.25, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, rollAssist: 1.5, compression: 1500, rebound: 2500 } }
+  { len: 4.4, speed: 140, file: 'models/cars/logan.glb?v=1', tune: { speedLimitKph: 140, peakTorqueNm: 130, peakPowerPs: 92, brake: 1.05, grip: 1.16, rearSlideGripPct: 93, frontSpring: 24, rearSpring: 21 } },
+  { len: 4.7, speed: 180, file: 'models/cars/eclass.glb?v=1', tune: { speedLimitKph: 180, peakTorqueNm: 240, peakPowerPs: 184, brake: 1.25, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } }
 ];
 const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
