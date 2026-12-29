@@ -1,7 +1,6 @@
 // Уборка снега: будка у ёлки выдаёт лопату, по площади 10 сугробов. 15 лей за сугроб, 50 за все, снова через 5 минут
 import * as T from './lib/three.js';
-import DIG from './dig-data.js?v=85';
-const PAY = 15, BONUS = 50, WAIT = 300e3, SWINGS = 3;
+const PAY = 15, BONUS = 50, WAIT = 300e3, SWINGS = 3, LOOP = 1.5; // секунд на один взмах
 // места в координатах площади (как у подарков): ёлка стоит на (12, 67)
 const BOOTH = [21, 58], DRIFTS = [[4, 76], [16, 79], [26, 72], [30, 63], [25, 50], [13, 52], [2, 53], [-8, 66], [-5, 80], [36, 72]];
 
@@ -46,28 +45,52 @@ export function makeSnow({ scene, plaza, hero, sound, pay, bones, face, busy, on
     } else if (near >= 0) { const m = drifts[near]; face(Math.atan2(m.position.x - hero.position.x, m.position.z - hero.position.z)); work = { i: near, t: 0, n: 0 }; busy(true); }
   });
 
-  // Поза: кости героя наводятся по направлениям из записи копания
-  const saved = [], a = new T.Vector3(), b = new T.Vector3(), c = new T.Vector3(), q = new T.Quaternion(), pq = new T.Quaternion(), goal = [];
+  // Копание собрано вручную: для каждого положения заданы наклон, присед, поворот и где лежит лопата, а руки и ноги дотягиваются сами.
+  // Числа в осях героя: x влево, y вверх, z вперёд
+  const KEYS = [ // время, наклон, присед, поворот, правая кисть на конце черенка, куда смотрит черенок
+    [0, 0.3, 0.08, 0, [-0.2, 1.08, 0.15], [0.25, -0.65, 0.7]], // взял
+    [0.35, 0.68, 0.2, -0.1, [-0.2, 0.86, 0.3], [0.2, -0.68, 0.7]], // воткнул в снег
+    [0.75, 0.35, 0.1, 0.05, [-0.22, 0.98, 0.12], [0.25, -0.2, 0.95]], // поднял
+    [1.1, 0.15, 0.05, 0.75, [-0.1, 1.12, 0.2], [0.4, 0.12, 0.9]], // бросил в сторону
+    [LOOP, 0.3, 0.08, 0, [-0.2, 1.08, 0.15], [0.25, -0.65, 0.7]]];
+  const saved = [], a = new T.Vector3(), b = new T.Vector3(), q = new T.Quaternion(), pq = new T.Quaternion(), UP = new T.Vector3(0, 1, 0);
+  const keep = (bone) => saved.push([bone, bone.quaternion.clone(), bone.position.clone()]);
+  function restore() { while (saved.length) { const [bone, was, pos] = saved.pop(); bone.quaternion.copy(was); bone.position.copy(pos); } }
   const turn = (bone, from, to) => { // повернуть кость в мире так, чтобы from смотрел как to
-    q.setFromUnitVectors(from.normalize(), to); bone.parent.getWorldQuaternion(pq); bone.quaternion.premultiply(pq).premultiply(q).premultiply(pq.invert()); bone.updateMatrixWorld(true);
+    q.setFromUnitVectors(from.normalize(), to.clone().normalize()); bone.parent.getWorldQuaternion(pq); bone.quaternion.premultiply(pq).premultiply(q).premultiply(pq.invert()); bone.updateMatrixWorld(true);
   };
-  const world = (dir, out) => out.fromArray(dir).normalize().applyQuaternion(hero.quaternion);
-  const aim = (name, child, dir) => { const bone = bones[name], end = bones[child]; if (!bone || !end) return; saved.push([bone, bone.quaternion.clone()]); bone.getWorldPosition(a); end.getWorldPosition(b); turn(bone, b.sub(a), world(dir, c)); };
-  function restore() { while (saved.length) { const [bone, was] = saved.pop(); bone.quaternion.copy(was); } }
+  const aim = (bone, child, dir) => { keep(bone); bone.getWorldPosition(a); child.getWorldPosition(b); turn(bone, b.sub(a), dir); };
+  function reach(top, mid, end, target, pole) { // рука или нога из двух костей тянется концом в точку, сустав уходит в сторону pole
+    const s = top.getWorldPosition(new T.Vector3()), m = mid.getWorldPosition(new T.Vector3()), e = end.getWorldPosition(new T.Vector3()), l1 = s.distanceTo(m), l2 = m.distanceTo(e);
+    const way = target.clone().sub(s), d = Math.min(l1 + l2 - 0.01, Math.max(Math.abs(l1 - l2) + 0.01, way.length())); way.normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = pole.clone().addScaledVector(way, -pole.dot(way)).normalize();
+    const joint = s.clone().addScaledVector(way, x).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+    aim(top, mid, joint.clone().sub(s)); aim(mid, end, s.addScaledVector(way, d).sub(joint));
+  }
+  function frame(t) {
+    let i = 1; while (i < KEYS.length - 1 && t > KEYS[i][0]) i++;
+    const A = KEYS[i - 1], B = KEYS[i]; let k = (t - A[0]) / (B[0] - A[0]); k = k * k * (3 - 2 * k);
+    const mix = (x, y) => x + (y - x) * k, vec = (n) => new T.Vector3(...A[n].map((v, j) => mix(v, B[n][j])));
+    return { lean: mix(A[1], B[1]), drop: mix(A[2], B[2]), twist: mix(A[3], B[3]), grip: vec(4), shaft: vec(5).normalize() };
+  }
   function pose() {
     held.visible = Boolean(work); if (!work) return;
-    const f = DIG.frames[Math.floor((work.t % DIG.dur) / DIG.dur * DIG.frames.length) % DIG.frames.length];
+    const B = bones, f = frame(work.t % LOOP);
+    if (!['Pelvis', 'Spine', 'Neck', 'L_UpperArm', 'R_UpperArm', 'L_Forearm', 'R_Forearm', 'L_Hand', 'R_Hand', 'L_Thigh', 'R_Thigh', 'L_Calf', 'R_Calf', 'L_Foot', 'R_Foot'].every((n) => B[n])) return;
     hero.updateMatrixWorld(true);
-    aim('Spine', 'Neck', f[0]);
-    const l = bones.L_UpperArm, r = bones.R_UpperArm, spine = bones.Spine1;
-    if (l && r && spine) { saved.push([spine, spine.quaternion.clone()]); l.getWorldPosition(a); r.getWorldPosition(b); a.sub(b); a.y = 0; world(f[1], c); c.y = 0; turn(spine, a, c.normalize()); }
-    aim('L_UpperArm', 'L_Forearm', f[2]); aim('L_Forearm', 'L_Hand', f[3]); aim('R_UpperArm', 'R_Forearm', f[4]); aim('R_Forearm', 'R_Hand', f[5]);
-    aim('L_Thigh', 'L_Calf', f[6]); aim('L_Calf', 'L_Foot', f[7]); aim('R_Thigh', 'R_Calf', f[8]); aim('R_Calf', 'R_Foot', f[9]);
-    const rh = bones.R_Hand, lh = bones.L_Hand;
-    if (rh && lh) { // черенок идёт через обе кисти, лезвие внизу
-      rh.getWorldPosition(a); lh.getWorldPosition(b); const low = a.y < b.y ? a : b, high = low === a ? b : a; c.copy(low).sub(high);
-      if (c.length() < 0.12 || c.y > -0.05) world([0, -0.8, 0.6], c); c.normalize(); held.position.copy(high); held.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), c);
+    const dir = (x, y, z) => new T.Vector3(x, y, z).applyQuaternion(hero.quaternion), point = (v) => hero.localToWorld(v.clone());
+    const feet = ['L', 'R'].map((side) => { const foot = B[side + '_Foot'], x = side === 'L' ? 1 : -1; return { side, x, foot, at: foot.getWorldPosition(new T.Vector3()).add(dir(x * 0.07, 0, x * 0.16)), turn: foot.getWorldQuaternion(new T.Quaternion()) }; });
+    keep(B.Pelvis); B.Pelvis.position.copy(B.Pelvis.parent.worldToLocal(B.Pelvis.getWorldPosition(new T.Vector3()).add(new T.Vector3(0, -f.drop, 0)))); B.Pelvis.updateMatrixWorld(true);
+    for (const { side, x, foot, at: goal, turn: was } of feet) { // ступни остаются на земле, колени сгибаются вперёд
+      reach(B[side + '_Thigh'], B[side + '_Calf'], foot, goal, dir(x * 0.15, 0, 1));
+      keep(foot); foot.quaternion.copy(foot.parent.getWorldQuaternion(pq).invert().multiply(was)); foot.updateMatrixWorld(true);
     }
+    aim(B.Spine, B.Neck, dir(0, Math.cos(f.lean), Math.sin(f.lean)).applyAxisAngle(UP, f.twist));
+    { B.L_UpperArm.getWorldPosition(a); B.R_UpperArm.getWorldPosition(b); const line = a.sub(b).setY(0).clone(), want = dir(1, 0, 0).applyAxisAngle(UP, f.twist); keep(B.Spine); turn(B.Spine, line, want); }
+    const local = (v) => v.applyAxisAngle(UP, f.twist), right = local(f.grip.clone()), shaft = local(f.shaft.clone()), left = right.clone().addScaledVector(shaft, 0.45);
+    reach(B.R_UpperArm, B.R_Forearm, B.R_Hand, point(right), dir(-0.8, -1, -0.4).applyAxisAngle(UP, f.twist));
+    reach(B.L_UpperArm, B.L_Forearm, B.L_Hand, point(left), dir(0.8, -1, -0.4).applyAxisAngle(UP, f.twist));
+    B.R_Hand.getWorldPosition(a); B.L_Hand.getWorldPosition(b); held.position.copy(a); held.quaternion.setFromUnitVectors(new T.Vector3(0, -1, 0), b.sub(a).normalize()); // черенок ровно через обе кисти
   }
 
   return {
@@ -78,7 +101,7 @@ export function makeSnow({ scene, plaza, hero, sound, pay, bones, face, busy, on
     marks: () => [{ x: at.x, z: at.z, color: '#7fd4ff', name: 'Уборка снега' }, ...drifts.filter((m) => m.visible).map((m) => ({ x: m.position.x, z: m.position.z, color: '#ffffff' }))],
     update(dt, hidden) {
       if (work) {
-        work.t += dt; const n = Math.min(SWINGS, Math.floor(work.t / DIG.dur)), m = drifts[work.i];
+        work.t += dt; const n = Math.min(SWINGS, Math.floor(work.t / LOOP)), m = drifts[work.i];
         if (n > work.n) { work.n = n; sound.play('step', 1, 0.6); const k = 1 - 0.28 * n; m.scale.set(0.95 * k, 0.6 * k, 0.95 * k); }
         if (n === SWINGS) {
           s.done |= 1 << work.i; m.visible = false; work = null; busy(false); pay(PAY);

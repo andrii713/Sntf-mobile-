@@ -57,4 +57,3 @@ SOFTWARE.
 - "Taxi 2" — solid3DDD, https://sketchfab.com/3d-models/taxi-2-0b5310fbf2c14b3e807c63f2ee1ca7bf (уменьшены текстуры)
 - "Mersedes-Benz E-class w212" — Black Snow, https://sketchfab.com/3d-models/none-820387a848a8449eb6565ff35e74388a (перекрашена, упрощена)
 
-- Копание (уборка снега): KayKit Character Animations, Kay Lousberg, CC0.

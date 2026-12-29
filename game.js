@@ -1,18 +1,18 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=85';
-import { buildSquare } from './square.js?v=85';
-import { makePeople } from './people.js?v=85';
-import { makeAnimals } from './animals.js?v=85';
+import FENCE from './fence-data.js?v=86';
+import { buildSquare } from './square.js?v=86';
+import { makePeople } from './people.js?v=86';
+import { makeAnimals } from './animals.js?v=86';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=85';
+import { buildSchools, makeSchool } from './school.js?v=86';
 import { bigMap } from './map.js?v=28';
-import { makeSnow } from './snow.js?v=85';
+import { makeSnow } from './snow.js?v=86';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=85';
-import { parks } from './fill.js?v=85';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=86';
+import { parks } from './fill.js?v=86';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -992,6 +992,21 @@ let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 onExam = () => school.on;
+// Одна кнопка на все действия: говорить, взять лопату, убрать снег, такси, автошкола, сесть в машину. Свои кнопки скрыты, но решают, что сейчас можно
+const useButton = document.createElement('button'), useText = document.createElement('span'); useButton.id = 'use'; useButton.className = 'hud'; useButton.hidden = true;
+useButton.innerHTML = '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
+useButton.append(useText); document.querySelector('#taxiinfo').parentElement.append(useButton);
+{ const style = document.createElement('style'); style.textContent = `#talk,#snowbtn,#schoolbtn,#taxibtn,#ride{visibility:hidden!important;pointer-events:none!important}
+  #use{position:absolute;right:calc(52px + var(--r));bottom:calc(128px + var(--b));z-index:47;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;color:#fff;background:linear-gradient(#8f1130,#4b0517);border:1px solid #ffffff70}
+  #use span{position:absolute;right:72px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:10px;background:#141216b3;font:600 13px Inter,Roboto,sans-serif;pointer-events:none}
+  .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
+let useTarget = null;
+function updateUse() {
+  useTarget = ['#talk', '#snowbtn', '#schoolbtn', '#taxibtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
+  useButton.hidden = !useTarget; if (!useTarget) return;
+  const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
+}
+useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, face(a) { hero.rotation.y = heading = a; }, busy(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; }, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
@@ -1168,7 +1183,7 @@ renderer.setAnimationLoop((now) => {
   drive(dt * slow);
   if (driving) shake *= Math.exp(-11 * dt); else update(dt * slow);
   if (fly.on) flight(dt); const eye = fly.on ? fly.at : hero.position;
-  rideButton.classList.toggle('show', canRide());
+  rideButton.classList.toggle('show', canRide()); updateUse();
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, eye, dummy.root.position, car);
   animals.update(dt * slow, camera, eye, dummy.root.position, car);
