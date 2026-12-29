@@ -38,7 +38,7 @@ export function startAccount(game) { // game: get() — что сохранит�
     const { data, error } = await sb.from('players').select('nick,save,updated_at,vip').eq('id', user.id).maybeSingle();
     if (error) { user = null; offline = true; say('Нет связи с сохранением, прогресс останется в телефоне'); show(); return; }
     const mine = store.get();
-    if (data) { nick = data.nick; game.setVip(data.vip); const newer = mine.uid === user.id && mine.at > Date.parse(data.updated_at) + 2000; const s = newer ? mine.s : data.save; if (s && s.v) game.set(s); say(`${nick}, на счету ${(s?.money ?? 1250).toLocaleString('ru-RU')} лей`); }
+    if (data) { nick = data.nick; game.setVip(data.vip); const newer = mine.uid === user.id && mine.at > Date.parse(data.updated_at) + 2000; const s = newer ? mine.s : data.save; if (s && s.v) game.set(s); say(`${nick}, на счету ${(s?.money ?? 50).toLocaleString('ru-RU')} лей`); }
     else { // имя из регистрации
       const n = user.user_metadata?.nick; let busyName = false;
       if (NAME.test(n || '') && clean(n) === n) { const { error: e } = await sb.from('players').insert({ id: user.id, nick: n, save: game.get() ?? {} }); if (!e) { nick = n; say('Готово, теперь всё сохраняется'); } else busyName = true; }
