@@ -80,6 +80,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   const btn = el('button', 'schoolbtn', game), info = el('div', 'schoolinfo', game), quit = el('button', 'schoolquit', game, 'Выйти из экзамена'), box = el('div', 'schooltest', game);
   btn.className = 'pill hud'; quit.className = 'pill hud'; info.className = 'hud'; btn.hidden = info.hidden = quit.hidden = box.hidden = true;
 
+  const again = new URLSearchParams(location.search).has('school'); // по ссылке школа открыта и с правами
   let save = { theory: false, license: false, t: 0, p: 0 }, door = null, exam = null, said = '', until = 0, text = '';
   const say = (t, sec = 5) => { said = t; until = performance.now() + sec * 1000; };
   const licensed = () => save.license || isDriver();
@@ -167,7 +168,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
       door = null;
       if (!car.driven && !busy && !exam) door = places.find((p) => Math.hypot(hero.position.x - p[0], hero.position.z - p[1]) < 5) ?? null;
       if (door) { door.x = door[0]; door.z = door[1]; door.name = door[2]; }
-      const show = Boolean(door) && !licensed() && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `Учиться в ${door.name}`;
+      const show = Boolean(door) && (!licensed() || again) && box.hidden; if (btn.hidden === show) btn.hidden = !show; if (show) btn.textContent = `Учиться в ${door.name}`;
       if (pending && !car.driven) { car.restore(pending.x, pending.z, pending.heading); car.health = pending.health; pending = null; }
       if (exam) run();
       const next = performance.now() < until ? said : '';
