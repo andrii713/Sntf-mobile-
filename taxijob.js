@@ -1,9 +1,9 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { copy } from './people.js?v=50';
+import { copy } from './people.js?v=51';
 
-const START = 20, PER5 = 1.5, GOAL = 20; // лей за посадку, лей за каждые 5 метров, поездок до Crown Victoria
+const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
   { name: 'Бабушка Мария', model: 'female12', hi: ['Buna ziua, puiule! Только не гони.', 'Ой, сынок, довези старушку.'], ride: ['А раньше тут одни подводы ездили…', 'Ты поел сегодня?'], bye: 'Mulțumesc, сынок! Держи.' },
   { name: 'Студент Ион', model: 'male07', hi: ['Salut! На пару опаздываю.', 'Привет, шеф, только быстро!'], ride: ['Сессия скоро, а я ничего не учил.', 'Можно музыку погромче?'], bye: 'Mersi, frate! Успел.' },
@@ -106,10 +106,11 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
   quit.addEventListener('click', () => { if (on && !car.driven) end(); else if (on) say('Сначала выйди из машины.'); });
 
   function finish() {
-    const j = job, km = Math.min(j.meters, j.limit), fare = Math.round((START + Math.floor(km / 5) * PER5) * 0.85); // минус 15%
-    const stars = Math.max(1, 5 - j.hits), tip = j.hits === 0 ? Math.round(fare * 0.15) : j.hits === 1 ? Math.round(fare * 0.05) : 0;
+    const j = job, km = Math.min(j.meters, j.limit), tier = save.trips >= NEXT[1] ? 2 : save.trips >= NEXT[0] ? 1 : 0; // какая по счёту машина
+    const fare = Math.round((START + Math.floor(km / 5) * PER5) * 0.85 * 1.15 ** tier); // минус 15%, с каждой новой машиной плюс 15%
+    const stars = Math.max(1, 5 - j.hits), tip = j.hits > 1 ? 0 : Math.round(fare * ((j.hits ? 0.05 : 0.15) + 0.07 * tier)); // с новой машиной чаевые на 7% больше
     earn(fare + tip); save.trips++; save.stars += stars; sound.play('good', 0.8); sound.play('doorclose', 0.9);
-    say(`${j.who.name}: «${j.who.bye}»  +${fare} лей${tip ? `, чаевые ${tip}` : ''}  ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${save.trips === GOAL ? '  Открыта Crown Victoria!' : ''}`, 7);
+    say(`${j.who.name}: «${j.who.bye}»  +${fare} лей${tip ? `, чаевые ${tip}` : ''}  ${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}${save.trips === NEXT[0] ? '  Открыт Logan!' : save.trips === NEXT[1] ? '  Открыт E-class!' : ''}`, 7);
     if (j.man) { j.man.root.visible = true; const [x, z] = car.place(-1.3, 0); j.man.root.position.set(x, 0, z); leaving = { man: j.man, x: j.to.sx, z: j.to.sz, t: 0 }; }
     job = null; way = null; beacon.visible = false; wait = 6; onChange();
   }
