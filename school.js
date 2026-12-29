@@ -81,7 +81,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   btn.className = 'pill hud'; quit.className = 'pill hud'; info.className = 'hud'; btn.hidden = info.hidden = quit.hidden = box.hidden = true;
 
   const again = new URLSearchParams(location.search).has('school'); // по ссылке школа открыта и с правами
-  let save = { theory: false, license: false, t: 0, p: 0 }, door = null, exam = null, said = '', until = 0, text = '';
+  let save = { theory: false, license: false, t: 0, p: 0 }, door = null, chosen = null, exam = null, said = '', until = 0, text = '';
   const say = (t, sec = 5) => { said = t; until = performance.now() + sec * 1000; };
   const licensed = () => save.license || isDriver();
   const price = (k) => PRICE[k][save[k] ? 1 : 0];
@@ -119,7 +119,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
 
   function drive() {
     close();
-    const school = door; if (!school) return;
+    const school = chosen; if (!school) return;
     const g = school.ground ??= findGround(plaza, school.x, school.z, keepInside);
     if (!g) return say('Рядом нет свободного места для площадки.');
     if (!charge('p')) return;
@@ -140,6 +140,7 @@ export function makeSchool({ scene, plaza, places, hero, car, sound, money, pay,
   quit.addEventListener('click', () => { if (exam) finish(false, 'Ты вышел из экзамена.'); });
   btn.addEventListener('click', () => {
     if (!door || exam) return;
+    chosen = door; // пока открыто окно, door пустой
     if (!save.theory) sheet(`Автошкола ${door.name}. Теория: 10 вопросов, можно 2 ошибки.`, [[`Начать тест — ${price('t')} лей`, test], ['Потом', close]]);
     else sheet(`Автошкола ${door.name}. Теория сдана, осталось вождение.`, [[`Вождение — ${price('p')} лей`, drive], ['Потом', close]]);
   });
