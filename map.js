@@ -9,7 +9,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
   for (const [x, z, name, rank, color] of plaza.places ?? []) { const old = PLACES.find((p) => p[2] === name); if (old) [old[0], old[1]] = [x, z]; else PLACES.push([x, z, name, rank, color]); }
   PLACES.sort((a, b) => a[3] - b[3]);
   let open = false, k = 1, cx = 0, cz = 0, low = 1, timer = 0; const touches = new Map();
-  const limit = () => { k = Math.max(low, Math.min(Math.max(low, el.clientWidth / 1170), k)); /* ближе нельзя: по ширине экрана около 1,2 км */ cx = Math.max(Math.min(...X), Math.min(Math.max(...X), cx)); cz = Math.max(Math.min(...Z), Math.min(Math.max(...Z), cz)); };
+  const limit = () => { k = Math.max(low, Math.min(6, k)); cx = Math.max(Math.min(...X), Math.min(Math.max(...X), cx)); cz = Math.max(Math.min(...Z), Math.min(Math.max(...Z), cz)); };
   // город — готовое фото (map-city.webp): x, z левого верхнего угла и размер в метрах. Грузится при первом открытии
   const [MX, MZ, MW, MH] = [-1212, -2630, 2396, 3246]; let photo = null;
   function draw() {
@@ -35,7 +35,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     c.save(); c.translate(hx, hy); c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill(); c.rotate(Math.PI - hero.rotation.y); c.fillStyle = '#fff'; c.strokeStyle = '#a3163a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   function toggle(on) {
-    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=78'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
+    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=79'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
     low = Math.min(el.clientWidth / (span[0] + 30), el.clientHeight / (span[1] + 30)); k = low; [cx, cz] = mid; draw(); timer = setInterval(draw, 200);
   }
   const at = (e) => { const b = el.getBoundingClientRect(); return rotated.matches ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top]; }; // игра в вертикальном телефоне повёрнута
