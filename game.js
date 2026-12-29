@@ -1,8 +1,8 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import { buildSquare } from './square.js?v=31';
-import { makePeople } from './people.js?v=31';
-import { makeAnimals } from './animals.js?v=31';
+import { buildSquare } from './square.js?v=32';
+import { makePeople } from './people.js?v=32';
+import { makeAnimals } from './animals.js?v=32';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
@@ -38,7 +38,9 @@ const TIRED_SPEED = 0.7;   // устал: еле идёт
 const TIRED_CLIP_SPEED = 0.6;
 
 const canvas = document.querySelector('#scene');
-const loading = document.querySelector('#loading'); clearInterval(window.loadTimer); window.loadShow(0.2);
+const loading = document.querySelector('#loading');
+// Каждая модель отмечается здесь, когда она скачана и поставлена в игру
+const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load = function (url, ok, progress, bad) { models.push(new Promise((end) => load.call(this, url, (g) => { try { ok(g); } finally { end(); } }, progress, (e) => { bad?.(e); end(); }))); }; }
 { const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -145,11 +147,10 @@ const setRate = (name, rate) => layers(name).forEach((a) => a.setEffectiveTimeSc
 const restart = (name, time) => layers(name).forEach((a) => { a.reset().play(); a.time = time; });
 // Персонажи: тело у каждого своё, движения общие. Герой SNTF только у владельца игры (правило стоит и в базе)
 const PERSONS = { sntf: 'SNTF', m1: 'Джинсовка', m2: 'Кепка', m3: 'Футболка', m4: 'Клетчатая рубашка', f1: 'Серая футболка', f2: 'Короткая стрижка' };
-let person = '', vip = false, wanted = '', worn = '', eyeRest = []; const bodies = new Map(), loader = new THREE.GLTFLoader(), got = { moves: 0, body: 0 };
-const progress = (part) => (e) => { if (!loading.isConnected) return; got[part] = e.loaded; window.loadShow(0.2 + 0.79 * Math.min(1, (got.moves + got.body) / 1.75e6)); };
-const fetchGlb = (name, onProgress) => new Promise((ok, bad) => loader.load(`models/persons/${name}.glb?v=1`, ok, onProgress, bad));
-const moves = fetchGlb('moves', progress('moves')).then((g) => g.animations);
-const body = (id) => { if (!bodies.has(id)) { const p = fetchGlb(id, progress('body')); p.catch(() => bodies.delete(id)); bodies.set(id, p); } return bodies.get(id); };
+let person = '', vip = false, wanted = '', worn = '', eyeRest = []; const bodies = new Map(), loader = new THREE.GLTFLoader();
+const fetchGlb = (name) => new Promise((ok, bad) => loader.load(`models/persons/${name}.glb?v=1`, ok, undefined, bad));
+const moves = fetchGlb('moves').then((g) => g.animations);
+const body = (id) => { if (!bodies.has(id)) { const p = fetchGlb(id); p.catch(() => bodies.delete(id)); bodies.set(id, p); } return bodies.get(id); };
 async function wear(id) { // надеть тело персонажа на героя
   wanted = id; const [clips, gltf] = await Promise.all([moves, body(id)]);
   if (wanted !== id || worn === id || driving) return;
@@ -166,7 +167,7 @@ async function wear(id) { // надеть тело персонажа на ге�
   splitClips(mixer, clips.map((c) => new THREE.AnimationClip(c.name, c.duration, c.tracks.map((t) => { if (!t.name.endsWith('.position')) return t; const n = t.clone(); n.values = n.values.map((v) => v * tall); return n; }))), legs, upper, 'Idle');
 }
 { let first = 'm1'; try { first = JSON.parse(localStorage.getItem('sntf-save'))?.s?.person; } catch { /* память закрыта */ } if (!PERSONS[first]) first = 'm1';
-  wear(first).then(() => loading.remove(), (err) => { console.error(err); loading.textContent = 'Не загрузилось. Обнови страницу'; }); }
+  Promise.all([wear(first), window.gameFiles]).then(ready).then(() => loading.remove(), (err) => { console.error(err); loading.textContent = 'Не загрузилось. Обнови страницу'; }); }
 
 // Управление: клавиатура, кнопки и джойстик
 const keys = {};
@@ -1016,7 +1017,7 @@ function openPick(done) {
   pick = { done, id: person || (vip ? 'sntf' : 'm1'), pos: hero.position.clone(), rot: hero.rotation.y, yaw, pitch, zoom };
   hero.position.set(...HERO_START); hero.rotation.y = heading = turnTo = START_YAW; yaw = START_YAW; pitch = 0; zoom = VIEWS[0];
   const ids = Object.keys(PERSONS).filter((k) => k !== 'sntf' || vip); facesEl.classList.toggle('four', ids.length > 6);
-  facesEl.replaceChildren(...ids.map((k) => { const b = document.createElement('button'), i = new Image(); b.dataset.id = k; b.setAttribute('aria-label', PERSONS[k]); i.src = `faces/${k}.webp`; i.alt = ''; b.append(i); b.addEventListener('click', () => tryOn(k)); return b; }));
+  facesEl.replaceChildren(...ids.map((k) => { const b = document.createElement('button'), i = new Image(); b.dataset.id = k; b.setAttribute('aria-label', PERSONS[k]); fileUrl(`faces/${k}.webp?v=1`).then((u) => { i.src = u; i.onload = () => URL.revokeObjectURL(u); }, () => {}); i.alt = ''; b.append(i); b.addEventListener('click', () => tryOn(k)); return b; }));
   pickEl.hidden = false; gameEl.classList.add('menu-open'); tryOn(pick.id);
 }
 async function tryOn(id) {
@@ -1063,12 +1064,25 @@ function daylight(dt) {
   const lit = plaza.materials.shopname; if (lit) { lit.emissive.set(0xffffff); lit.emissiveMap = lit.map; lit.emissiveIntensity = 0.75 * k; } xmas.night(k);
 }
 
+// Всё скачано: ставим модели, готовим материалы и картинки, чтобы в игре ничего не появлялось и не дёргалось
+async function ready() {
+  const rest = () => new Promise((ok) => setTimeout(ok, 0)); window.loadShow(0.91); await Promise.all(models); window.loadShow(0.94); await rest();
+  try {
+    await Promise.race([renderer.compileAsync(scene, camera), new Promise((ok) => setTimeout(ok, 8000))]); window.loadShow(0.96); await rest();
+    const pics = new Set(); scene.traverse((o) => { for (const m of [o.material].flat()) if (m) for (const v of Object.values(m)) if (v?.isTexture && v.image && !v.isRenderTargetTexture) pics.add(v); });
+    let k = 0; for (const t of pics) { renderer.initTexture(t); if (++k % 6 === 0) { window.loadShow(0.96 + 0.03 * k / pics.size); await rest(); } }
+    // один скрытый кадр, где видно сразу всё: телефон заранее получает и людей, и дальние дома
+    const was = [], dark = new Set(); scene.traverse((o) => { if (o.isLight) { let p = o, on = true; while (p) { on &&= p.visible; p = p.parent; } if (!on) dark.add(o); } was.push([o, o.visible, o.frustumCulled]); });
+    for (const [o] of was) { o.visible = !dark.has(o); o.frustumCulled = false; } try { renderer.render(scene, camera); } finally { for (const [o, v, f] of was) { o.visible = v; o.frustumCulled = f; } }
+  } catch (e) { console.warn(e); }
+  window.loadShow(1); warm = 20; await rest();
+}
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
 renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
-  if (inMenu && !pick && ++warm > 30) return;
+  if (loading.isConnected || inMenu && !pick && ++warm > 30) return;
   // Короткая заминка в момент попадания делает удар весомее
   const slow = hitStop > 0 ? 0.08 : slowMo > 0 ? 0.3 : 1;
   if (hitStop <= 0) slowMo = Math.max(0, slowMo - dt);

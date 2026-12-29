@@ -32,12 +32,7 @@ export function makePeople(scene, plaza) {
     const walk = clip('Walk'), idle = clip('Idle'); walk.time = rand(0, 1); idle.time = rand(0, 9); walk.setEffectiveWeight(0);
     people.push({ root, meshes, mixer, walk, idle, base: SPEED[name[0]] * size, pace: rand(0.86, 1.08), speed: 0, from: 0, to: 0, side: rand(-0.35, 0.35), wait: 0, scared: 0, stuck: 0, skip: 0, on: false });
   };
-  // Сначала грузится город и герой, люди подходят потом
-  (async () => {
-    for (let i = 0; i < WHO.length; i++) {
-      try { const g = await loader.loadAsync(`models/people/${WHO[i]}.glb?v=1`); add(g, WHO[i]); if (i < COUNT - WHO.length) add(g, WHO[i]); } catch (e) { console.error(e); }
-    }
-  })();
+  WHO.forEach((name, i) => loader.load(`models/people/${name}.glb?v=1`, (g) => { add(g, name); if (i < COUNT - WHO.length) add(g, name); }, undefined, (e) => console.error(e)));
   const seen = new T.Vector3(), step = new T.Vector3();
   const visible = (camera, x, z) => { seen.set(x, 1, z).project(camera); return seen.z < 1 && Math.abs(seen.x) < 1.1 && Math.abs(seen.y) < 1.2; };
   const place = (p, camera, hero, first) => {

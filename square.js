@@ -5,7 +5,7 @@ import { buildStation } from './station.js?v=31';
 import S2 from './station-data.js?v=31';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
-const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; i.src = `textures/${name}.webp?v=1`; });
+const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
 const NAMES = ['paver', 'paver_n', 'walk', 'tar', 'grass', 'd_stone', 'd_blocks', 'd_concrete', 'd_plaster', 'd_roof'];
 const photo = Object.fromEntries(await Promise.all(NAMES.map(async (n) => [n, await picture(n)])));
 
