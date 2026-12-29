@@ -1,5 +1,5 @@
 // Звуки игры: шаги, удары, двери, город. Громкость каждой группы настраивается и хранится в телефоне
-const FILES = { step: 5, hit: 3, soft: 3, swish: 2, dooropen: 0, doorclose: 0, click: 0, pick: 0, good: 0, talk: 0 }; // число вариантов, 0 — один файл без номера
+const FILES = { step: 5, hit: 3, soft: 3, swish: 2, dooropen: 0, doorclose: 0, click: 0, pick: 0, good: 0, talk: 0, bark: 4, wings: 2 }; // число вариантов, 0 — один файл без номера
 const KEY = 'sntf-sound', DEFAULT = { all: 80, city: 60, steps: 70, car: 80 };
 let levels = { ...DEFAULT }; try { const v = JSON.parse(localStorage.getItem(KEY)) || {}; for (const k in DEFAULT) if (v[k] >= 0 && v[k] <= 100) levels[k] = v[k]; } catch { /* память закрыта */ }
 let ctx = null, all, city, fx, bed = null; const bank = {}, last = {}, listeners = [], voices = {}; let speech = null, turn = 0;
@@ -18,10 +18,10 @@ export const sound = {
   levels, get ctx() { return ctx; }, get fx() { return fx; }, carLevel: () => curve(levels.all) * curve(levels.car),
   onChange(f) { listeners.push(f); },
   set(k, v) { levels[k] = v; apply(); try { localStorage.setItem(KEY, JSON.stringify(levels)); } catch { /* память закрыта */ } },
-  play(name, power = 1, rate = 1) {
+  play(name, power = 1, rate = 1, pan = 0) {
     const list = bank[name]; if (!ctx || ctx.state !== 'running' || !list?.length) return;
     let i = Math.floor(Math.random() * list.length); if (list.length > 1 && i === last[name]) i = (i + 1) % list.length; last[name] = i; // не повторять один и тот же подряд
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = list[i]; s.playbackRate.value = rate * (0.95 + Math.random() * 0.1); g.gain.value = power; s.connect(g).connect(fx); s.start();
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = list[i]; s.playbackRate.value = rate * (0.95 + Math.random() * 0.1); g.gain.value = power; s.connect(g); if (pan && ctx.createStereoPanner) { const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(fx); } else g.connect(fx); s.start();
   },
   async ready(name) { try { voices[name] ??= load(name); return await voices[name]; } catch { delete voices[name]; } }, // голос загружается заранее, когда подходишь
   async say(name) { // речь персонажа: город на это время тише. Возвращает длину в секундах

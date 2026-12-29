@@ -2,13 +2,13 @@
 import * as THREE from './lib/three.js';
 import { buildSquare } from './square.js?v=24';
 import { makePeople } from './people.js?v=28';
-import { makeAnimals } from './animals.js?v=28';
+import { makeAnimals } from './animals.js?v=29';
 import { buildXmas } from './xmas.js?v=23';
 import { bigMap } from './map.js?v=25';
 import { makeQuests } from './quest.js?v=27';
 import { makeCar, carSound } from './car.js?v=20';
 import { startAccount } from './account.js?v=26';
-import { sound } from './sound.js?v=27';
+import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -92,7 +92,7 @@ scene.add(sun, sun.target);
 
 // Площадь Василе Александри в Бельцах
 const plaza = buildSquare(scene), xmas = buildXmas(scene, plaza);
-const people = makePeople(scene, plaza), animals = makeAnimals(scene, plaza, people);
+const people = makePeople(scene, plaza), animals = makeAnimals(scene, plaza, people, sound);
 const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
 let driving = false, lookAway = 0, driveYaw = 0;
 const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру

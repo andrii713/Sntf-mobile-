@@ -7,7 +7,10 @@ const SPARE = [['C', -22, 72], ['C', 8, 56], ['C', 48, 66], ['C', 78, 66], ['all
 const SIZE = 12, FAR = 62;
 const rand = (a, b) => a + Math.random() * (b - a), wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a)), clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
-export function makeAnimals(scene, plaza, people) {
+export function makeAnimals(scene, plaza, people, sound) {
+  const ear = { x: 0, z: 0, rx: 1, rz: 0 }, hear = (name, x, z, reach, power, rate) => { // слышно только рядом: чем дальше, тем тише
+    const dx = x - ear.x, dz = z - ear.z, d = Math.hypot(dx, dz); if (d < reach) sound.play(name, power * (1 - d / reach) ** 1.5, rate, d > 1 ? clamp((dx * ear.rx + dz * ear.rz) / d * 0.7, -0.7, 0.7) : 0);
+  };
   const loader = new T.GLTFLoader(), F = plaza.frames, at = ([f, u, w]) => F[f].xz(u, w), spots = [...FLOCKS, ...SPARE].map(at);
   const free = (x, z) => { const p = { x, z }; plaza.resolve(p); return Math.hypot(p.x - x, p.z - z) < 0.02; };
   const near = (c) => { for (let k = 0; k < 12; k++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 3.4, x = c[0] + Math.cos(a) * r, z = c[1] + Math.sin(a) * r; if (free(x, z)) return [x, z]; } return c; };
@@ -26,7 +29,7 @@ export function makeAnimals(scene, plaza, people) {
   const COLORS = ['#ffffff', '#e9edf5', '#ffffff', '#8d8f96', '#f4f0ea', '#b9a79c']; // сизые, тёмные и рыжеватые
   flocks.forEach((f) => f.birds.forEach((b) => { b.color = new T.Color(COLORS[Math.floor(Math.random() * COLORS.length)]); }));
 
-  function rise(f, x, z) { // вся стая улетает подальше от того, кто спугнул
+  function rise(f, x, z) { hear('wings', spots[f.spot][0], spots[f.spot][1], 18, 0.9, 1); // вся стая улетает подальше от того, кто спугнул
     const taken = new Set(flocks.map((q) => q.spot)), here = spots[f.spot];
     const list = spots.map((s, i) => i).filter((i) => !taken.has(i) && Math.hypot(spots[i][0] - x, spots[i][1] - z) > 11).sort((i, j) => Math.hypot(spots[i][0] - here[0], spots[i][1] - here[1]) - Math.hypot(spots[j][0] - here[0], spots[j][1] - here[1]));
     if (list.length) f.spot = list[Math.floor(Math.random() * Math.min(3, list.length))]; const c = spots[f.spot], bow = rand(-9, 9), high = rand(4.5, 7.5);
@@ -40,15 +43,16 @@ export function makeAnimals(scene, plaza, people) {
     g.scene.traverse((o) => { if (o.isMesh) { o.castShadow = o.receiveShadow = true; meshes.push(o); } });
     const mixer = new T.AnimationMixer(g.scene), acts = {}; for (const c of g.animations) acts[c.name] = mixer.clipAction(c);
     const i = start[Math.floor(Math.random() * start.length)]; root.position.set(nodes[i][0], 0, nodes[i][1]);
-    dogs.push({ root, mixer, acts, now: '', size, from: i, to: next[i][0], wait: k ? 0 : rand(2, 6), speed: 0, run: 0, chase: null, rest: 'Idle', stuck: 0, meshes });
+    dogs.push({ root, mixer, acts, now: '', size, from: i, to: next[i][0], wait: k ? 0 : rand(2, 6), speed: 0, run: 0, bark: rand(3, 8), left: 0, voice: k ? 1.12 : 0.86, chase: null, rest: 'Idle', stuck: 0, meshes });
   }, undefined, (e) => console.error(e)));
   const play = (d, n) => { if (d.now === n) return; const a = d.acts[n].reset().fadeIn(0.25).play(); d.acts[d.now]?.fadeOut(0.25); d.now = n; return a; };
   const STEP = { Walk: 2.9, Gallop: 7.5 }; // метров в секунду при размере 1, чтобы лапы не скользили
 
   function dog(d, dt, hero, foe, car) {
     const q = d.root.position; d.wait -= dt; d.run -= dt; let tx, tz;
+    if ((d.bark -= dt) < 0) { if (d.left <= 0) d.left = Math.floor(rand(2, 5)); hear('bark', q.x, q.z, 15, 0.8, d.voice); d.bark = --d.left > 0 ? rand(0.35, 0.6) : rand(9, 22); }
     if (car.driven && Math.abs(car.speed) > 1.5 && Math.hypot(q.x - car.position.x, q.z - car.position.z) < 5 + Math.abs(car.speed) * 0.8) { // от машины убегает в сторону
-      const sn = Math.sin(car.heading), cs = Math.cos(car.heading), off = (q.x - car.position.x) * cs - (q.z - car.position.z) * sn, s = off < 0 ? -1 : 1; tx = q.x + cs * s * 5; tz = q.z - sn * s * 5; d.run = 1; d.wait = 0; d.chase = null;
+      const sn = Math.sin(car.heading), cs = Math.cos(car.heading), off = (q.x - car.position.x) * cs - (q.z - car.position.z) * sn, s = off < 0 ? -1 : 1; tx = q.x + cs * s * 5; tz = q.z - sn * s * 5; if (d.run <= 0) d.bark = 0.1; d.run = 1; d.wait = 0; d.chase = null;
     } else if (d.chase) { [tx, tz] = spots[d.chase.spot]; if (Math.hypot(tx - q.x, tz - q.z) < 1 || d.chase.birds[0].air || (d.time -= dt) < 0) { d.chase = null; d.wait = rand(3, 7); d.rest = 'Idle'; d.run = 0; } else d.run = 0.5; }
     else {
       [tx, tz] = nodes[d.to];
@@ -57,7 +61,7 @@ export function makeAnimals(scene, plaza, people) {
         for (const n of next[d.to]) { const dx = nodes[n][0] - tx, dz = nodes[n][1] - tz, l = Math.hypot(dx, dz) || 1, s = (dx * Math.sin(f) + dz * Math.cos(f)) / l + rand(0, 1.6) - (n === d.from ? 2 : 0) - (ok[n] ? 0 : 6); if (s > best) { best = s; pick = n; } }
         d.from = d.to; d.to = pick; [tx, tz] = nodes[pick];
         if (Math.random() < 0.3) { d.wait = rand(3, 9); d.rest = ['Idle', 'Idle_2', 'Idle_2_HeadLow', 'Eating'][Math.floor(Math.random() * 4)]; }
-        else if (Math.random() < 0.18) { const f2 = flocks.find((f3) => { const s = spots[f3.spot], l = Math.hypot(s[0] - q.x, s[1] - q.z); return !f3.birds[0].air && l > 4 && l < 16; }); if (f2) { d.chase = f2; d.time = 6; } } // погоняться за голубями
+        else if (Math.random() < 0.18) { const f2 = flocks.find((f3) => { const s = spots[f3.spot], l = Math.hypot(s[0] - q.x, s[1] - q.z); return !f3.birds[0].air && l > 4 && l < 16; }); if (f2) { d.chase = f2; d.time = 6; d.bark = 0.2; } } // погоняться за голубями
       }
     }
     let gx = tx - q.x, gz = tz - q.z; const l = Math.hypot(gx, gz) || 1; gx /= l; gz /= l; let want = d.wait > 0 ? 0 : d.run > 0 ? 3.9 : 0.95;
@@ -75,7 +79,7 @@ export function makeAnimals(scene, plaza, people) {
   return {
     flocks, dogs,
     update(dt, camera, hero, foe, car) {
-      frame++; if (Math.hypot(hero.x - hx, hero.z - hz) > 3) { hx = hero.x; hz = hero.z; } if (dt > 0) { pace += (Math.min(12, Math.hypot(hero.x - hx, hero.z - hz) / dt) - pace) * Math.min(1, dt * 8); hx = hero.x; hz = hero.z; }
+      frame++; ear.x = hero.x; ear.z = hero.z; ear.rx = camera.matrixWorld.elements[0]; ear.rz = camera.matrixWorld.elements[2]; if (Math.hypot(hero.x - hx, hero.z - hz) > 3) { hx = hero.x; hz = hero.z; } if (dt > 0) { pace += (Math.min(12, Math.hypot(hero.x - hx, hero.z - hz) / dt) - pace) * Math.min(1, dt * 8); hx = hero.x; hz = hero.z; }
       for (const d of dogs) { const l = Math.hypot(d.root.position.x - hero.x, d.root.position.z - hero.z); d.root.visible = l < 90; if (l > 110) continue; dog(d, dt, hero, foe, car); if (l < 90) d.mixer.update(dt); for (const m of d.meshes) m.castShadow = l < 24; }
       if (!sets.dark) return; const n = { ground: 0, legs: 0, air: 0, left: 0, right: 0, dark: 0 };
       const put = (k, m, b) => { const s = sets[k], i = n[k]++; s.setMatrixAt(i, m); if (b) s.setColorAt(i, b.color); };
