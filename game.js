@@ -68,7 +68,7 @@ const loading = document.querySelector('#loading');
 const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load = function (url, ok, progress, bad) { if (/models\/(people|animals|boxer)/.test(url)) return load.call(this, url, ok, progress, bad); models.push(new Promise((end) => load.call(this, url, (g) => { try { ok(g); } finally { end(); } }, progress, (e) => { bad?.(e); end(); }))); }; }
 { const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // чётче не нужно: телефон меньше греется
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 
 const SKY = 0xbaccd9; // цвет неба у горизонта
@@ -1235,7 +1235,7 @@ function frameDue(now) {
   const gap = now - perf.raw; perf.raw = now;
   if (gap > 500) { perf.gaps.length = 0; perf.from = 0; return true; } // игра была свёрнута
   if (perf.gaps.push(gap) === 40) { perf.period = Math.max(5, Math.min(perf.period, perf.gaps.sort((a, b) => a - b)[20])); perf.gaps.length = 0; }
-  const hz = perf.period > 50 ? 60 : 1000 / perf.period, every = Math.max(1, Math.round(hz / (perf.level > 1 ? 30 : 45))); // каждый N-й кадр экрана, чтобы шло ровно
+  const hz = perf.period > 50 ? 60 : 1000 / perf.period, every = Math.max(1, Math.round(hz / (perf.level > 0 ? 30 : 45))); // каждый N-й кадр экрана, чтобы шло ровно
   if (++perf.turn < every) return false;
   perf.turn = 0;
   if (loading.isConnected || inMenu) { perf.from = 0; return true; }
@@ -1243,7 +1243,7 @@ function frameDue(now) {
   perf.frames++;
   if (now - perf.from > 5000) {
     perf.slow = perf.frames * 1000 / (now - perf.from) < hz / every * 0.75 ? perf.slow + 1 : 0; perf.from = 0;
-    if (perf.slow >= 2 && perf.level < 2) { perf.slow = 0; if (++perf.level === 1) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15)); else sun.castShadow = false; }
+    if (perf.slow >= 2 && perf.level < 2) { perf.slow = 0; if (++perf.level === 2) sun.castShadow = false; } // чёткость не трогаем: сначала 30 кадров, потом без теней
   }
   return true;
 }
