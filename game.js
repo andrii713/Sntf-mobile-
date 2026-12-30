@@ -1,20 +1,21 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=103';
-import { buildSquare } from './square.js?v=103';
-import { makePeople } from './people.js?v=103';
-import { makeAnimals } from './animals.js?v=103';
+import FENCE from './fence-data.js?v=104';
+import { buildSquare } from './square.js?v=104';
+import { makePeople } from './people.js?v=104';
+import { makeAnimals } from './animals.js?v=104';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=103';
+import { buildSchools, makeSchool } from './school.js?v=104';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=103';
-import { makeCourier } from './courier.js?v=103';
-import { makeSnow } from './snow.js?v=103';
-import { makeQuests } from './quest.js?v=103';
+import { makeGas } from './gas.js?v=104';
+import { makeEmote } from './emote.js?v=104';
+import { makeCourier } from './courier.js?v=104';
+import { makeSnow } from './snow.js?v=104';
+import { makeQuests } from './quest.js?v=104';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=103';
-import { parks } from './fill.js?v=103';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=104';
+import { parks } from './fill.js?v=104';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -932,6 +933,7 @@ function update(dt) {
     setRate('Walk', pace * WALK_SPEED / WALK_CLIP_SPEED);
     setRate('Back', pace * BACK_SPEED / BACK_CLIP_SPEED);
     setRate('Run', back * (stamina < 0.3 ? 0.82 : 1) * RUN_SPEED / RUN_CLIP_SPEED);
+    emote.restore();
     courier.restore();
     snow.restore();
     mixer.update(dt);
@@ -939,6 +941,7 @@ function update(dt) {
     alive(dt);
     snow.pose();
     courier.pose();
+    emote.pose();
   }
 
   pitch = THREE.MathUtils.clamp(pitch, first ? -1.2 : -0.35, first ? 1.2 : 1.1);
@@ -1012,12 +1015,13 @@ useButton.append(useText); document.querySelector('#taxiinfo').parentElement.app
   .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
 let useTarget = null;
 function updateUse() {
-  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
+  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn', '#dancebtn', '#sitbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
   useButton.hidden = !useTarget; if (!useTarget) return;
   const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
 }
 useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
 const courier = makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
+const emote = makeEmote({ hero, bones, benches: plaza.benches, allowed: () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);

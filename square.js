@@ -1,15 +1,15 @@
-import { bend } from './bend.js?v=103';
+import { bend } from './bend.js?v=104';
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=103';
-import { decorate } from './decor.js?v=103';
-import { buildStation } from './station.js?v=103';
-import S2 from './station-data.js?v=103';
-import { buildDistricts } from './districts.js?v=103';
-import S3 from './districts-data.js?v=103';
-import { buildFill, greens, parks, gas } from './fill.js?v=103';
-import { signSetup, buildSigns } from './signs.js?v=103';
-import { buildFood } from './food.js?v=103';
+import D from './square-data.js?v=104';
+import { decorate } from './decor.js?v=104';
+import { buildStation } from './station.js?v=104';
+import S2 from './station-data.js?v=104';
+import { buildDistricts } from './districts.js?v=104';
+import S3 from './districts-data.js?v=104';
+import { buildFill, greens, parks, gas } from './fill.js?v=104';
+import { signSetup, buildSigns } from './signs.js?v=104';
+import { buildFood } from './food.js?v=104';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1067,7 +1067,8 @@ export function buildSquare(scene) {
   for (let u = -190; u < 140; u += 27) { mast(...C.xz(u, 49.5)); mast(...C.xz(u + 13, 80)); }
   const lantern = (u, w) => { const [x, z] = C.xz(u, w); if (!free(x, z, 0.4, true)) return; const f = new Frame(B, x, z, C.rx, C.rz), c = 0x2b2a2a; f.round(0, 0, 0, 0.5, 0.16, 0.1, c, 8, 'metal'); f.round(0, 0, 0.5, 4.2, 0.07, 0.05, c, 8, 'metal'); f.box(-0.75, 0.75, 3.75, 3.82, -0.03, 0.03, c, 'metal'); for (const s of [-1, 1]) { f.round(s * 0.72, 0, 3.8, 4.02, 0.09, 0.2, 0xe8c58b, 8); f.round(s * 0.72, 0, 4.02, 4.22, 0.2, 0.08, 0xe8c58b, 8); } post(x, z, 0.16); shine(f.at(0, 4.05, 0)); };
   for (const u of [-30, -17, 5, 24, 38]) lantern(u, 19.5); for (const u of [-38, -12, 12, 34]) lantern(u, 41);
-  const bench = (u, w, back) => { const [x, z] = C.xz(u, w); if (!free(x, z, 1.1, true)) return; const f = new Frame(B, x, z, C.rx * back, C.rz * back), wood = 0x9a6137; for (const s of [-0.8, 0.8]) { f.box(s - 0.04, s + 0.04, 0, 0.42, -0.22, 0.24, 0x2f3336); f.box(s - 0.04, s + 0.04, 0.42, 0.9, -0.26, -0.2, 0x2f3336); } for (let i = 0; i < 4; i++) f.box(-1, 1, 0.42, 0.46, -0.2 + i * 0.115, -0.11 + i * 0.115, wood); for (const y of [0.56, 0.72]) f.box(-1, 1, y, y + 0.11, -0.24, -0.2, wood); solid([f.xz(-1, 0.25), f.xz(1, 0.25), f.xz(1, -0.25), f.xz(-1, -0.25)]); const b = f.xz(1.7, 0); new Frame(B, ...b, 1, 0).round(0, 0, 0, 0.75, 0.2, 0.25, 0x3f6f9e, 10); post(...b, 0.25); };
+  const benches = [];
+  const bench = (u, w, back) => { const [x, z] = C.xz(u, w); if (!free(x, z, 1.1, true)) return; const f = new Frame(B, x, z, C.rx * back, C.rz * back), wood = 0x9a6137; for (const s of [-0.8, 0.8]) { f.box(s - 0.04, s + 0.04, 0, 0.42, -0.22, 0.24, 0x2f3336); f.box(s - 0.04, s + 0.04, 0.42, 0.9, -0.26, -0.2, 0x2f3336); } for (let i = 0; i < 4; i++) f.box(-1, 1, 0.42, 0.46, -0.2 + i * 0.115, -0.11 + i * 0.115, wood); for (const y of [0.56, 0.72]) f.box(-1, 1, y, y + 0.11, -0.24, -0.2, wood); solid([f.xz(-1, 0.25), f.xz(1, 0.25), f.xz(1, -0.25), f.xz(-1, -0.25)]); benches.push({ x, z, nx: f.nx, nz: f.nz }); const b = f.xz(1.7, 0); new Frame(B, ...b, 1, 0).round(0, 0, 0, 0.75, 0.2, 0.25, 0x3f6f9e, 10); post(...b, 0.25); };
   for (let u = -68; u < 125; u += 8.5) { bench(u - 0.1, 48.2, 1); } for (let u = -60; u < 130; u += 17) bench(u, 83, -1); for (const u of [-14, 2, 26]) bench(u, 30, 1);
   const kiosk = (u, w, i, c) => { const [x, z] = C.xz(u, w); if (!free(x, z, 1.9, true)) return; const f = new Frame(B, x, z, -C.rx, -C.rz); f.box(-1.7, 1.7, 0, 0.9, -1.1, 1.1, c); f.box(-1.6, 1.6, 0.9, 2.2, -1, 1, 0x55656f, 'metal'); for (const s of [-1.65, 0, 1.65]) f.box(s - 0.06, s + 0.06, 0.9, 2.2, 0.98, 1.08, 0xf0f0ee); f.box(-1.9, 1.9, 2.2, 2.75, -1.25, 1.5, 0xf0f0ee); sign(f, i, -1.5, 1.5, 2.26, 2.69, 1.53); solid([f.xz(-1.7, 1.1), f.xz(1.7, 1.1), f.xz(1.7, -1.1), f.xz(-1.7, -1.1)]); };
   kiosk(52, 79.5, 6, 0x7a4a2c); kiosk(70, 79, 8, 0x3f7a4c); kiosk(-50, 91, 9, 0xb5762a); kiosk(96, 76, 11, 0xa8332c);
@@ -1112,7 +1113,7 @@ export function buildSquare(scene) {
   }
   decorate(scene, { roads, solids, circles, towns });
   return {
-    towns, roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
+    benches, towns, roads, solids, circles, trees, lamps, materials: M, spots: spots.broad, frames: { C, hall, alley },
     places: [[...pool.reduce((s, p) => [s[0] + p[0] / pool.length, s[1] + p[1] / pool.length], [0, 0]), 'Фонтан', 2, '#5aa9ff'], [...C.xz(160, 66), 'Танк Т-34', 1], [...hall.xz(0, 20), 'Штефан чел Маре', 2], [...hall.xz(-25, 35), '2027', 2, '#ffc247'], [...alley.xz(101, 0), 'Центральный парк', 1, '#3ddc84'], [-252, -162, 'Остановка «Центру»', 1, '#5aa9ff'], [...C.xz(0, 122), 'North', 2], [843, -870, 'Автовокзал', 1, '#5aa9ff'], [546, -680, 'Zen', 1, '#ffc247'], [800, -400, 'Plaza', 1], [960, -635, 'Evimall', 1, '#ffc247'], [-774, 306, '8-й квартал', 1, '#3ddc84'], [-482, -1660, 'БАМ', 1, '#3ddc84'], [-492, -1597, 'ТЦ Bum', 2], [-128, -753, 'Orso', 2, '#ffc247'], [-452, -1209, 'Orso', 2, '#ffc247'], [784, -283, 'Orso', 2, '#ffc247'], [584, -715, 'Linella', 3], [960, -480, 'Metro', 2], [889, -776, 'VisPas', 3], [740, -716, 'Petrom', 2, '#ffd21e'], [828, -603, 'Rompetrol', 2, '#f08a1c'], ...gas.map(([x, z], i) => [x, z, ['Vento', 'Tirex Petrol'][i], 2, ['#c4262e', '#1c4fa8'][i]]), ...parks.map(([x, z]) => [x, z, 'Таксопарк', 1, '#ffd21e'])],
     resolve(p) {
       const R = 0.38;
