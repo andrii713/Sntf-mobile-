@@ -58,3 +58,6 @@ Modern Commuter Scooter (GLB прислан автором игры), перек
 
 ## Курьерский рюкзак
 Foodpanda Bag, aliashasim (CGTrader, Royalty Free License), перекрашен.
+
+## Поза водителя скутера
+Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.com/packs/universalanimationlibrary.html

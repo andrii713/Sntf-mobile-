@@ -1,20 +1,20 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=101';
-import { buildSquare } from './square.js?v=101';
-import { makePeople } from './people.js?v=101';
-import { makeAnimals } from './animals.js?v=101';
+import FENCE from './fence-data.js?v=102';
+import { buildSquare } from './square.js?v=102';
+import { makePeople } from './people.js?v=102';
+import { makeAnimals } from './animals.js?v=102';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=101';
+import { buildSchools, makeSchool } from './school.js?v=102';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=101';
-import { makeCourier } from './courier.js?v=101';
-import { makeSnow } from './snow.js?v=101';
-import { makeQuests } from './quest.js?v=101';
+import { makeGas } from './gas.js?v=102';
+import { makeCourier } from './courier.js?v=102';
+import { makeSnow } from './snow.js?v=102';
+import { makeQuests } from './quest.js?v=102';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=101';
-import { parks } from './fill.js?v=101';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=102';
+import { parks } from './fill.js?v=102';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1017,7 +1017,7 @@ function updateUse() {
   const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
 }
 useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
-const courier = makeCourier({ scene, plaza, hero, bones, bone: motionBone, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
+const courier = makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);

@@ -1,8 +1,9 @@
 // Курьер Glovo: смена у жёлтого дома, заказ в ресторане, доставка к дому на скутере или пешком.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=101';
-import { graph, route } from './taxijob.js?v=101';
-import { paint } from './scooter.js?v=101';
+import { marker } from './marker.js?v=102';
+import { graph, route } from './taxijob.js?v=102';
+import { paint } from './scooter.js?v=102';
+import { makeRider } from './rider.js?v=102';
 
 const FAST = 11, DOOR = [7.4, -62.8], START = [9.6, -61.4], PARK = [11, -64.4];
 const PLACES = [['McDonald’s', -154.8, -768.7], ['Andy’s Pizza', 759.6, -831.8], ['Oliva', 179, -226.5], ['Star Kebab', -22.5, -2.7]];
@@ -19,7 +20,7 @@ function scooter() { // пока модель грузится, группа п�
   return root;
 }
 
-export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keepInside, allowed }) {
+export function makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed }) {
   const bike = scooter(); bike.visible = false; scene.add(bike);
   const put = ([x, z]) => { const p = new T.Vector3(x, 0, z); plaza.resolve(p); keepInside(p); return p.setY(0); };
   const startRing = marker(scene, ...START, 1.2), goalRing = marker(scene, 0, 0, 1.8); goalRing.visible = false;
@@ -68,16 +69,7 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
     else if (act === 'off') { riding = false; const a = hero.rotation.y, p = put([me().x + Math.cos(a) * 0.9, me().z - Math.sin(a) * 0.9]); me().copy(p); }
   });
 
-  // посадка: ноги и руки как за рулём, таз чуть ниже и назад
-  const saved = [], keep = (o) => saved.push([o, o.quaternion.clone(), o.position.clone()]), X = [1, 0, 0], Y = [0, 1, 0];
-  const SIT = [['Spine', X, 0.12], ['L_Thigh', X, -1.3], ['R_Thigh', X, -1.3], ['L_Calf', X, 1.15], ['R_Calf', X, 1.15], ['L_UpperArm', X, -0.85], ['R_UpperArm', X, -0.85], ['L_Forearm', X, -0.4], ['R_Forearm', X, -0.4], ['L_UpperArm', Y, -0.1], ['R_UpperArm', Y, 0.1], ['Neck', X, -0.08]];
-  function restore() { while (saved.length) { const [o, q, p] = saved.pop(); o.quaternion.copy(q); o.position.copy(p); } }
-  function pose() {
-    if (!riding || !bones.Pelvis) return;
-    const body = hero.children.find((o) => o.getObjectByName(bones.Pelvis.name)); if (!body) return;
-    keep(body); body.position.y -= 0.07; body.position.z -= 0.14; hero.updateMatrixWorld(true);
-    for (const [n, axis, angle] of SIT) { const b = bones[n]; if (b) { keep(b); bone(n, axis, angle); } }
-  }
+  const rider = makeRider(hero, bones), restore = rider.restore, pose = () => { if (riding) rider.pose(); };
 
   return {
     restore, pose,
@@ -96,7 +88,7 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
           const moved = Math.hypot(p.x - bike.position.x, p.z - bike.position.z); fast = moved / Math.max(dt, 1e-3);
           bike.position.set(p.x, 0, p.z); bike.rotation.y = hero.rotation.y; if (fast < 2) act = 'off';
         } else if (Math.hypot(p.x - bike.position.x, p.z - bike.position.z) < 2.6) act = 'ride';
-        bag.visible = true; bag.rotation.y = hero.rotation.y; { const back = riding ? -0.14 : 0; bag.position.set(p.x + Math.sin(bag.rotation.y) * back, p.y + (riding ? -0.04 : 0), p.z + Math.cos(bag.rotation.y) * back); }
+        bag.visible = true; bag.rotation.y = hero.rotation.y; { const back = riding ? -0.14 : 0; bag.position.set(p.x + Math.sin(bag.rotation.y) * back, p.y + (riding ? -0.1 : 0), p.z + Math.cos(bag.rotation.y) * back); }
         if (!job && !offer && (wait -= dt) <= 0) make();
         if (job) {
           const g = goalOf(), d = Math.hypot(p.x - g.x, p.z - g.z);
