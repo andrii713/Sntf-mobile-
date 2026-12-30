@@ -1,8 +1,8 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=106';
-import { copy } from './people.js?v=106';
+import { marker } from './marker.js?v=107';
+import { copy } from './people.js?v=107';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
@@ -97,7 +97,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
   function begin(booth) {
     nodes ??= graph(plaza.roads);
     on = true; home = { x: car.position.x, z: car.position.z, heading: car.heading, health: car.health };
-    car.restore(...booth.spawn, booth.heading); car.health = 1; car.taxi(tierNow()); wait = 3; quit.hidden = false; say('Ты принят! Твоё такси стоит во дворе. Садись в машину.', 7); sound.play('good', 0.6);
+    car.restore(...booth.spawn, booth.heading); car.health = 1; car.taxi(tierNow()); wait = 3; sat = false; away = 0; quit.hidden = true; say('Ты принят! Твоё такси стоит во дворе. Садись в машину.', 7); sound.play('good', 0.6);
   }
   function end() {
     drop(); if (leaving) { scene.remove(leaving.man.root); leaving = null; }
@@ -117,7 +117,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     job = null; way = null; beacon.visible = false; wait = 6; onChange();
   }
 
-  let text = '';
+  let text = '', sat = false, away = 0;
   function update(dt, busy) {
     const driving = car.driven, p = hero.position;
     booth = driving || busy || on ? null : booths.find((b) => Math.hypot(p.x - b.door[0], p.z - b.door[1]) < 4) ?? null;
@@ -125,6 +125,10 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     if (btn.hidden !== !booth) btn.hidden = !booth;
     if (!on) { if (performance.now() < saidUntil) { info.hidden = false; info.textContent = said; } else if (info.textContent === said && said) info.hidden = true; return; }
     if (leaving) { leaving.man.mixer.update(dt); leaving.t += dt; if (step(leaving.man, leaving.x, leaving.z, dt) && leaving.t > 3 || leaving.t > 12) { scene.remove(leaving.man.root); leaving = null; } }
+    // вышел из машины — есть кнопка и 20 секунд, чтобы вернуться (до первой посадки — 60)
+    if (driving) { sat = true; away = 0; } else if (!busy) away += dt;
+    quit.hidden = driving || !sat;
+    if (away > (sat ? 20 : 60)) { end(); say('Смена закончена: ты ушёл из машины.', 5); return; }
     const slow = Math.abs(car.speed) < 1.2;
     if (!job && !driving && car.level !== tierNow()) car.taxi(tierNow()); // новая машина появляется, когда выйдешь из старой
     if (!job) { if (driving && (wait -= dt) <= 0) { wait = 3; order(); } }
@@ -149,6 +153,7 @@ export function makeTaxi({ scene, plaza, parks, hero, car, sound, earn, keepInsi
     // текст виден, только пока что-то говорится; куда ехать показывает карта
     const next = performance.now() < saidUntil ? said : '';
     info.hidden = busy || !next; if (next !== text) info.textContent = text = next;
+    if (sat && !driving) { info.hidden = busy; info.textContent = `Вернись в машину: ${Math.ceil(20 - away)} сек.`; text = ''; }
   }
 
   return {

@@ -6,35 +6,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>SNTF Mobile</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="modulepreload" href="game.js?v=106" />
+  <link rel="modulepreload" href="game.js?v=107" />
   <link rel="modulepreload" href="lib/three.js" />
-  <link rel="modulepreload" href="square.js?v=106" />
-  <link rel="modulepreload" href="bend.js?v=106" />
-  <link rel="modulepreload" href="food.js?v=106" />
-  <link rel="modulepreload" href="square-data.js?v=106" />
-  <link rel="modulepreload" href="decor.js?v=106" />
-  <link rel="modulepreload" href="station.js?v=106" />
-  <link rel="modulepreload" href="station-data.js?v=106" />
-  <link rel="modulepreload" href="districts.js?v=106" />
-  <link rel="modulepreload" href="signs.js?v=106" />
-  <link rel="modulepreload" href="signs-data.js?v=106" />
-  <link rel="modulepreload" href="districts-data.js?v=106" />
-  <link rel="modulepreload" href="service.js?v=106" />
-  <link rel="modulepreload" href="fill.js?v=106" />
-  <link rel="modulepreload" href="fill-data.js?v=106" />
-  <link rel="modulepreload" href="people.js?v=106" />
+  <link rel="modulepreload" href="square.js?v=107" />
+  <link rel="modulepreload" href="bend.js?v=107" />
+  <link rel="modulepreload" href="food.js?v=107" />
+  <link rel="modulepreload" href="square-data.js?v=107" />
+  <link rel="modulepreload" href="decor.js?v=107" />
+  <link rel="modulepreload" href="station.js?v=107" />
+  <link rel="modulepreload" href="station-data.js?v=107" />
+  <link rel="modulepreload" href="districts.js?v=107" />
+  <link rel="modulepreload" href="signs.js?v=107" />
+  <link rel="modulepreload" href="signs-data.js?v=107" />
+  <link rel="modulepreload" href="districts-data.js?v=107" />
+  <link rel="modulepreload" href="service.js?v=107" />
+  <link rel="modulepreload" href="fill.js?v=107" />
+  <link rel="modulepreload" href="fill-data.js?v=107" />
+  <link rel="modulepreload" href="people.js?v=107" />
   <link rel="modulepreload" href="walk-data.js" />
-  <link rel="modulepreload" href="animals.js?v=106" />
+  <link rel="modulepreload" href="animals.js?v=107" />
   <link rel="modulepreload" href="xmas.js?v=23" />
   <link rel="modulepreload" href="map.js?v=28" />
-  <link rel="modulepreload" href="taxijob.js?v=106" />
-  <link rel="modulepreload" href="courier.js?v=106" />
-  <link rel="modulepreload" href="scooter.js?v=106" />
-  <link rel="modulepreload" href="rider.js?v=106" />
-  <link rel="modulepreload" href="quest.js?v=106" />
-  <link rel="modulepreload" href="snow.js?v=106" />
-  <link rel="modulepreload" href="marker.js?v=106" />
-  <link rel="modulepreload" href="gas.js?v=106" />
+  <link rel="modulepreload" href="taxijob.js?v=107" />
+  <link rel="modulepreload" href="courier.js?v=107" />
+  <link rel="modulepreload" href="scooter.js?v=107" />
+  <link rel="modulepreload" href="rider.js?v=107" />
+  <link rel="modulepreload" href="quest.js?v=107" />
+  <link rel="modulepreload" href="snow.js?v=107" />
+  <link rel="modulepreload" href="marker.js?v=107" />
+  <link rel="modulepreload" href="gas.js?v=107" />
   <link rel="modulepreload" href="car.js?v=27" />
   <link rel="modulepreload" href="account.js?v=31" />
   <link rel="modulepreload" href="sound.js?v=29" />
@@ -189,6 +189,12 @@
     #fuel .on { fill:#7ff0a4; fill-opacity:1; } #fuelbox.low .on { fill:#ff5a5f; } #fuelbox.low { color:#ff5a5f; animation:low 1s infinite; } @keyframes low { 50% { opacity:.35; } }
     .tell { stroke:#fff; stroke-opacity:.45; } #l-head.on { stroke:#7ff0a4; stroke-opacity:1; } #l-hand.on, #l-engine.on { stroke:#ff5a5f; stroke-opacity:1; } #l-left.on, #l-right.on { stroke:#7ff0a4; stroke-opacity:1; }
     .small #dash { transform:translateX(-45%) scale(.7); transform-origin:50% 100%; } .small #steer { left:calc(10px + var(--l)); } .small #horn, .small #lights { width:40px; height:40px; bottom:calc(80px + var(--b)); } .small #lights { left:calc(50% - 90px); } .small #horn { left:calc(50% - 44px); } .small #pedals { right:calc(10px + var(--r)); } .small #hand { right:calc(112px + var(--r)); }
+    /* кнопки поменьше */
+    #steer { width:152px; height:72px; } #steer .glass { width:70px; height:70px; border-radius:22px; } #right { left:80px; }
+    #pedals { width:136px; height:100px; } #gas { width:54px; height:100px; border-radius:20px; } #brake { right:64px; width:70px; height:70px; border-radius:20px; }
+    #horn, #lights { width:38px; height:38px; } #hand { right:calc(100px + var(--r)); bottom:calc(96px + var(--b)); width:40px; height:40px; } #exit { width:38px; height:38px; }
+    #taxiquit { height:28px; padding:0 10px; border-radius:14px; font-size:11px; }
+    .small #horn, .small #lights { width:34px; height:34px; } .small #hand { right:calc(90px + var(--r)); }
   </style>
 </head>
 <body>
@@ -209,7 +215,7 @@
         $('#full').addEventListener('click', () => { box.hidden = false; }); $('#fullok').addEventListener('click', () => { box.hidden = true; try { localStorage.setItem('sntf-full', 1); } catch { /* память закрыта */ } });
         for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, (q) => q.preventDefault(), { passive: false }); }
     </script>
-    <script src="load.js?v=106"></script>
+    <script src="load.js?v=107"></script>
     <div id="hurt"></div><div id="fade"></div>
     <div class="hud" id="foe"><i></i></div>
     <div class="hud" id="gain"></div>
@@ -264,6 +270,6 @@
       <li>Звуки: Kenney (CC0); Oculus Audio Pack, Meta (CC BY 4.0, сокращены)</li>
       <li>three.js (MIT), supabase-js (MIT), иконки Lucide (ISC)</li></ul></div></div>
   </main>
-  <script type="module" src="game.js?v=106"></script>
+  <script type="module" src="game.js?v=107"></script>
 </body>
 </html>
