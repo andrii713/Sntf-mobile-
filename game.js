@@ -1,21 +1,23 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=105';
-import { buildSquare } from './square.js?v=105';
-import { makePeople } from './people.js?v=105';
-import { makeAnimals } from './animals.js?v=105';
+import FENCE from './fence-data.js?v=106';
+import { buildSquare } from './square.js?v=106';
+import { makePeople } from './people.js?v=106';
+import { makeAnimals } from './animals.js?v=106';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=105';
+import { buildSchools, makeSchool } from './school.js?v=106';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=105';
-import { makeEmote } from './emote.js?v=105';
-import { makeCourier } from './courier.js?v=105';
-import { makeSnow } from './snow.js?v=105';
-import { makeQuests } from './quest.js?v=105';
+import { makeGas } from './gas.js?v=106';
+import { makeEmote } from './emote.js?v=106';
+import { makeGrandmas } from './grandma.js?v=106';
+import { makeHoles } from './holes.js?v=106';
+import { makeCourier } from './courier.js?v=106';
+import { makeSnow } from './snow.js?v=106';
+import { makeQuests } from './quest.js?v=106';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=105';
-import { parks } from './fill.js?v=105';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=106';
+import { parks } from './fill.js?v=106';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1021,6 +1023,7 @@ function updateUse() {
 }
 useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
 const courier = makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
+const grandmas = makeGrandmas({ scene, plaza, sound }), holes = makeHoles(scene, plaza);
 const emote = makeEmote({ hero, bones, benches: plaza.benches, allowed: () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
@@ -1202,6 +1205,8 @@ renderer.setAnimationLoop((now) => {
   if (dummy.mode === 'fight' || punch.active) people.scare(hero.position.x, hero.position.z, punch.active && dummy.mode !== 'fight' ? 3 : 7); // от драки расходятся
   people.update(dt * slow, camera, eye, dummy.root.position, car);
   animals.update(dt * slow, camera, eye, dummy.root.position, car);
+  holes.update(dt, car, driving, (p) => { shake = Math.max(shake, 0.6 + p); sound.play('hit', 0.3 + p * 0.4, 0.55); });
+  grandmas.update(dt, driving ? car.position : hero.position, driving ? Math.abs(car.speed) > 6 : speed > 3, gameEl.classList.contains('menu-open'));
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
   if (showing) showing.forEach((g, i) => {
