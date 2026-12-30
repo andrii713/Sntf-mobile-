@@ -22,6 +22,8 @@ const CARS = [
   { len: 4.72, speed: 200, file: 'models/cars/e34.glb?v=1', tune: { speedLimitKph: 200, peakTorqueNm: 260, peakPowerPs: 192, brake: 1.25, grip: 1.26, rearSlideGripPct: 90, frontSpring: 30, rearSpring: 27, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } },
   { len: 4.47, speed: 185, file: 'models/cars/astra.glb?v=1', tune: { speedLimitKph: 185, peakTorqueNm: 230, peakPowerPs: 170, brake: 1.3, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } }
 ];
+// ?drift=1: пробная езда в духе CarX: держит дорогу, с ручника идёт в дрифт с дымом, руль помогает ловить занос
+const DRIFT = new URLSearchParams(location.search).has('drift');
 const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
 const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // сторона (плюс — левая) и перед/зад
@@ -67,6 +69,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   const mods = {}; // тюнинг из сервиса: двигатель, тормоза, шины, подвеска, дрифт
   const tuned = () => {
     const t = { ...TUNE, ...CARS[level].tune }, m = mods[level];
+    if (DRIFT && !cab) Object.assign(t, { tractionControl: false, grip: t.grip + 0.14, rearSlideGripPct: 86, rearPeakSlipDeg: 9, rearDiffLockPct: 45, steeringSpeedReduction: 0.8, highSpeedSteering: 1, peakTorqueNm: Math.round(t.peakTorqueNm * 1.15), peakPowerPs: Math.round(t.peakPowerPs * 1.15) });
     if (!m || cab) return t;
     t.speedLimitKph += 10 * m.e; t.peakTorqueNm = Math.round(t.peakTorqueNm * (1 + 0.14 * m.e)); t.peakPowerPs = Math.round(t.peakPowerPs * (1 + 0.14 * m.e));
     t.brake += 0.15 * m.b; t.grip += 0.07 * m.t;
@@ -209,7 +212,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
       const nx = Math.cos(car.heading) * 0.085, nz = -Math.sin(car.heading) * 0.085, now = [x - nx, z - nz, x + nx, z + nz], old = lastMark[k];
       if (old && Math.hypot(old[0] - now[0], old[1] - now[1]) < 0.18) return;
       if (old && Math.hypot(old[0] - now[0], old[1] - now[1]) < 2) { tp.set([old[0], 0.045, old[1], old[2], 0.045, old[3], now[0], 0.045, now[1], now[2], 0.045, now[3]], mark * 12); mark = (mark + 1) % TRACKS; trail.attributes.position.needsUpdate = true; track.visible = true; }
-      lastMark[k] = now; if (puffTime <= 0) smoke(x, 0.25, z, 0xe4e4e2, 1.5, 0.9, 0.9);
+      lastMark[k] = now; if (puffTime <= 0) smoke(x, 0.25, z, 0xe4e4e2, DRIFT ? 2.6 : 1.5, DRIFT ? 1.5 : 0.9, 0.9);
     });
     if (slip && puffTime <= 0) puffTime = 0.07;
     if (car.health < 0.35 && car.driven && puffTime <= 0) { const [x, z] = car.place(0, 1.3); smoke(x, 1.05, z, car.health < 0.18 ? 0x3a3a3a : 0x9a9a98, 1.1, 1.3, 1.3); puffTime = 0.13; } // побитый мотор дымит
@@ -231,6 +234,10 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     awake = car.driven || Math.hypot(unit.speed, unit.sideSpeed) > 0.08 ? 1 : awake - dt;
     const strong = car.health < 0.3 ? 0.6 : 1; // побитая машина едет хуже
     const press = car.driven ? { gas: input.gas > 0 && !(input.brake > 0), brake: input.brake > 0, turn: input.turn ?? input.steer, handbrake: hand } : { handbrake: true };
+    if (DRIFT && car.driven) { // помощь рулём: колёса сами смотрят туда, куда несёт машину
+      const v = unit.velocity, h = car.heading, forward = v.x * Math.sin(h) + v.z * Math.cos(h), left = v.x * Math.cos(h) - v.z * Math.sin(h);
+      if (forward > 4 && Math.abs(left) > 1.2) press.turn = T.MathUtils.clamp(press.turn + T.MathUtils.clamp((left - Math.sign(left) * 1.2) / forward * 1.4, -0.65, 0.65), -1, 1);
+    }
     wallTime -= dt; if (wallTime <= 0) { surroundings(); wallTime = 0.12; }
     late = Math.min(late + dt, STEP * 8);
     while (late >= STEP) {
