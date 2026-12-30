@@ -1,24 +1,24 @@
-import { buildParked } from './parked.js?v=110';
+import { buildParked } from './parked.js?v=111';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=110';
-import { buildSquare } from './square.js?v=110';
-import { makePeople } from './people.js?v=110';
-import { makeAnimals } from './animals.js?v=110';
+import FENCE from './fence-data.js?v=111';
+import { buildSquare } from './square.js?v=111';
+import { makePeople } from './people.js?v=111';
+import { makeAnimals } from './animals.js?v=111';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=110';
+import { buildSchools, makeSchool } from './school.js?v=111';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=110';
-import { makeEmote } from './emote.js?v=110';
-import { makeGrandmas } from './grandma.js?v=110';
-import { makeHoles } from './holes.js?v=110';
-import { makeCourier } from './courier.js?v=110';
-import { makeSnow } from './snow.js?v=110';
-import { makeQuests } from './quest.js?v=110';
+import { makeGas } from './gas.js?v=111';
+import { makeEmote } from './emote.js?v=111';
+import { makeGrandmas } from './grandma.js?v=111';
+import { makeHoles } from './holes.js?v=111';
+import { makeCourier } from './courier.js?v=111';
+import { makeSnow } from './snow.js?v=111';
+import { makeQuests } from './quest.js?v=111';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=110';
-import { parks } from './fill.js?v=110';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=111';
+import { parks } from './fill.js?v=111';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -119,7 +119,7 @@ scene.add(sun, sun.target);
 const plaza = buildSquare(scene), xmas = buildXmas(scene, plaza);
 const people = makePeople(scene, plaza), animals = makeAnimals(scene, plaza, people, sound);
 const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
-const parked = buildParked(scene, plaza, parks);
+const parked = buildParked(scene, plaza, parks, car);
 let driving = false, lookAway = 0, driveYaw = 0;
 const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру
 
@@ -1211,7 +1211,7 @@ renderer.setAnimationLoop((now) => {
     g.visible = !taxi.on && (car.level !== i || Math.hypot(car.position.x - s.spot[0], car.position.z - s.spot[1]) > 3);
     if (g.visible && !driving && Math.hypot(hero.position.x - s.spot[0], hero.position.z - s.spot[1]) < 3.2) { car.taxi(i); car.restore(...s.spot, s.heading); g.visible = false; }
   });
-  parked.update(eye);
+  parked.update(eye, hero.position, !driving, !taxi.on && !school.on);
   fence.visible = !school.on;
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));

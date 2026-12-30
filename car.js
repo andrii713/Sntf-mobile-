@@ -16,7 +16,11 @@ const TUNE = {
 const CARS = [
   { len: 4.15, speed: 110, tune: {} },
   { len: 4.4, speed: 140, file: 'models/cars/logan.glb?v=1', tune: { speedLimitKph: 140, peakTorqueNm: 130, peakPowerPs: 92, brake: 1.05, grip: 1.16, rearSlideGripPct: 93, frontSpring: 24, rearSpring: 21 } },
-  { len: 4.7, speed: 180, file: 'models/cars/eclass.glb?v=1', tune: { speedLimitKph: 180, peakTorqueNm: 240, peakPowerPs: 184, brake: 1.25, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } }
+  { len: 4.7, speed: 180, file: 'models/cars/eclass.glb?v=1', tune: { speedLimitKph: 180, peakTorqueNm: 240, peakPowerPs: 184, brake: 1.25, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } },
+  // стоят на стоянке таксопарка, берутся без такси
+  { len: 4.86, speed: 190, file: 'models/cars/superb.glb?v=1', tune: { speedLimitKph: 190, peakTorqueNm: 250, peakPowerPs: 190, brake: 1.25, grip: 1.28, rearSlideGripPct: 96, frontSpring: 26, rearSpring: 23, frontAntiRoll: 11, rearAntiRoll: 6, compression: 1400, rebound: 2400 } },
+  { len: 4.72, speed: 200, file: 'models/cars/e34.glb?v=1', tune: { speedLimitKph: 200, peakTorqueNm: 260, peakPowerPs: 192, brake: 1.25, grip: 1.26, rearSlideGripPct: 90, frontSpring: 30, rearSpring: 27, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } },
+  { len: 4.47, speed: 185, file: 'models/cars/astra.glb?v=1', tune: { speedLimitKph: 185, peakTorqueNm: 230, peakPowerPs: 170, brake: 1.3, grip: 1.3, rearSlideGripPct: 96, frontSpring: 28, rearSpring: 25, frontAntiRoll: 12, rearAntiRoll: 7, compression: 1500, rebound: 2500 } }
 ];
 const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
@@ -95,7 +99,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
       body.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = o.material.name === 'paint' ? 2 : 1.4; } });
       group.visible = false; // кузов пока отдельно: лучи меряют его в собственных координатах
       if (n === 1) plates(body, group, 0.4, 0.515);
-      else {
+      else if (n === 2) { // у машин со стоянки номера свои
         plates(body, group, 0.38, 0.72);
         const ray = new T.Raycaster(), mat = new T.MeshStandardMaterial({ map: checks(), roughness: 0.5 });
         for (const s of [-1, 1]) { let x = 0.9; ray.set(new T.Vector3(s * 4, 0.62, 0), new T.Vector3(-s, 0, 0)); const hit = ray.intersectObject(body, true)[0]; if (hit) x = Math.abs(hit.point.x); const m = new T.Mesh(new T.PlaneGeometry(2.1, 0.12), mat); m.position.set(s * (x + 0.012), 0.62 - CAR.height, MID); m.rotation.y = s * Math.PI / 2; group.add(m); }
@@ -263,6 +267,8 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     WHEELS.forEach(([s, f], i) => { const w = (n ? o.wheels : vazWheels)[i].clone(true); w.visible = true; w.position.set(s * d.x, d.r - CAR.height, f > 0 ? d.front : d.rear); g.add(w); });
     g.position.y = CAR.height; scene.add(g); return g;
   };
+  car.preload = load;
+  car.use = (n) => { cab = false; level = car.level = n; livery(false); load(n); tune(); show(); pose(); };
   car.taxi = (n) => { // null — обычная семёрка, 0…2 — такси этого уровня
     cab = n !== null; level = car.level = n ?? 0; livery(cab); if (level) load(level); tune(); show(); pose();
   };
