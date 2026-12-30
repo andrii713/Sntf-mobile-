@@ -64,7 +64,17 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
 
   const root = new T.Group(), wheels = [], vaz = new T.Group(), others = [], halos = []; scene.add(root); root.add(vaz);
   let level = 0, shown = 0, engine = null, vazWheels = [];
-  const tune = () => { if (!engine || !unit) return; try { unit.setTuning(engine.validateVehicleTuning({ ...TUNE, ...CARS[level].tune })); } catch (e) { console.warn(e); } };
+  const mods = {}; // тюнинг из сервиса: двигатель, тормоза, шины, подвеска, дрифт
+  const tuned = () => {
+    const t = { ...TUNE, ...CARS[level].tune }, m = mods[level];
+    if (!m || cab) return t;
+    t.speedLimitKph += 10 * m.e; t.peakTorqueNm = Math.round(t.peakTorqueNm * (1 + 0.14 * m.e)); t.peakPowerPs = Math.round(t.peakPowerPs * (1 + 0.14 * m.e));
+    t.brake += 0.15 * m.b; t.grip += 0.07 * m.t;
+    if (m.s) { t.frontSpring *= 1.3; t.rearSpring *= 1.3; }
+    if (m.d) { t.rearSlideGripPct -= 20; t.rearPeakSlipDeg += 3; t.tractionControl = false; }
+    return t;
+  };
+  const tune = () => { if (!engine || !unit) return; try { unit.setTuning(engine.validateVehicleTuning(tuned())); } catch (e) { console.warn(e); } };
   const dims = () => others[shown]?.dim ?? { x: CAR.track, front: CAR.base / 2, rear: -CAR.base / 2, r: CAR.wheel };
   const pose = () => {
     const k = late / STEP; root.position.lerpVectors(at0, at, k); root.quaternion.slerpQuaternions(turn0, turn, k);
@@ -271,6 +281,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     g.position.y = CAR.height; scene.add(g); return g;
   };
   car.preload = load;
+  car.mod = (n, m) => { const key = m ? JSON.stringify(m) : ''; if ((mods[n]?.key ?? '') === key) return; mods[n] = m ? { ...m, key } : undefined; if (n === level) tune(); };
   car.paint = (n, hex) => { if (wanted[n] === hex) return; wanted[n] = hex; repaint(n); };
   car.use = (n) => { cab = false; level = car.level = n; livery(false); load(n); tune(); show(); pose(); };
   car.taxi = (n) => { // null — обычная семёрка, 0…2 — такси этого уровня
