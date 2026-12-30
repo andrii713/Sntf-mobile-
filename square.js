@@ -1,14 +1,14 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=94';
-import { decorate } from './decor.js?v=94';
-import { buildStation } from './station.js?v=94';
-import S2 from './station-data.js?v=94';
-import { buildDistricts } from './districts.js?v=94';
-import S3 from './districts-data.js?v=94';
-import { buildFill, greens, parks, gas } from './fill.js?v=94';
-import { signSetup, buildSigns } from './signs.js?v=94';
-import { buildFood } from './food.js?v=94';
+import D from './square-data.js?v=95';
+import { decorate } from './decor.js?v=95';
+import { buildStation } from './station.js?v=95';
+import S2 from './station-data.js?v=95';
+import { buildDistricts } from './districts.js?v=95';
+import S3 from './districts-data.js?v=95';
+import { buildFill, greens, parks, gas } from './fill.js?v=95';
+import { signSetup, buildSigns } from './signs.js?v=95';
+import { buildFood } from './food.js?v=95';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -325,11 +325,11 @@ export function buildSquare(scene) {
   for (let k = 0; k < 9; k++) { const f = C, u = -190 + k * 38, w = 62 + (k % 3) * 6, ring = []; for (let i = 0; i < 14; i++) ring.push(f.xz(u + Math.cos(i / 7 * Math.PI) * 0.36, w + Math.sin(i / 7 * Math.PI) * 0.36)); if (inside(square, ...f.xz(u, w))) B.flat('plain', ring, 0.012, 0x4a4643); }
 
   // ---------- Надписи ----------
-  const words = ['MOLDTELECOM', 'PATRIA', 'UNIC', 'TEATRUL NAȚIONAL „Vasile Alecsandri”', 'CASA', 'FARMACIE', 'CAFENEA', 'CENTRUL MULTIFUNCȚIONAL BĂLȚI', 'FLORI', 'PÂINE CALDĂ', 'TEATRUL · AFIȘ', 'KVAS', 'NORTH', 'Mir', 'PATRIA MALL', 'KEBAB', 'BANCĂ', 'TELEFOANE', 'BIJUTERII', 'COSMETICE', 'ELECTRONICE', 'HAINE', 'BOMBA', 'bonus', 'JYSK', 'HI-TECH', 'darwin', 'ELECTROCASNICE', 'moldcell', 'PIAȚA CENTRALĂ', 'OLIVA', 'RISTORANTE', 'PIZZA E PASTA FRESCA', 'ШКОЛА №6', 'HOT-DOG'];
+  const words = ['MOLDTELECOM', 'PATRIA', 'UNIC', 'TEATRUL NAȚIONAL „Vasile Alecsandri”', 'CASA', 'FARMACIE', 'CAFENEA', 'CENTRUL MULTIFUNCȚIONAL BĂLȚI', 'FLORI', 'PÂINE CALDĂ', 'TEATRUL · AFIȘ', 'KVAS', 'NORTH', 'Mir', 'PATRIA MALL', 'STAR KEBAB', 'BANCĂ', 'TELEFOANE', 'BIJUTERII', 'COSMETICE', 'ELECTRONICE', 'HAINE', 'BOMBA', 'bonus', 'JYSK', 'HI-TECH', 'darwin', 'ELECTROCASNICE', 'moldcell', 'PIAȚA CENTRALĂ', 'OLIVA', 'RISTORANTE', 'PIZZA E PASTA FRESCA', 'ШКОЛА №6', 'HOT-DOG'];
   const wide = [];
   const board = layer(1024, 3072, '#fff', (c) => words.forEach((s, i) => {
     const y = i * 85; c.clearRect(0, y, 1024, 85);
-    c.fillStyle = ['', '', '', '#b3202a', '#c0562f', '#1f7a45', '#5a3a26', '#1c3f94', '#8c2f6b', '#b5762a', '#d9b72c', '#a8332c', '', '', '#3c4043', '#1f6b45', '#e9e9e4', '#141414', '#2b1416', '#171a1c', '#15171a', '#24303c', '#b5121f', '', '#1b3a8c', '#c3202b', '#15171a', '#b5121f', '#3d2468', '#f1ecdf', '#17191b', '#17191b', '#17191b', '', '#c3202b'][i] || 'rgba(0,0,0,0)'; c.fillRect(0, y, 1024, 85);
+    c.fillStyle = ['', '', '', '#b3202a', '#c0562f', '#1f7a45', '#5a3a26', '#1c3f94', '#8c2f6b', '#b5762a', '#d9b72c', '#a8332c', '', '', '#3c4043', '#c8102e', '#e9e9e4', '#141414', '#2b1416', '#171a1c', '#15171a', '#24303c', '#b5121f', '', '#1b3a8c', '#c3202b', '#15171a', '#b5121f', '#3d2468', '#f1ecdf', '#17191b', '#17191b', '#17191b', '', '#c3202b'][i] || 'rgba(0,0,0,0)'; c.fillRect(0, y, 1024, 85);
     c.fillStyle = ['#e9eef2', '#2b63c4', '#e23a30'][i] ?? ({ 10: '#3a2a10', 13: '#d3222a', 16: '#1c2d6b', 17: '#ff8a1c', 18: '#e8c98a', 23: '#0f6b62', 29: '#c3202b', 30: '#cfc4e6', 31: '#cfc4e6', 32: '#cfc4e6', 33: '#b39c5e' }[i] ?? '#fff'); c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = i === 13 ? 'italic bold 80px Georgia, serif' : i === 3 ? 'bold 50px Georgia, serif' : 'bold 74px Arial, sans-serif'; c.fillText(s, 512, y + 45, 990); wide[i] = Math.min(1, c.measureText(s).width / 1024 + 0.07) / 2;
   }));
@@ -493,10 +493,20 @@ export function buildSquare(scene) {
     for (let u = -L; u < L; u += 1.65) f.box(u, u + 0.05, 4.7, 9.6, 0.9, 0.93, 0xb9bdbd); for (const y of [6.3, 8]) f.box(-L, L, y, y + 0.05, 0.9, 0.93, 0xb9bdbd);
     for (const [u, w] of [[-9.6, 1.5], [-1, 1.5], [5.9, 2.2], [14.6, 1.1]]) f.box(u, u + w, 6.2, 8.5, 0.9, 0.97, blue, 'metal');
     for (const [a, b, y0, y1, c] of [[-15.6, -10, 5.1, 9.2, 0x23262b], [-7.6, -1.6, 5.1, 7, 0x4f7a58], [-7.6, -1.6, 7.2, 9.2, 0x35598f], [1.1, 5.2, 5.1, 9.2, 0xb8c4cc], [8.6, 14.2, 5.1, 9.2, 0x1d2126]]) { f.box(a, b, y0, y1, 0.95, 1.1, c); f.box(a + 0.4, a + (b - a) * 0.55, y0 + (y1 - y0) * 0.55, y0 + (y1 - y0) * 0.75, 1.1, 1.13, 0xe9ebec); f.box(a + 0.4, a + (b - a) * 0.4, y0 + (y1 - y0) * 0.35, y0 + (y1 - y0) * 0.45, 1.1, 1.13, c === 0x1d2126 ? 0xf07a1c : 0xcfd6da); }
-    for (const [i, a, b] of [[15, -L, -7.6], [5, -7.6, 0.4], [16, 0.4, 7.2], [17, 7.2, L]]) { f.box(a, b, 3.3, 4.5, 0, 1.2, [0x1f6b45, 0x1f7a45, 0xe9e9e4, 0x141414][[15, 5, 16, 17].indexOf(i)]); sign(f, i, a + 1, b - 1, 3.45, 4.35, 1.23); }
-    // кафе с серыми зонтами
-    for (let k = 0; k < 3; k++) { const u = -L + 2 + k * 3.6, w = 3.9; f.round(u, w, 0, 2.3, 0.05, 0.05, 0xd8dadb, 6, 'metal'); f.round(u, w, 2.25, 2.9, 1.75, 0.08, 0x4b4d4f, 8); f.round(u, w, 0.68, 0.74, 0.42, 0.42, 0x6b4a34, 10); for (const s of [-0.8, 0.8]) f.box(u + s - 0.22, u + s + 0.22, 0.4, 0.46, w - 0.22, w + 0.22, 0x2c2e30); }
-    f.box(-L, -3.2, 0.1, 0.95, 5.9, 5.98, 0xeeeeea); f.box(-L, -L + 0.08, 0.1, 0.95, 1, 5.98, 0xeeeeea); solid([f.xz(-L, 6), f.xz(-3.2, 6), f.xz(-3.2, 1), f.xz(-L, 1)]);
+    for (const [i, a, b] of [[15, -L, -7.6], [5, -7.6, 0.4], [16, 0.4, 7.2], [17, 7.2, L]]) { f.box(a, b, 3.3, 4.5, 0, 1.2, [0xc8102e, 0x1f7a45, 0xe9e9e4, 0x141414][[15, 5, 16, 17].indexOf(i)]); sign(f, i, a + 1, b - 1, 3.45, 4.35, 1.23); }
+    { // Star Kebab: красная вывеска со звёздами, окна, дверь, окно выдачи с вертелом
+      const a = -L, b = -7.6, m = (a + b) / 2, red = 0xc8102e, gold = 0xffc93c, dark = 0x1d1d20;
+      f.box(a, b, 3.25, 5, 0, 1.3, red); f.box(a, b, 3.18, 3.3, 0, 1.36, gold); f.box(a, b, 4.98, 5.08, 0, 1.36, gold); sign(f, 15, a + 0.9, b - 0.9, 3.4, 4.85, 1.33);
+      for (const u of [a + 0.55, b - 0.55]) f.prism(Array.from({ length: 10 }, (_, i) => { const t = i / 5 * Math.PI + Math.PI / 2, r = i % 2 ? 0.17 : 0.42; return [u + Math.cos(t) * r, 4.12 + Math.sin(t) * r]; }), 1.3, 1.36, gold);
+      f.box(a, b, 0, 3.2, -0.15, 0.04, dark); const w3 = (b - a) / 3;
+      for (const [u0, u1] of [[a + 0.25, a + w3 - 0.2], [a + w3 + 0.2, a + 2 * w3 - 0.2]]) { f.box(u0, u1, 0.55, 2.85, 0.04, 0.08, 0x6d8894, 'metal'); f.box((u0 + u1) / 2 - 0.04, (u0 + u1) / 2 + 0.04, 0.55, 2.85, 0.08, 0.12, dark); }
+      const u0 = a + 2 * w3 + 0.15, u1 = b - 0.25, c = (u0 + u1) / 2; f.box(u0, u1, 1.05, 2.75, 0.04, 0.07, 0xffd9a0); f.round(c, 0.22, 1.2, 1.5, 0.12, 0.28, 0x9a5a2c, 10); f.round(c, 0.22, 1.5, 2.3, 0.28, 0.16, 0x7a3f1f, 10); f.round(c, 0.22, 1.05, 2.6, 0.025, 0.025, 0xc9cdd0, 6, 'metal'); f.box(u0 - 0.1, u1 + 0.1, 0.95, 1.07, 0.04, 0.55, gold);
+      for (let k = 0; k < 10; k++) f.box(a + k * (b - a) / 10, a + (k + 1) * (b - a) / 10, 2.9, 3.02, 0.04, 1.2, k % 2 ? 0xf4f1ea : red);
+      shine(f.at(m, 3.1, 1.5));
+    }
+    // кафе с зонтами
+    for (let k = 0; k < 3; k++) { const u = -L + 2 + k * 3.6, w = 3.9; f.round(u, w, 0, 2.3, 0.05, 0.05, 0xd8dadb, 6, 'metal'); f.round(u, w, 2.25, 2.9, 1.75, 0.08, 0xc8102e, 8); f.round(u, w, 0.68, 0.74, 0.42, 0.42, 0x6b4a34, 10); for (const s of [-0.8, 0.8]) f.box(u + s - 0.22, u + s + 0.22, 0.4, 0.46, w - 0.22, w + 0.22, 0x2c2e30); }
+    f.box(-L, -3.2, 0.1, 0.95, 5.9, 5.98, 0x1d1d20); f.box(-L, -3.2, 0.95, 1.05, 5.88, 6, 0xc8102e); f.box(-L, -L + 0.08, 0.1, 0.95, 1, 5.98, 0x1d1d20); solid([f.xz(-L, 6), f.xz(-3.2, 6), f.xz(-3.2, 1), f.xz(-L, 1)]);
     // вход «Patria Mall» сбоку и синяя крытая лестница с другой стороны
     { const e = new Frame(B, ...f.xz(-L - 0.42, -17), -f.nx, -f.nz); e.box(-8, 8, 3.4, 5.3, 0, 1.2, 0x3c4043); sign(e, 14, -6.5, 6.5, 3.75, 4.95, 1.23); e.box(-3, 3, 0, 3.3, 0, 0.2, 0x25292c, 'metal'); e.box(-1, 1, 0, 2.6, 0.2, 0.26, 0xe6e8e9); e.box(5, 13, 0.4, 3.2, 0, 0.6, 0x5a2f7d); }
     { const e = new Frame(B, ...f.xz(L + 1.9, 0), f.nx, f.nz); e.prism([[1, 0], [3.4, 0], [3.4, 2.7], [-7.5, 8.4], [-9.5, 8.4], [-9.5, 5]], -1.2, 1.2, 0x2467a8, 'metal'); for (let k = 0; k < 9; k++) { const u = 3 - k * 1.35, y = 2.7 + (3.4 - u) * 0.52; e.box(u - 0.05, u + 0.05, y - 2.4, y + 0.06, -1.25, 1.25, 0x17497c, 'metal'); } e.box(3.3, 3.45, 0, 2.4, -0.8, 0.8, 0x16202a); solid([e.xz(-10, 1.3), e.xz(3.5, 1.3), e.xz(3.5, -1.3), e.xz(-10, -1.3)]); }

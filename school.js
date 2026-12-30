@@ -1,7 +1,7 @@
 // Автошколы по настоящим адресам: ForȘaj (str. Conev, 48 — БАМ) и AvtoKris (bd. Ștefan cel Mare, 1/6 — автовокзал).
 // Районы в игре сдвинуты ближе к центру, поэтому точки пересчитаны тем же сдвигом, что и сами районы.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=94';
+import { marker } from './marker.js?v=95';
 
 const SCHOOLS = [
   { name: 'ForȘaj', color: '#c4262e', wall: [-181.9, -1121.45], n: [0.53, 0.848], poly: [-134, -1240, Math.PI / 8], way: [[-256, -1839], [288, -1497], [28, -1102], [-388, -1054], [-489, -1440]] },
