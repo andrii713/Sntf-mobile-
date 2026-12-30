@@ -1,8 +1,8 @@
 // Курьер Glovo: смена у жёлтого дома, заказ в ресторане, доставка к дому на скутере или пешком.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=98';
-import { graph, route } from './taxijob.js?v=98';
-import { paint } from './scooter.js?v=98';
+import { marker } from './marker.js?v=99';
+import { graph, route } from './taxijob.js?v=99';
+import { paint } from './scooter.js?v=99';
 
 const FAST = 11, DOOR = [7.4, -62.8], START = [9.6, -61.4], PARK = [11, -64.4];
 const PLACES = [['McDonald’s', -154.8, -768.7], ['Andy’s Pizza', 759.6, -831.8], ['Oliva', 179, -226.5], ['Star Kebab', -22.5, -2.7]];
@@ -29,10 +29,10 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
 
   const game = document.querySelector('#taxiinfo').parentElement, el = (tag, id) => { const e = document.createElement(tag); e.id = id; e.hidden = true; game.append(e); return e; };
   const style = document.createElement('style'); style.textContent = `#courierbtn{position:absolute;visibility:hidden;pointer-events:none}
-    #courierquit{position:absolute;left:calc(22px + var(--l));top:calc(204px + var(--t));z-index:46;height:32px;padding:0 14px;border-radius:16px;font-size:12px;pointer-events:auto;background:#141216b3;color:#fff;border:1px solid #ffffff40}
-    #courierinfo{position:absolute;left:50%;transform:translateX(-50%);top:calc(120px + var(--t));z-index:46;max-width:74vw;width:max-content;padding:8px 12px;border-radius:12px;background:#141216d9;color:#fff;font-size:13px;text-align:center;pointer-events:none}
-    #couriercard{position:absolute;left:50%;transform:translateX(-50%);top:30%;z-index:48;width:min(280px,78vw);padding:14px;border-radius:16px;background:#141216f0;border:2px solid #ffc244;color:#fff;font-size:14px;text-align:center;pointer-events:auto}
-    #couriercard button{margin:10px 5px 0;height:38px;padding:0 18px;border-radius:19px;border:0;font-size:14px;font-weight:700;background:#ffc244;color:#17181b}#couriercard button+button{background:#3a373f;color:#fff}
+    #courierquit{position:absolute;right:calc(12px + env(safe-area-inset-right));top:45%;z-index:46;height:36px;padding:0 14px;border-radius:18px;font-size:13px;pointer-events:auto;background:#141216b3;color:#fff;border:1px solid #ffffff40}
+    #courierinfo{position:absolute;left:calc(22px + var(--l));top:calc(120px + var(--t));z-index:46;width:max-content;max-width:170px;padding:5px 9px;border-radius:10px;background:#14121666;color:#fff;font-size:12px;line-height:1.3;text-shadow:0 1px 3px #000;pointer-events:none}
+    #couriercard{position:absolute;left:calc(22px + var(--l));top:calc(120px + var(--t));z-index:48;width:190px;padding:8px 10px;border-radius:10px;background:#141216d9;color:#fff;font-size:12px;line-height:1.3;pointer-events:auto}
+    #couriercard button{margin:7px 6px 0 0;height:30px;padding:0 12px;border-radius:15px;border:0;font-size:12px;font-weight:700;background:#ffc244;color:#17181b}#couriercard button+button{background:#3a373f;color:#fff}
     #courierbtn[hidden],#courierquit[hidden],#courierinfo[hidden],#couriercard[hidden],.menu-open #couriercard,.menu-open #courierinfo,.menu-open #courierquit,.flying #couriercard,.flying #courierinfo,.flying #courierquit{display:none}`; document.head.append(style);
   const btn = el('button', 'courierbtn'), quit = el('button', 'courierquit'), info = el('div', 'courierinfo'), card = el('div', 'couriercard'); quit.textContent = 'Закончить смену';
   const text = document.createElement('div'), yes = document.createElement('button'), skip = document.createElement('button'); yes.textContent = 'Принять'; skip.textContent = 'Пропустить'; card.append(text, yes, skip);
@@ -114,7 +114,7 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
       }
       btn.textContent = act === 'start' ? 'Начать смену Glovo' : act === 'ride' ? 'Сесть на скутер' : 'Слезть со скутера'; btn.hidden = !act;
       const now = performance.now() < until ? said : job ? (job.state === 'pickup' ? (job.t ? `Получаем заказ… ${Math.ceil(3 - job.t)}` : `Забрать: ${job.name}`) : `${job.who} · ${job.left > 0 ? `${Math.ceil(job.left)} сек` : 'опоздание'}`) : '';
-      if (on) { info.hidden = !now; if (info.textContent !== now) info.textContent = now; }
+      if (on) { info.hidden = !now || !card.hidden; if (info.textContent !== now) info.textContent = now; }
     }
   };
 }

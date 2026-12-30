@@ -1,14 +1,14 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=98';
-import { decorate } from './decor.js?v=98';
-import { buildStation } from './station.js?v=98';
-import S2 from './station-data.js?v=98';
-import { buildDistricts } from './districts.js?v=98';
-import S3 from './districts-data.js?v=98';
-import { buildFill, greens, parks, gas } from './fill.js?v=98';
-import { signSetup, buildSigns } from './signs.js?v=98';
-import { buildFood } from './food.js?v=98';
+import D from './square-data.js?v=99';
+import { decorate } from './decor.js?v=99';
+import { buildStation } from './station.js?v=99';
+import S2 from './station-data.js?v=99';
+import { buildDistricts } from './districts.js?v=99';
+import S3 from './districts-data.js?v=99';
+import { buildFill, greens, parks, gas } from './fill.js?v=99';
+import { signSetup, buildSigns } from './signs.js?v=99';
+import { buildFood } from './food.js?v=99';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
