@@ -1,6 +1,6 @@
 // Задания. Первая миссия: Дед Мороз у ёлки растерял подарки, даёт мешок на спину. Состояние хранится в сохранении, миссия одна на игрока
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=124';
+import { marker } from './marker.js?v=125';
 const REWARD = 200, GIFTS = [['C', -42, 72], ['C', 0, 57.5], ['C', 30, 59], ['C', 36, 80], ['C', 66, 66], ['C', 98, 71], ['alley', 30, 4.6], ['alley', 73, -4.6]];
 const left = (n) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'подарок' : n % 10 > 1 && n % 10 < 5 && (n % 100 < 10 || n % 100 > 20) ? 'подарка' : 'подарков'}`;
 
@@ -44,7 +44,10 @@ export function makeQuests({ scene, plaza, hero, sound, pay, playerName, onTalk,
   // Окно разговора и цель
   const talkBtn = document.querySelector('#talk'), box = document.querySelector('#speech'), text = document.querySelector('#speechtext'), yes = document.querySelector('#speechyes'), no = document.querySelector('#speechno'), goal = document.querySelector('#goal');
   const count = () => s.got.length, done = () => count() === GIFTS.length;
-  function show() { gifts.forEach((g, i) => { g.visible = s.state === 'on' && !s.got.includes(i); }); mark.visible = s.state === 'new' || s.state === 'on' && done(); goal.hidden = s.state === 'done'; goal.textContent = s.state === 'new' ? 'Подойди к Деду Морозу у ёлки' : done() ? 'Отнеси мешок Деду Морозу' : `Подарки в мешке: ${count()} из ${GIFTS.length}`; }
+  function show() { gifts.forEach((g, i) => { g.visible = s.state === 'on' && !s.got.includes(i); }); mark.visible = s.state === 'new' || s.state === 'on' && done(); goal.hidden = s.state === 'done'; goal.textContent = s.state === 'new' ? 'Подойди к Деду Морозу у ёлки' : done() ? 'Отнеси мешок Деду Морозу' : `Подарки в мешке: ${count()} из ${GIFTS.length}`; goal.classList.toggle('off', goal.textContent === closed); }
+  // подсказку можно закрыть крестиком: вернётся, только когда задание изменится
+  let closed = ''; try { closed = localStorage.getItem('sntf-goal-off') || ''; } catch { /* память закрыта */ }
+  goal.addEventListener('click', () => { closed = goal.textContent; goal.classList.add('off'); try { localStorage.setItem('sntf-goal-off', closed); } catch { /* память закрыта */ } });
   function talk() {
     show(); talking = true; onTalk(true); box.hidden = false; const name = playerName(); let a, b = '', then = null, line;
     if (s.state === 'new') { text.textContent = `Хо-хо-хо! Здравствуй, ${name || 'дружок'}! Выручай дедушку: растерял я 8 подарков на площади и в парке. Возьми мой мешок на спину, собери их и принеси мне. А я в долгу не останусь, дам ${REWARD} лей!`; line = 'ded_start'; a = 'Взять мешок'; b = 'Потом'; then = () => { s = { state: 'on', got: [] }; sound.play('good', 0.6); onChange(); }; act('talk'); }
