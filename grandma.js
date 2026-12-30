@@ -11,7 +11,7 @@ export function makeGrandmas({ scene, plaza, sound }) {
   const mine = [near[0], near.find((b) => Math.hypot(b.x - near[0].x, b.z - near[0].z) > 6)];
   for (const b of mine) plaza.benches.splice(plaza.benches.indexOf(b), 1); // занято: герой туда не садится
   const anim = {}, list = [], loader = new T.GLTFLoader();
-  for (const id of ['sit', 'talk']) fetch(`anim/${id}.json?v=111`).then((r) => r.json()).then((d) => { d.map = new Map(d.bones.map((n, i) => [key(n), i])); anim[id] = d; });
+  for (const id of ['sit', 'talk']) fetch(`anim/${id}.json?v=112`).then((r) => r.json()).then((d) => { d.map = new Map(d.bones.map((n, i) => [key(n), i])); anim[id] = d; });
   const scarf = [0x8c1f28, 0x2b4a7a];
   // две бабушки на первой лавке и одна пара — по одной: по две на лавку
   mine.forEach((bench, n) => [-0.45, 0.45].forEach((off, who) => loader.load(`models/people/${['female12', 'female09', 'female07', 'female14'][n * 2 + who]}.glb?v=1`, (g) => {

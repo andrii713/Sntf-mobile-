@@ -1,24 +1,24 @@
-import { buildParked } from './parked.js?v=111';
+import { buildParked } from './parked.js?v=112';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=111';
-import { buildSquare } from './square.js?v=111';
-import { makePeople } from './people.js?v=111';
-import { makeAnimals } from './animals.js?v=111';
+import FENCE from './fence-data.js?v=112';
+import { buildSquare } from './square.js?v=112';
+import { makePeople } from './people.js?v=112';
+import { makeAnimals } from './animals.js?v=112';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=111';
+import { buildSchools, makeSchool } from './school.js?v=112';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=111';
-import { makeEmote } from './emote.js?v=111';
-import { makeGrandmas } from './grandma.js?v=111';
-import { makeHoles } from './holes.js?v=111';
-import { makeCourier } from './courier.js?v=111';
-import { makeSnow } from './snow.js?v=111';
-import { makeQuests } from './quest.js?v=111';
+import { makeGas } from './gas.js?v=112';
+import { makeEmote } from './emote.js?v=112';
+import { makeGrandmas } from './grandma.js?v=112';
+import { makeHoles } from './holes.js?v=112';
+import { makeCourier } from './courier.js?v=112';
+import { makeSnow } from './snow.js?v=112';
+import { makeQuests } from './quest.js?v=112';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=111';
-import { parks } from './fill.js?v=111';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=112';
+import { parks } from './fill.js?v=112';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1008,13 +1008,24 @@ const useButton = document.createElement('button'), useText = document.createEle
 useButton.innerHTML = '<svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 11V6a2 2 0 0 0-4 0M14 10V4a2 2 0 0 0-4 0v2M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg>';
 useButton.append(useText); document.querySelector('#taxiinfo').parentElement.append(useButton);
 { const style = document.createElement('style'); style.textContent = `#talk,#snowbtn,#schoolbtn,#taxibtn,#gasbtn,#ride{visibility:hidden!important;pointer-events:none!important}
-  #use{position:absolute;right:calc(52px + var(--r));bottom:calc(128px + var(--b));z-index:47;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;color:#fff;background:linear-gradient(#8f1130,#4b0517);border:1px solid #ffffff70}
-  #use span{position:absolute;right:72px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:10px;background:#141216b3;font:600 13px Inter,Roboto,sans-serif;pointer-events:none}
+  #use{position:absolute;right:calc(52px + var(--r));bottom:calc(128px + var(--b));z-index:47;width:48px;height:48px;border-radius:50%;display:grid;place-items:center;pointer-events:auto;color:#fff;background:#0c0e128c;border:0}
+  #use .wheel{display:none}#use.door .wheel{display:block}#use.door .hand,#use.door span{display:none}
+  #use.door,.driving #use.door{right:auto;bottom:auto;width:46px;height:46px;margin:-52px 0 0 -23px;background:#f4f5f7ee;color:#14161c}
+  #use.door:after{content:'';position:absolute;top:44px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#f4f5f7ee;border-bottom:0}
+  #hit,#jump,#crouch,#cam,#menu .round{scale:.76;border-color:transparent!important}
+  #use span{position:absolute;right:56px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:10px;background:#141216b3;font:600 13px Inter,Roboto,sans-serif;pointer-events:none}
   .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
 let useTarget = null;
+const doorSpot = new THREE.Vector3(), handIcon = useButton.firstElementChild, wheelIcon = handIcon.cloneNode(false);
+wheelIcon.innerHTML = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 12h7M14 12h7M12 14v7"/>'; wheelIcon.classList.add('wheel'); handIcon.classList.add('hand'); useButton.prepend(wheelIcon);
 function updateUse() {
   useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn', '#dancebtn', '#sitbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
-  useButton.hidden = !useTarget; if (!useTarget) return;
+  useButton.hidden = !useTarget; useButton.classList.toggle('door', useTarget === 'ride'); if (useTarget !== 'ride') useButton.style.left = useButton.style.top = '';
+  if (!useTarget) return;
+  if (useTarget === 'ride') { // значок руля висит прямо у водительской двери
+    const [x, z] = car.place(0.95, 0), p = doorSpot.set(x, 1.15, z).project(camera), w = gameEl.clientWidth, h = gameEl.clientHeight, seen = p.z < 1;
+    useButton.style.left = `${Math.round(seen ? THREE.MathUtils.clamp((p.x + 1) / 2 * w, 60, w - 60) : w / 2)}px`; useButton.style.top = `${Math.round(seen ? THREE.MathUtils.clamp((1 - p.y) / 2 * h, 70, h - 90) : h / 2)}px`;
+  }
   const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
 }
 useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
