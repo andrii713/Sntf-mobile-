@@ -12,7 +12,7 @@ export function decorate(scene, { roads, solids, circles, towns }) {
   const within = (P, x, z) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const [ax, az] = P[j], [bx, bz] = P[i]; if ((az > z) !== (bz > z) && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
   const inHouse = (x, z) => nearSolids(x, z).some((s) => x > s.box[0] && x < s.box[1] && z > s.box[2] && z < s.box[3] && within(s.poly, x, z));
   const off = (x, z, s) => { const ex = s.b[0] - s.a[0], ez = s.b[1] - s.a[1], k = Math.max(0, Math.min(1, ((x - s.a[0]) * ex + (z - s.a[1]) * ez) / (ex * ex + ez * ez || 1))); return [Math.hypot(s.a[0] + ex * k - x, s.a[1] + ez * k - z), s.a[0] + ex * k, s.a[1] + ez * k]; };
-  const taken = [], keep = [[20, 0, 170], [740, -718, 60], [826, -604, 60], [-26, -1638, 48], [307, -48, 40], [-756, 382, 45], [38, -350, 45]]; // центр и заправки с парками уже оформлены
+  const taken = [], keep = [[20, 0, 170], [740, -718, 60], [826, -604, 60], [-26, -1638, 48], [307, -48, 40], [-756, 382, 45], [38, -350, 45], [-152, -815, 66]]; // центр, McDonald’s с Kaufland и заправки с парками уже оформлены
   const free = (x, z, r) => {
     if (keep.some(([a, b, q]) => Math.hypot(x - a, z - b) < q) || taken.some(([a, b, q]) => Math.hypot(x - a, z - b) < r + q)) return false;
     if (nearSegs(x, z).some((s) => off(x, z, s)[0] < r + s.w / 2 + (s.car ? 0.8 : 0.2))) return false;

@@ -1,14 +1,14 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=91';
-import { decorate } from './decor.js?v=91';
-import { buildStation } from './station.js?v=91';
-import S2 from './station-data.js?v=91';
-import { buildDistricts } from './districts.js?v=91';
-import S3 from './districts-data.js?v=91';
-import { buildFill, greens, parks, gas } from './fill.js?v=91';
-import { signSetup, buildSigns } from './signs.js?v=91';
-import { buildFood } from './food.js?v=91';
+import D from './square-data.js?v=92';
+import { decorate } from './decor.js?v=92';
+import { buildStation } from './station.js?v=92';
+import S2 from './station-data.js?v=92';
+import { buildDistricts } from './districts.js?v=92';
+import S3 from './districts-data.js?v=92';
+import { buildFill, greens, parks, gas } from './fill.js?v=92';
+import { signSetup, buildSigns } from './signs.js?v=92';
+import { buildFood } from './food.js?v=92';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -830,7 +830,7 @@ export function buildSquare(scene) {
   // ---------- Деревья ----------
   const built = D.buildings.map((b) => pairs(b[2])).concat([terrace]);
   const door = C.xz(-122.5, 118);
-  const free = (x, z, r, onSquare) => (Math.hypot(x - door[0], z - door[1]) > 17 || r < 1) && (Math.hypot(x - 111, z + 100.5) > 15 || r < 1) && (onSquare || !inside(square, x, z)) && !inside(pool, x, z) && !(((q) => Math.abs(q[0]) < 39 && q[1] > 0 && q[1] < 42)(yardOf(x, z)) && r > 1) && !(((x - alley.x) * alley.rx + (z - alley.z) * alley.rz) > -28 && ((x - alley.x) * alley.rx + (z - alley.z) * alley.rz) < 210 && Math.abs((x - alley.x) * alley.nx + (z - alley.z) * alley.nz) < 9 && r > 1) && !solids.some((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r && (inside(s.poly, x, z) || edgeDistance(s.poly, x, z) < r)) && !roads.some((q) => edgeDistance(q.line, x, z, true) < q.w / 2 + 0.5) && !circles.some((c) => Math.hypot(c[0] - x, c[1] - z) < r + 0.8);
+  const free = (x, z, r, onSquare) => !(((du, dv) => du > 24 && du < 118 && dv > 3 && dv < 96)((x + 232) * 0.6702 + (z + 837) * 0.7422, (x + 232) * 0.7422 - (z + 837) * 0.6702)) && (Math.hypot(x - door[0], z - door[1]) > 17 || r < 1) && (Math.hypot(x - 111, z + 100.5) > 15 || r < 1) && (onSquare || !inside(square, x, z)) && !inside(pool, x, z) && !(((q) => Math.abs(q[0]) < 39 && q[1] > 0 && q[1] < 42)(yardOf(x, z)) && r > 1) && !(((x - alley.x) * alley.rx + (z - alley.z) * alley.rz) > -28 && ((x - alley.x) * alley.rx + (z - alley.z) * alley.rz) < 210 && Math.abs((x - alley.x) * alley.nx + (z - alley.z) * alley.nz) < 9 && r > 1) && !solids.some((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r && (inside(s.poly, x, z) || edgeDistance(s.poly, x, z) < r)) && !roads.some((q) => edgeDistance(q.line, x, z, true) < q.w / 2 + 0.5) && !circles.some((c) => Math.hypot(c[0] - x, c[1] - z) < r + 0.8);
   const spots = { broad: [], round: [], fir: [...fixed], bush: [...potted] };
   const plant = (kind, x, z, s, gap = 1.6, sq) => { if (free(x, z, gap, sq)) { spots[kind].push([x, z, s]); if (kind !== 'bush') post(x, z, 0.28 * s); return true; } };
   for (let u = -72; u < 130; u += 8.5) { if (u > -20 && u < 10) continue; plant(u < -38 || u > 44 ? 'broad' : 'round', ...C.xz(u + between(-0.6, 0.6), 45.3), between(0.85, 1.15), 1.2); }
