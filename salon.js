@@ -66,8 +66,8 @@ export function buildSalon(scene, plaza) {
   return {
     update(eye, cam) {
       const far = Math.hypot(eye.x - cx, eye.z - cz);
-      root.visible = far < 260; if (!root.visible) return;
-      if (!started && far < 180) { started = true; load(); }
+      root.visible = far < 135; if (!root.visible) return;
+      if (!started && far < 135) { started = true; load(); }
       const inside = Math.abs(eye.x - cx) < W && Math.abs(eye.z - cz) < D;
       for (const w of walls) w.g.visible = !(inside && (cam.x - cx) * w.nx + (cam.z - cz) * w.nz > w.at - 0.3);
       roof.visible = !(inside && cam.y > H - 0.2);

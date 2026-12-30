@@ -147,7 +147,7 @@ export function makeTuning(scene, plaza, { car, garage, money, pay, onSave, onMe
       apply();
       near = null;
       for (const s of sites) {
-        const far = Math.hypot(eye.x - s.x, eye.z - s.z); s.root.visible = far < 260; s.inside.visible = far < 45;
+        const far = Math.hypot(eye.x - s.x, eye.z - s.z); s.root.visible = far < 135; s.inside.visible = far < 45;
         const local = (p) => { const dx = p.x - s.x, dz = p.z - s.z; return [dx * s.cos - dz * s.sin, dx * s.sin + dz * s.cos]; };
         const [cx, cz] = local(car.position), [ex, ez] = local(eye), here = Math.abs(cx) < 7 && Math.abs(cz) < 6.5;
         s.roof.visible = s.front.visible = !(job?.s === s || here || (Math.abs(ex) < 7.5 && Math.abs(ez) < 5.5));

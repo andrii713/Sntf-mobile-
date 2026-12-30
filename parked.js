@@ -30,7 +30,7 @@ export function buildParked(scene, plaza, car, garage) {
       if (!taken && g && free && onFoot && Math.hypot(hero.x - AT[0], hero.z - AT[1]) < 3.2) { taken = true; block(false); car.use(m.level); car.restore(...AT, HEADING); }
       block(!taken && Boolean(g));
       if (g) {
-        g.visible = !taken && far < 220;
+        g.visible = !taken && far < 135;
         const hex = garage.cars[m.id];
         if (g.userData.hex !== hex) { g.userData.hex = hex; g.traverse((o) => { if (o.isMesh && o.material.name === m.paint) { o.userData.own ??= [o.material.color.clone(), o.material.map]; o.material.color.set(hex ?? o.userData.own[0]); o.material.map = hex ? null : o.userData.own[1]; o.material.needsUpdate = true; } }); }
       }

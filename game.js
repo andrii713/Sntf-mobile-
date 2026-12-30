@@ -1,8 +1,8 @@
-import { buildSalon, SALON } from './salon.js?v=127';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=127';
+import { buildSalon, SALON } from './salon.js?v=128';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=128';
 import { auraWall } from './aura.js?v=127';
 import { makeShop } from './shop.js?v=127';
-import { buildParked } from './parked.js?v=127';
+import { buildParked } from './parked.js?v=128';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
@@ -68,7 +68,7 @@ const loading = document.querySelector('#loading');
 const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load = function (url, ok, progress, bad) { if (/models\/(people|animals|boxer)/.test(url)) return load.call(this, url, ok, progress, bad); models.push(new Promise((end) => load.call(this, url, (g) => { try { ok(g); } finally { end(); } }, progress, (e) => { bad?.(e); end(); }))); }; }
 { const box = document.querySelector('#options'); document.querySelector('#gear').addEventListener('click', () => { box.hidden = false; }); box.addEventListener('click', (e) => { if (e.target === box || e.target.closest('header button')) box.hidden = true; }); }
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5)); // чётче не нужно: телефон меньше греется
 renderer.shadowMap.enabled = true;
 
 const SKY = 0xbaccd9; // цвет неба у горизонта
@@ -1229,7 +1229,26 @@ function flight(dt) {
 }
 let inMenu = true, warm = 0; // под картинкой входа город рисуется несколько кадров для разогрева, потом телефон отдыхает
 let last = performance.now();
+// Меньше нагрев: около 45 кадров вместо всех, что даёт экран. Если телефон всё равно не успевает, убавляем качество сами
+const perf = { period: 100, gaps: [], raw: 0, turn: 0, level: 0, from: 0, frames: 0, slow: 0 };
+function frameDue(now) {
+  const gap = now - perf.raw; perf.raw = now;
+  if (gap > 500) { perf.gaps.length = 0; perf.from = 0; return true; } // игра была свёрнута
+  if (perf.gaps.push(gap) === 40) { perf.period = Math.max(5, Math.min(perf.period, perf.gaps.sort((a, b) => a - b)[20])); perf.gaps.length = 0; }
+  const hz = perf.period > 50 ? 60 : 1000 / perf.period, every = Math.max(1, Math.round(hz / (perf.level > 1 ? 30 : 45))); // каждый N-й кадр экрана, чтобы шло ровно
+  if (++perf.turn < every) return false;
+  perf.turn = 0;
+  if (loading.isConnected || inMenu) { perf.from = 0; return true; }
+  if (!perf.from) { perf.from = now; perf.frames = 0; }
+  perf.frames++;
+  if (now - perf.from > 5000) {
+    perf.slow = perf.frames * 1000 / (now - perf.from) < hz / every * 0.75 ? perf.slow + 1 : 0; perf.from = 0;
+    if (perf.slow >= 2 && perf.level < 2) { perf.slow = 0; if (++perf.level === 1) renderer.setPixelRatio(Math.min(devicePixelRatio, 1.15)); else sun.castShadow = false; }
+  }
+  return true;
+}
 renderer.setAnimationLoop((now) => {
+  if (!frameDue(now)) return;
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (loading.isConnected || inMenu && !pick && ++warm > 30) return;
