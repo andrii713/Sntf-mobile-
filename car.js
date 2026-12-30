@@ -287,7 +287,11 @@ export function carSound(car, volume = () => 1) {
     engine.connect(growl).connect(filter).connect(power).connect(master); engine.start();
     const hiss = ctx.createBufferSource(); hiss.buffer = noise(2); hiss.loop = true; tone = ctx.createBiquadFilter(); tone.type = 'bandpass'; tone.Q.value = 0.7; tire = ctx.createGain(); tire.gain.value = 0; hiss.connect(tone).connect(tire).connect(master); hiss.start();
     document.addEventListener('visibilitychange', () => { if (document.hidden) ctx.suspend(); else if (on) ctx.resume(); });
+    Promise.all([1, 2, 3, 4, 5].map(async (n) => ctx.decodeAudioData(await (await fetch(`sounds/motor${n}.ogg?v=1`)).arrayBuffer()))).then((list) => {
+      loops = list.map((b) => { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.loop = true; g.gain.value = 0; s.connect(g).connect(master); s.start(); return { s, g }; });
+    }).catch((e) => console.warn(e)); // не загрузились — остаётся прежний звук
   }
+  let loops = null;
   return {
     level() { if (ctx) out.gain.setTargetAtTime(volume(), ctx.currentTime, 0.05); },
     start() { try { if (!ctx) build(); on = true; ctx.resume(); master.gain.setTargetAtTime(0.4, ctx.currentTime, 0.15); } catch (e) { console.warn(e); } },
@@ -302,7 +306,10 @@ export function carSound(car, volume = () => 1) {
       if (gear < G.length - 1 && v > G[gear]) gear++; else if (gear > 0 && v < G[gear - 1] - 1.5) gear--;
       rpm += (Math.min(MAX, Math.max(IDLE + car.throttle * 300, MAX * v / G[gear])) - rpm) * Math.min(1, 7 * dt); const k = (rpm - IDLE) / (MAX - IDLE); this.revs = Math.max(0, Math.min(1, rpm / MAX));
       if (!on || !ctx) return; const now = ctx.currentTime;
-      engine.playbackRate.setTargetAtTime(rpm / LOOP, now, 0.03); filter.frequency.setTargetAtTime(800 + k * 1500 + car.throttle * 1300, now, 0.06); power.gain.setTargetAtTime(0.4 + k * 0.15 + car.throttle * 0.25, now, 0.06);
+      // ВАЗ и Logan звучат записями мотора на 1000…5000 оборотах, соседние плавно смешиваются; у новых машин прежний звук
+      const real = loops && (car.level ?? 0) < 2, r = 1000 + Math.max(0, Math.min(1, k)) * 3500, i = Math.min(3, Math.floor(r / 1000) - 1), t = r / 1000 - 1 - i, gain = 0.4 + car.throttle * 0.25;
+      loops?.forEach((l, n) => { const w = !real ? 0 : n === i ? Math.cos(t * Math.PI / 2) : n === i + 1 ? Math.sin(t * Math.PI / 2) : 0; l.g.gain.setTargetAtTime(w * gain, now, 0.05); l.s.playbackRate.setTargetAtTime(r / ((n + 1) * 1000), now, 0.03); });
+      engine.playbackRate.setTargetAtTime(rpm / LOOP, now, 0.03); filter.frequency.setTargetAtTime(800 + k * 1500 + car.throttle * 1300, now, 0.06); power.gain.setTargetAtTime(real ? 0 : 0.4 + k * 0.15 + car.throttle * 0.25, now, 0.06);
       tone.frequency.setTargetAtTime(car.slide ? 900 : 120 + v * 22, now, 0.05); tire.gain.setTargetAtTime(Math.min(1, v / 18) * 0.3 + car.slide * 0.5, now, 0.06);
       if (car.crash > 1.5) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(); s.buffer = noise(0.35); f.type = 'lowpass'; f.frequency.value = 700; g.gain.setValueAtTime(Math.min(1.4, car.crash / 6), now); g.gain.exponentialRampToValueAtTime(0.01, now + 0.32); s.connect(f).connect(g).connect(master); s.start(); }
     }
