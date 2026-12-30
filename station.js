@@ -1,6 +1,6 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import D from './station-data.js?v=102';
+import D from './station-data.js?v=103';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
@@ -88,7 +88,8 @@ export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, 
     // парковка перед входами
     const cars = [0xd9dcdd, 0x22252a, 0x8d9296, 0x9b2327, 0x27467c, 0xf0f0ec, 0x5b6166];
     for (const w of [36, 46]) { stripes(g, 92, 336, w); for (let i = 0; i < 93; i++) if (rnd() < 0.42 && !(i % 19 === 0)) mall.push([...g.xz(93.3 + i * 2.6, w + 2.5), a + Math.PI / 2 * (rnd() < 0.5 ? 1 : -1), pick(cars)]); } stripes(g, 4, 60, 14); for (let i = 0; i < 21; i++) if (rnd() < 0.6) mall.push([...g.xz(5.3 + i * 2.6, 16.5), a + Math.PI / 2, pick(cars)]);
-    for (let u = 60; u < 350; u += 3) { g.box(u, u + 0.08, 0, 1.6, 61.9, 62, 0x7d8488, 'metal'); g.box(u, u + 3, 1.5, 1.56, 61.92, 61.98, 0x7d8488, 'metal'); g.box(u, u + 3, 0.5, 0.56, 61.92, 61.98, 0x7d8488, 'metal'); } solid([g.xz(100, 62.1), g.xz(350, 62.1), g.xz(350, 61.8), g.xz(100, 61.8)]); }
+    const roadGap = (u) => Math.hypot(g.xz(u, 62)[0] - 932, g.xz(u, 62)[1] + 569) < 5.5; // проезд в заборе на дороге
+    for (let u = 60; u < 350; u += 3) { if (roadGap(u) || roadGap(u + 1.5) || roadGap(u + 3)) continue; g.box(u, u + 0.08, 0, 1.6, 61.9, 62, 0x7d8488, 'metal'); g.box(u, u + 3, 1.5, 1.56, 61.92, 61.98, 0x7d8488, 'metal'); g.box(u, u + 3, 0.5, 0.56, 61.92, 61.98, 0x7d8488, 'metal'); } for (let u = 100; u < 350; u += 3) if (!(roadGap(u) || roadGap(u + 1.5) || roadGap(u + 3))) solid([g.xz(u, 62.1), g.xz(Math.min(350, u + 3), 62.1), g.xz(Math.min(350, u + 3), 61.8), g.xz(u, 61.8)]); }
 
   // ---------- Автовокзал ----------
   { const p = own.gara, f = new Frame(B, ...O(82.5, -86.2), dx, dz), L = 36.4, H = 10.6, con = 0xc4c6c1, dark = 0x30414d; solid(p, true); B.flat('roof', p, H, 0xb3b0a8, 0.2);

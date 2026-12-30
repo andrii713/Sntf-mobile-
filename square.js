@@ -1,14 +1,15 @@
+import { bend } from './bend.js?v=103';
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=102';
-import { decorate } from './decor.js?v=102';
-import { buildStation } from './station.js?v=102';
-import S2 from './station-data.js?v=102';
-import { buildDistricts } from './districts.js?v=102';
-import S3 from './districts-data.js?v=102';
-import { buildFill, greens, parks, gas } from './fill.js?v=102';
-import { signSetup, buildSigns } from './signs.js?v=102';
-import { buildFood } from './food.js?v=102';
+import D from './square-data.js?v=103';
+import { decorate } from './decor.js?v=103';
+import { buildStation } from './station.js?v=103';
+import S2 from './station-data.js?v=103';
+import { buildDistricts } from './districts.js?v=103';
+import S3 from './districts-data.js?v=103';
+import { buildFill, greens, parks, gas } from './fill.js?v=103';
+import { signSetup, buildSigns } from './signs.js?v=103';
+import { buildFood } from './food.js?v=103';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -286,6 +287,7 @@ export function buildSquare(scene) {
   scene.fog.near = 90; scene.fog.far = 350;
   const M = materials(), B = new Builder(M); seed = 1971327238; // деревья и дома остаются на своих местах
   const square = pairs(D.square), terrace = pairs(D.terrace), roads = D.roads.map(([kind, w, f]) => ({ kind, w, line: pairs(f) })), areas = D.areas.map(([kind, f]) => ({ kind, poly: pairs(f) }));
+  bend(roads);
   const pool = areas.find((a) => a.kind === 'fountain').poly;
   const solids = [], circles = []; // через что нельзя пройти
   const solid = (poly, big) => { const X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]); solids.push({ poly, big, box: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] }); };
@@ -437,6 +439,7 @@ export function buildSquare(scene) {
     for (const s of [-1, 1]) for (let k = 0; k < 5; k++) C.prism([[K + s * 2.6, 11.4 + k * 0.3], [K + s * 2.6, 11.55 + k * 0.3], [K + s * 5.1, 12.3 + k * 0.42], [K + s * 5.1, 12.2 + k * 0.42]].slice()[s > 0 ? 'slice' : 'reverse'](), 0.5, 0.65, bronze, 'metal');
     // террасу убрали: тут проезд по дворовой дороге
     for (const [u0, u1, w] of [[-36, -20, 21], [9, 24, 21], [28, 42, 21], [-34, -18, 36]]) { // белые клумбы
+      const m = C.xz((u0 + u1) / 2, w + 1.3); if (Math.hypot(m[0] + 8, m[1] + 34) < 10) continue; // эта стояла на дороге
       C.box(u0, u1, 0, 0.55, w, w + 2.6, 0xe5e1d8); C.box(u0 + 0.2, u1 - 0.2, 0.55, 0.58, w + 0.2, w + 2.4, 0x3b3226); solid([C.xz(u0, w + 2.6), C.xz(u1, w + 2.6), C.xz(u1, w), C.xz(u0, w)]);
     }
     // памятник Василе Александри: бюст на постаменте

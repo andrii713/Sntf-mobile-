@@ -1,7 +1,7 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import { serviceSetup, buildService } from './service.js?v=102';
-import DATA from './fill-data.js?v=102';
+import { serviceSetup, buildService } from './service.js?v=103';
+import DATA from './fill-data.js?v=103';
 
 export function buildFill(scene, kit) {
   const { Builder, Frame, M, solid, post, shine } = kit;
@@ -10,6 +10,7 @@ export function buildFill(scene, kit) {
   for (let i = 0; i < DATA.grass.length; i += 4) { const [a, b, c, d] = DATA.grass.slice(i, i + 4); land.flat('grass', [[a, b], [c, b], [c, d], [a, d]], 0, 0xffffff, 0.35); }
   land.build(scene);
   const box4 = (f, a, b, c, d) => [f.xz(a, d), f.xz(b, d), f.xz(b, c), f.xz(a, c)];
+  const cut = (a, b, at) => { const out = []; let from = null; for (let t = a; t < b - 1e-6; t += 0.5) { const e = Math.min(b, t + 0.5), [x, z] = at((t + e) / 2), free = Math.hypot(x - 513, z - 78) > 4.5; if (free && from === null) from = t; if (!free && from !== null) { out.push([from, t]); from = null; } } if (from !== null) out.push([from, b]); return out; };
   const word = (f, i, u0, u1, y0, y1, w) => { const k = Math.min(0.5, (u1 - u0) / (y1 - y0) / 16), a = 1 - (i + 0.98) / 8, b = 1 - (i + 0.02) / 8; B.quad('evname', [f.at(u0, y0, w), f.at(u1, y0, w), f.at(u1, y1, w), f.at(u0, y1, w)], [[0.5 - k, a], [0.5 + k, a], [0.5 + k, b], [0.5 - k, b]], 0xffffff); };
   const car = (x, z, rx, rz, col, taxi) => { return; const f = new Frame(B, x, z, rx, rz);
     f.prism([[-2.1, 0.3], [2.1, 0.3], [2.1, 0.75], [1.1, 0.92], [-2, 0.95]], -0.86, 0.86, col, 'metal'); f.prism([[-1.75, 0.94], [1.0, 0.92], [0.35, 1.42], [-1.2, 1.44]], -0.76, 0.76, 0x222b32, 'metal'); f.box(-1.15, 0.3, 1.41, 1.47, -0.74, 0.74, col, 'metal');
@@ -26,8 +27,8 @@ export function buildFill(scene, kit) {
   for (const [x, z, rx, rz, n] of DATA.houses) { const f = new Frame(B, x, z, rx, rz), wall = [0xe4dcc9, 0xd9ccb4, 0xc9d3cf, 0xe6d3b0, 0xd8c3bd][n % 5], roof = [0x8d4a38, 0x7b5a48, 0x6d7478, 0x9a5a3c][n % 4], trim = [0x3f6f9e, 0x5b7f4a, 0xf0efe8, 0x7a4a2c][(n >> 3) % 4], S = 4.3, w0 = -6, w1 = 2;
     f.box(-S, S, 0, 3.1, w0, w1, wall); f.box(-S - 0.05, S + 0.05, 0, 0.5, w0 - 0.05, w1 + 0.05, 0x8b867d); f.prism([[-S - 0.5, 2.95], [S + 0.5, 2.95], [0, 5.5]], w0 - 0.5, w1 + 0.4, roof); f.prism([[-S, 3.1], [S, 3.1], [0, 5.25]], w1 + 0.4, w1 + 0.43, wall); f.box(1.6, 2.2, 3.6, 5.9, -3.4, -2.8, 0x9a5a48);
     for (const u of [-2.4, 2.4]) { f.box(u - 0.75, u + 0.75, 1, 2.35, w1, w1 + 0.06, trim); f.box(u - 0.6, u + 0.6, 1.12, 2.23, w1 + 0.06, w1 + 0.08, 0x44555f, 'metal'); f.box(u - 0.03, u + 0.03, 1.12, 2.23, w1 + 0.08, w1 + 0.1, trim); } f.box(-0.5, 0.5, 0.1, 2.2, w1, w1 + 0.06, 0x5b3f30); f.box(-0.9, 0.9, 0, 0.14, w1, w1 + 0.9, 0xa7a49c); solid(box4(f, -S, S, w0, w1), true);
-    const E = 8.2; for (const [a, b] of [[-E, -0.7], [0.7, 3.6], [6.8, E]]) { f.box(a, b, 0, 1.45, E - 0.06, E + 0.06, trim); solid(box4(f, a, b, E - 0.1, E + 0.1)); } for (const u of [-E, -0.7, 0.7, 3.6, 6.8, E]) f.box(u - 0.14, u + 0.14, 0, 1.7, E - 0.14, E + 0.14, 0xb9b1a2);
-    for (const u of [-E, E]) { f.box(u - 0.04, u + 0.04, 0, 1.3, -E, E, 0x9a8a70); solid(box4(f, u - 0.1, u + 0.1, -E, E)); } f.box(-0.6, 0.6, 0, 0.02, w1 + 0.9, E, 0xb5afa3); f.box(-7.2, -5, 0, 0.55, -5, 5, 0xffffff, 'hedge'); solid(box4(f, -7.2, -5, -5, 5));
+    const E = 8.2; for (const [a, b] of [[-E, -0.7], [0.7, 3.6], [6.8, E]]) for (const [c, d] of cut(a, b, (t) => f.xz(t, E))) { f.box(c, d, 0, 1.45, E - 0.06, E + 0.06, trim); solid(box4(f, c, d, E - 0.1, E + 0.1)); } for (const u of [-E, -0.7, 0.7, 3.6, 6.8, E]) f.box(u - 0.14, u + 0.14, 0, 1.7, E - 0.14, E + 0.14, 0xb9b1a2);
+    for (const u of [-E, E]) for (const [c, d] of cut(-E, E, (t) => f.xz(u, t))) { f.box(u - 0.04, u + 0.04, 0, 1.3, c, d, 0x9a8a70); solid(box4(f, u - 0.1, u + 0.1, c, d)); } f.box(-0.6, 0.6, 0, 0.02, w1 + 0.9, E, 0xb5afa3); f.box(-7.2, -5, 0, 0.55, -5, 5, 0xffffff, 'hedge'); solid(box4(f, -7.2, -5, -5, 5));
   }
 
   // ---------- Дворы ----------

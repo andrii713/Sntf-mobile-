@@ -1,6 +1,7 @@
+import { bend } from './bend.js?v=103';
 // 8-й квартал и БАМ: улицы и дома по карте OpenStreetMap, к каждому ведёт дорога без домов. Далеко от камеры не рисуются
 import * as T from './lib/three.js';
-import DATA from './districts-data.js?v=102';
+import DATA from './districts-data.js?v=103';
 
 export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, logo }) {
   const NAMES = [['CENTRUL COMERCIAL BUM', '', '#ffffff'], ['BUM', '#c3202b', '#ffffff'], ['Linella', '#d3202c', '#ffffff'], ['FARMACIE', '#1f7a45', '#ffffff'], ['ALIMENTARA', '#27508f', '#ffffff'], ['ȘCOALĂ', '', '#5b3a2a'], ['CARTIERUL 8', '#27508f', '#ffffff'], ['BAM', '#27508f', '#ffffff']];
@@ -13,7 +14,7 @@ export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs
     // земля и дороги
     { const p = pairs(D.poly), x = p.map((q) => q[0]), z = p.map((q) => q[1]), s = 60, a = Math.min(...x) - s, b = Math.max(...x) + s, c = Math.min(...z) - s, e = Math.max(...z) + s; for (let u = a; u < b; u += 200) for (let w = c; w < e; w += 200) { const u1 = Math.min(b, u + 200), w1 = Math.min(e, w + 200); if (bam && u + 100 > -300 && w + 100 > -860) continue; B.flat('grass', [[u, w], [u1, w], [u1, w1], [u, w1]], 0, 0xffffff, 0.35); } }
     { const [ax, az, bx, bz] = D.link, f = Frame.edge(B, [ax, az], [bx, bz]), l = f.len / 2; B.flat('grass', [f.xz(-l + 26, -48), f.xz(l, -48), f.xz(l, 48), f.xz(-l + 26, 48)], 0, 0xffffff, 0.35); }
-    const mine = D.roads.map(([kind, w, f]) => ({ kind, w, line: pairs(f) })); ribbons(B, mine); roads.push(...mine);
+    const mine = D.roads.map(([kind, w, f]) => ({ kind, w, line: pairs(f) })); bend(mine); ribbons(B, mine); roads.push(...mine);
     const near = (x, z, skip) => { let best = null; for (const r of mine) { if (r === skip || r.w < 6) continue; for (let i = 1; i < r.line.length; i++) { const a = r.line[i - 1], b = r.line[i], ex = b[0] - a[0], ez = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * ex + (z - a[1]) * ez) / (ex * ex + ez * ez || 1))), qx = a[0] + ex * t, qz = a[1] + ez * t, d = Math.hypot(x - qx, z - qz) - r.w / 2; if (!best || d < best.d) best = { d, x: qx, z: qz }; } } return best; };
     for (const r of mine) if (r.w >= 7) for (let i = 1; i < r.line.length; i++) { const f = Frame.edge(B, r.line[i - 1], r.line[i]); for (let u = -f.len / 2 + 1; u < f.len / 2 - 2; u += 7) B.flat('paint', [f.xz(u, -0.06), f.xz(u + 2.8, -0.06), f.xz(u + 2.8, 0.06), f.xz(u, 0.06)], 0, 0xffffff); }
     for (const r of mine) if (r.w >= 7) for (let i = 1, k = 0; i < r.line.length; i++) { const f = Frame.edge(B, r.line[i - 1], r.line[i]); for (let u = 14; u < f.len; u += 42, k++) { const q = k % 2 ? 1 : -1, w = q * (r.w / 2 + 1.3), [x, z] = f.xz(u - f.len / 2, w); const o = near(x, z, r); if (o && o.d < 0.9) continue; const g = new Frame(B, x, z, f.nx * -q, f.nz * -q); g.round(0, 0, 0, 7.6, 0.13, 0.08, 0x9aa1a5, 6, 'metal'); g.box(0, 2, 7.5, 7.62, -0.05, 0.05, 0x9aa1a5, 'metal'); g.box(1.6, 2.5, 7.46, 7.6, -0.14, 0.14, 0xe6e8e4, 'metal'); post(x, z, 0.2); shine(g.at(2, 7.4, 0)); } }
