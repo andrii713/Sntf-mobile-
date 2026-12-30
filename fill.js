@@ -1,7 +1,7 @@
 // Таксопарки, частные дома, гаражи, стоянки и клумбы во дворах, столбы и трава на пустых местах. Места рассчитаны в filldata.py
 import * as T from './lib/three.js';
-import { serviceSetup, buildService } from './service.js?v=95';
-import DATA from './fill-data.js?v=95';
+import { serviceSetup, buildService } from './service.js?v=96';
+import DATA from './fill-data.js?v=96';
 
 export function buildFill(scene, kit) {
   const { Builder, Frame, M, solid, post, shine } = kit;

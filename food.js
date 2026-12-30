@@ -3,10 +3,10 @@ import * as T from './lib/three.js';
 
 export function buildFood(scene, { Builder, Frame, M, layer, texture, post, solid, shine, roads, ribbons }) {
   const B = new Builder(M, (x, z) => 'food' + Math.floor(x / 120) + '_' + Math.floor(z / 120));
-  const NAMES = [["McDonald's", '#c41f26', '#ffc72c'], ['Kaufland', '#e10915', '#ffffff'], ["Andy's Pizza", '#b3202a', '#ffffff'], ['LIVRARE · ДОСТАВКА', '#23262a', '#ffd34d'], ['McDrive →', '#2b2826', '#ffc72c'], ['M', '', '#ffc72c'], ['P', '#1c55b0', '#ffffff'], ['Oliva', '#3f4a2a', '#f1e6c0']];
-  M.food = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, transparent: true, alphaTest: 0.35, side: T.DoubleSide, map: texture(layer(512, 1024, '#fff', (c) => NAMES.forEach(([t, b, k], i) => { c.clearRect(0, i * 128, 512, 128); if (b) { c.fillStyle = b; c.fillRect(0, i * 128, 512, 128); } c.fillStyle = k; c.font = i === 5 ? '900 140px Arial, sans-serif' : 'bold 76px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 256, i * 128 + 68, 480); })), true, true) });
+  const NAMES = [["McDonald's", '#c41f26', '#ffc72c'], ['Kaufland', '#e10915', '#ffffff'], ["Andy's Pizza", '#b3202a', '#ffffff'], ['LIVRARE · ДОСТАВКА', '#23262a', '#ffd34d'], ['McDrive →', '#2b2826', '#ffc72c'], ['M', '', '#ffc72c'], ['P', '#1c55b0', '#ffffff'], ['Oliva', '#3f4a2a', '#f1e6c0'], ['Glovo', '#ffc244', '#00806a'], ['КУРЬЕРЫ · CURIERI', '#00a082', '#ffffff']];
+  M.food = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, transparent: true, alphaTest: 0.35, side: T.DoubleSide, map: texture(layer(512, 1280, '#fff', (c) => NAMES.forEach(([t, b, k], i) => { c.clearRect(0, i * 128, 512, 128); if (b) { c.fillStyle = b; c.fillRect(0, i * 128, 512, 128); } c.fillStyle = k; c.font = i === 5 ? '900 140px Arial, sans-serif' : i === 8 ? '900 122px Arial, sans-serif' : i === 9 ? 'bold 52px Arial, sans-serif' : 'bold 76px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(t, 256, i * 128 + 68, 480); })), true, true) });
   M.food.emissive.set(0xffffff); M.food.emissiveMap = M.food.map; M.food.emissiveIntensity = 0.3;
-  const sign = (f, i, u0, u1, y0, y1, w) => B.quad('food', [f.at(u0, y0, w), f.at(u1, y0, w), f.at(u1, y1, w), f.at(u0, y1, w)], [[0, 1 - (i + 0.99) / 8], [1, 1 - (i + 0.99) / 8], [1, 1 - (i + 0.01) / 8], [0, 1 - (i + 0.01) / 8]], 0xffffff);
+  const sign = (f, i, u0, u1, y0, y1, w) => B.quad('food', [f.at(u0, y0, w), f.at(u1, y0, w), f.at(u1, y1, w), f.at(u0, y1, w)], [[0, 1 - (i + 0.99) / 10], [1, 1 - (i + 0.99) / 10], [1, 1 - (i + 0.01) / 10], [0, 1 - (i + 0.01) / 10]], 0xffffff);
   const block = (f, u0, u1, w0, w1) => solid([f.xz(u0, w1), f.xz(u1, w1), f.xz(u1, w0), f.xz(u0, w0)], true);
   const glass = (f, u0, u1, y0, y1, w, n) => { f.box(u0, u1, y0, y1, w, w + 0.04, 0x3f5866, 'metal'); for (let k = 0; k <= n; k++) { const u = u0 + (u1 - u0) * k / n; f.box(u - 0.05, u + 0.05, y0, y1, w, w + 0.12, 0x1d1f22); } f.box(u0, u1, y1, y1 + 0.1, w, w + 0.12, 0x1d1f22); };
   const table = (f, u, w, umb) => { f.round(u, w, 0, 0.72, 0.05, 0.05, 0x2f3236, 6); f.round(u, w, 0.72, 0.77, 0.5, 0.5, 0xa5714a, 12); f.round(u, w, 0.77, 2.3, 0.03, 0.03, 0xc9cdd0, 6, 'metal'); f.round(u, w, 2.2, 2.75, 1.4, 0.06, umb, 8); for (const a of [-0.9, 0.9]) { f.box(u + a - 0.22, u + a + 0.22, 0.42, 0.48, w - 0.22, w + 0.22, 0x8a5a3c); f.box(u + a * 1.22 - 0.03, u + a * 1.22 + 0.03, 0.48, 0.95, w - 0.22, w + 0.22, 0x8a5a3c); } post(...f.xz(u, w), 0.55); };
@@ -58,5 +58,24 @@ export function buildFood(scene, { Builder, Frame, M, layer, texture, post, soli
   for (const u of [-3.7, -2.3]) O.box(u - 0.04, u + 0.04, 0, 1.9, 2.96, 3.04, 0x26282a, 'metal'); O.box(-3.9, -2.1, 1.05, 2.05, 2.94, 3.06, 0x3f4a2a); sign(O, 7, -3.8, -2.2, 1.55, 2, 3.08); sign(O, 3, -3.85, -2.15, 1.1, 1.53, 3.08); post(...O.xz(-3, 3), 0.8);
   for (let k = 0; k <= 16; k++) { const u = -11 + k * 0.62, y = 2.9 - Math.sin(k / 16 * Math.PI) * 0.3; O.box(u - 0.05, u + 0.05, y - 0.05, y + 0.05, 5.2, 5.3, 0xffdf9a); }
   for (const u of [-11, -1.1]) { O.box(u - 0.06, u + 0.06, 0, 2.95, 5.19, 5.31, 0x2f3236); post(...O.xz(u, 5.25), 0.12); } shine(O.at(-6, 2.7, 5.2));
+  // ---------- Glovo: угловой дом в центре, отсюда начинается работа курьером ----------
+  {
+    const G = new Frame(B, 4, -65, 0.547, -0.837), yel = 0xffc244, green = 0x00a082, dark = 0x26282b;
+    B.flat('paver', [G.xz(-9, 8.5), G.xz(9, 8.5), G.xz(9, -6), G.xz(-9, -6)], 0.012, 0xd9d2c8, 0.35);
+    G.box(-7, 7, 0, 7.2, -5, 4, yel); G.box(-7.2, 7.2, 7.2, 7.55, -5.2, 4.2, green); G.box(-7.05, 7.05, 0, 0.5, -5.05, 4.05, dark);
+    G.box(-7.1, 7.1, 3.3, 3.55, -5.1, 4.1, green); glass(G, -6.4, -1.4, 0.5, 2.9, 4, 4); glass(G, 1.4, 6.4, 0.5, 2.9, 4, 4);
+    G.box(-1, 1, 0.05, 2.8, 4, 4.08, 0x8fa8b2, 'metal'); G.box(-0.05, 0.05, 0.05, 2.8, 4.08, 4.12, dark); G.box(-1.8, 1.8, 2.95, 3.12, 4, 5.4, green);
+    for (let u = -5.6; u < 5; u += 3.2) glass(G, u, u + 2.2, 4.2, 6.1, 4, 2);
+    sign(G, 8, -3.4, 3.4, 5.3, 7.0, 4.16); sign(G, 9, -6.4, 6.4, 3.6, 4.15, 4.16);
+    // боковые стены (дом угловой): окна и вывеска
+    for (const s of [-1, 1]) { const S = new Frame(B, ...G.xz(s * 7, -0.5), G.rx * 0 - G.nx * s, -G.nz * s); glass(S, -3.6, 3.6, 0.5, 2.9, 0, 5); for (const u of [-3, 0.8]) glass(S, u, u + 2.2, 4.2, 6.1, 0, 2); }
+    // куб с названием на крыше
+    G.box(-2.2, 2.2, 7.55, 9.35, 1, 3.4, yel); sign(G, 8, -2.1, 2.1, 7.7, 9.2, 3.43);
+    // жёлтые сумки курьеров и два скутера у входа
+    for (const u of [2.4, 3.3]) { G.box(u - 0.35, u + 0.35, 0, 0.8, 4.3, 4.9, yel); G.box(u - 0.36, u + 0.36, 0.8, 0.9, 4.29, 4.91, green); }
+    for (const u of [-6, -3.8]) { for (const w of [5.3, 6.6]) G.prism(Array.from({ length: 12 }, (_, i) => [u + Math.cos(i / 6 * Math.PI) * 0.3, 0.3 + Math.sin(i / 6 * Math.PI) * 0.3]), w - 0.07, w + 0.07, 0x141517);
+      G.box(u - 0.2, u + 0.2, 0.35, 0.55, 5.3, 6.6, dark); G.box(u - 0.22, u + 0.22, 0.55, 0.85, 5.4, 6, green); G.box(u - 0.05, u + 0.05, 0.45, 1.2, 6.45, 6.55, 0xc9cdd0, 'metal'); G.box(u - 0.35, u + 0.35, 1.18, 1.25, 6.45, 6.55, dark); G.box(u - 0.3, u + 0.3, 0.85, 1.45, 5, 5.55, yel); post(...G.xz(u, 5.9), 0.75); }
+    block(G, -7, 7, -5, 4); for (const u of [-4, 0, 4]) shine(G.at(u, 3.1, 5));
+  }
   B.build(scene);
 }
