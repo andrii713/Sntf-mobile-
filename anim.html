@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Анимации</title>
+<style>html,body{margin:0;height:100%;background:#1b1416;overflow:hidden;font-family:sans-serif}canvas{display:block;touch-action:none}
+nav{position:fixed;left:0;right:0;bottom:10px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:0 6px}
+button{font-size:12px;padding:6px 10px;border:1px solid #c99a78;border-radius:14px;background:#0009;color:#eee}button.on{background:#7a1f2b}
+p{position:fixed;top:8px;left:0;right:0;margin:0;text-align:center;color:#bbb;font-size:12px}</style>
+<p>Загрузка…</p><nav></nav>
+<script type="module">
+import * as T from './lib/three.js';
+const r=new T.WebGLRenderer({antialias:true});document.body.append(r.domElement);r.setPixelRatio(Math.min(devicePixelRatio,2));
+const s=new T.Scene();s.background=new T.Color(0x2a2226);const cam=new T.PerspectiveCamera(35,1,.1,50);
+s.add(new T.HemisphereLight(0xffffff,0x555066,2.2));const sun=new T.DirectionalLight(0xffffff,1.6);sun.position.set(2,4,3);s.add(sun);
+const floor=new T.Mesh(new T.CircleGeometry(2,48),new T.MeshStandardMaterial({color:0x6b625f}));floor.rotation.x=-Math.PI/2;s.add(floor);
+const bench=new T.Group();const wood=new T.MeshStandardMaterial({color:0x8f5a36});
+const box=(w,h,d,x,y,z)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),wood);m.position.set(x,y,z);bench.add(m)};
+box(1.4,.06,.4,0,.43,-.05);box(1.4,.3,.05,0,.75,-.27);for(const x of[-.6,.6])box(.07,.43,.36,x,.215,-.05);s.add(bench);
+let yaw=0,drag=null;r.domElement.onpointerdown=e=>drag=e.clientX;onpointerup=()=>drag=null;onpointermove=e=>{if(drag!==null){yaw-=(e.clientX-drag)*.01;drag=e.clientX}};
+const size=()=>{r.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=size;size();
+const g=await new Promise((ok,no)=>new T.GLTFLoader().load('models/persons/sntf.glb?v=1',ok,undefined,no));
+const hero=g.scene;s.add(hero);hero.updateMatrixWorld(true);const bones=[];
+const key=n=>n.replace(/^Bip01[_ ]?/,'')||'Root';
+hero.traverse(o=>{if(o.isMesh)o.frustumCulled=false;if(o.isBone)bones.push(o)});
+const pelvis=bones.find(b=>/Pelvis$/.test(b.name)),h0=pelvis.getWorldPosition(new T.Vector3()).y;
+const rest=bones.map(b=>[b.quaternion.clone(),b.position.clone()]);
+const cache={};let cur=null,t0=0;
+const list=[['dance1','Танец 1'],['dance2','Танец 2'],['dance3','Танец 3'],['sit','Лавка'],['talk','Разговор на лавке']];
+const nav=document.querySelector('nav'),info=document.querySelector('p');
+async function play(id,btn){info.textContent='Загрузка…';const d=cache[id]??=await(await fetch('anim/'+id+'.json')).json();
+ d.map??=new Map(d.bones.map((n,i)=>[key(n),i]));cur=d;t0=performance.now();bench.visible=id==='sit'||id==='talk';
+ bones.forEach((b,i)=>{b.quaternion.copy(rest[i][0]);b.position.copy(rest[i][1])});
+ nav.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===btn));info.textContent='Поверните пальцем';}
+for(const[id,name]of list){const b=document.createElement('button');b.textContent=name;b.onclick=()=>play(id,b);nav.append(b)}
+const q=new T.Quaternion(),pq=new T.Quaternion(),v=new T.Vector3();
+r.setAnimationLoop(()=>{
+ if(cur){const n=cur.p.length/3,f=Math.floor((performance.now()-t0)/1000*cur.fps)%n,k=h0/89.52;
+  hero.updateMatrixWorld(true);
+  for(const b of bones){const i=cur.map.get(key(b.name));if(i===undefined)continue;
+   if(b===pelvis){v.set(cur.p[f*3],cur.p[f*3+1],cur.p[f*3+2]).multiplyScalar(k);b.parent.updateWorldMatrix(true,false);b.position.copy(b.parent.worldToLocal(v))}
+   b.parent.updateWorldMatrix(true,false);b.parent.getWorldQuaternion(pq);q.fromArray(cur.q[i],f*4);b.quaternion.copy(pq.invert().multiply(q));b.updateWorldMatrix(false,false);}
+ }
+ const far=cam.aspect<1?4.6:3.6;cam.position.set(Math.sin(yaw)*far,1.4,Math.cos(yaw)*far);cam.lookAt(0,.85,0);r.render(s,cam);});
+await play('dance1',nav.firstChild);
+</script></html>
