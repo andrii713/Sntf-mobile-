@@ -8,7 +8,7 @@ export function makeEmote({ hero, bones, benches, allowed }) {
   const dance = button('dancebtn'), sit = button('sitbtn');
   const style = document.createElement('style'); style.textContent = '#dancebtn,#sitbtn{position:absolute;visibility:hidden;pointer-events:none}#dancebtn[hidden],#sitbtn[hidden]{display:none}'; document.head.append(style);
   let now = null, bench = null; // { clips, i, t, seat, w, out, last }
-  const load = (id) => cache[id] ??= fetch(`anim/${id}.json?v=112`).then((r) => r.json()).then((d) => (d.map = new Map(d.bones.map((n, i) => [key(n), i])), d)).catch((e) => { delete cache[id]; throw e; });
+  const load = (id) => cache[id] ??= fetch(`anim/${id}.json?v=113`).then((r) => r.json()).then((d) => (d.map = new Map(d.bones.map((n, i) => [key(n), i])), d)).catch((e) => { delete cache[id]; throw e; });
   const FADE = 0.35, from = new T.Vector3();
   async function play(ids, seat) {
     const me = now = { clips: [], i: 0, t: 0, seat, w: 0, out: false, up: false, last: performance.now() };

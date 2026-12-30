@@ -1,8 +1,8 @@
 // Работа таксиста. Цикл «заказ — подача — посадка — поездка — оплата» и маршрут по улицам
 // по образцу Driving in Soest 3D (MIT, © 2026 leonardran), переписано под нашу игру, см. CREDITS.md
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=112';
-import { copy } from './people.js?v=112';
+import { marker } from './marker.js?v=113';
+import { copy } from './people.js?v=113';
 
 const START = 20, PER5 = 1.5, NEXT = [20, 60]; // лей за посадку, лей за каждые 5 метров, после скольких поездок новая машина
 const WHO = [
