@@ -35,7 +35,7 @@ export function bigMap({ plaza, edge, hero, car, rotated, onToggle, onTap, marks
     c.save(); c.translate(hx, hy); c.fillStyle = '#ffffff33'; c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill(); c.rotate(Math.PI - hero.rotation.y); c.fillStyle = '#fff'; c.strokeStyle = '#a3163a'; c.lineWidth = 2; c.beginPath(); c.moveTo(0, -12); c.lineTo(9, 10); c.lineTo(0, 5); c.lineTo(-9, 10); c.closePath(); c.fill(); c.stroke(); c.restore();
   }
   function toggle(on) {
-    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=109'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
+    open = on; if (on && !photo) { photo = new Image(); photo.onload = () => { if (open) draw(); }; photo.onerror = () => { photo = null; }; photo.src = 'map-city.webp?v=110'; } box.hidden = !on; onToggle(on); clearInterval(timer); touches.clear(); if (!on) return;
     low = Math.min(el.clientWidth / (span[0] + 30), el.clientHeight / (span[1] + 30)); k = low; [cx, cz] = mid; draw(); timer = setInterval(draw, 200);
   }
   const at = (e) => { const b = el.getBoundingClientRect(); return rotated.matches ? [e.clientY - b.top, b.right - e.clientX] : [e.clientX - b.left, e.clientY - b.top]; }; // игра в вертикальном телефоне повёрнута

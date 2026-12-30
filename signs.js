@@ -1,6 +1,6 @@
 // Вывески кафе и магазинов, дорожные знаки, пешеходные переходы и светофоры
 import * as T from './lib/three.js';
-import DATA from './signs-data.js?v=109';
+import DATA from './signs-data.js?v=110';
 
 const NAMES = [['ZEN COFFEE', '#43202a', '#e8d7a0'], ["Andy's Pizza", '#b3202a', '#ffffff'], ['Carul cu Bere', '#3b2a1d', '#f0c24a'], ['LIBRARIUS', '#1f2a44', '#ffffff'], ['SLAVENA', '#2f8f3a', '#ffffff'], ['FARMACIE', '#1f8f4a', '#ffffff'], ['FAMILY MARKET', '#c3202b', '#ffffff'], ['SALAT', '#5f9f35', '#ffffff'],
   ['ASEVIA', '#27508f', '#ffffff'], ['RĂDOP', '#d98a2a', '#1b1c20'], ['Wine House', '#5b1f3a', '#f1dfc0'], ['LidoLux', '#15161a', '#ff6a13'], ['FLORI', '#d8578f', '#ffffff'], ['DENTAURUM', '#f4f6f7', '#1c7fa8'], ['Fourchette', '', '#ff6a5a'], ['JUCĂRENIA', '', '#f0523f'],
