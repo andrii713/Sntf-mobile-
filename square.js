@@ -1,15 +1,15 @@
-import { bend } from './bend.js?v=120';
+import { bend } from './bend.js?v=121';
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=120';
-import { decorate } from './decor.js?v=120';
-import { buildStation } from './station.js?v=120';
-import S2 from './station-data.js?v=120';
-import { buildDistricts } from './districts.js?v=120';
-import S3 from './districts-data.js?v=120';
-import { buildFill, greens, parks, gas } from './fill.js?v=120';
-import { signSetup, buildSigns } from './signs.js?v=120';
-import { buildFood } from './food.js?v=120';
+import D from './square-data.js?v=121';
+import { decorate } from './decor.js?v=121';
+import { buildStation } from './station.js?v=121';
+import S2 from './station-data.js?v=121';
+import { buildDistricts } from './districts.js?v=121';
+import S3 from './districts-data.js?v=121';
+import { buildFill, greens, parks, gas } from './fill.js?v=121';
+import { signSetup, buildSigns } from './signs.js?v=121';
+import { buildFood } from './food.js?v=121';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1115,9 +1115,9 @@ export function buildSquare(scene) {
     const b = new Builder(M), drive = { kind: 'service', w: 6, line: [[-89, -1478], [-55, -1478], [86.7, -1483.7]] };
     kit.ribbons(b, [drive, { kind: 'service', w: 13, line: [[-104, -1481], [-74, -1481]] }]); b.build(scene); roads.push(drive);
   }
-  { // подъезды к SNTF SERVICE (tune.js)
+  { // заезды к SNTF SERVICE (tune.js): широкий асфальт от улицы до ворот
     const b = new Builder(M);
-    for (const line of [[[-109, -673], [-109, -665], [-95, -665], [-90.7, -680]], [[824, -677], [824, -669], [812.5, -668]]]) { const d = { kind: 'service', w: 6, line }; kit.ribbons(b, [d]); roads.push(d); }
+    for (const line of [[[-108, -677], [-90.7, -678]], [[822, -679], [812.5, -672]]]) { const d = { kind: 'service', w: 13, line }; kit.ribbons(b, [d]); roads.push({ ...d, w: 6 }); }
     b.build(scene);
   }
   decorate(scene, { roads, solids, circles, towns });

@@ -1,6 +1,6 @@
 // Купленная машина ждёт на парковке перед салоном. Подойди пешком, и она твоя
 import * as T from './lib/three.js';
-import { MODELS } from './shop.js?v=120';
+import { MODELS } from './shop.js?v=121';
 
 const AT = [-99, -1481], HEADING = Math.PI / 2;
 

@@ -1,6 +1,7 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import D from './station-data.js?v=120';
+import { auraWall } from './aura.js?v=121';
+import D from './station-data.js?v=121';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
@@ -190,6 +191,6 @@ export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, 
     const m = own.petrom; solid(m, true); rel(m, 0, 4.4, 0xe3e5df); m.forEach((q, i) => { const e = Frame.edge(B, m[(i || m.length) - 1], q); if (e.len > 4) glass(e, -e.len / 2 + 0.4, e.len / 2 - 0.4, 0.6, 3.4, 0.04, Math.round(e.len / 1.6), 0xf0f1ee, 0x4d6470); }); B.flat('roof', m, 5, 0x6fae4d, 0.2); rel(m, 4.4, 5, 0x6fae4d);
   }
   // где дорога кончается: красно-белое ограждение
-  for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 4, z + uz * 4, -uz, ux), L = w / 2 + 2.5; for (let u = -L; u < L - 0.1; u += 2.2) { const e = Math.min(L, u + 2.1); f.prism([[u, 0], [e, 0], [e, 0.3], [u, 0.3]], -0.32, 0.32, 0xb9b7b0); for (let k = 0, q = u; q < e - 0.05; k++, q += 0.42) f.box(q, Math.min(e, q + 0.42), 0.3, 0.95, -0.14, 0.14, k % 2 ? 0xf0efea : 0xc4262e); } solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
+  for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 4, z + uz * 4, -uz, ux), L = w / 2 + 2.5; scene.add(auraWall([[x + ux * 4, z + uz * 4, Math.atan2(-ux, -uz), L * 2]])); solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
   B.build(scene);
 }

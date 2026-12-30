@@ -1,7 +1,8 @@
-import { bend } from './bend.js?v=120';
+import { bend } from './bend.js?v=121';
 // 8-й квартал и БАМ: улицы и дома по карте OpenStreetMap, к каждому ведёт дорога без домов. Далеко от камеры не рисуются
 import * as T from './lib/three.js';
-import DATA from './districts-data.js?v=120';
+import { auraWall } from './aura.js?v=121';
+import DATA from './districts-data.js?v=121';
 
 export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, logo }) {
   const NAMES = [['CENTRUL COMERCIAL BUM', '', '#ffffff'], ['BUM', '#c3202b', '#ffffff'], ['Linella', '#d3202c', '#ffffff'], ['FARMACIE', '#1f7a45', '#ffffff'], ['ALIMENTARA', '#27508f', '#ffffff'], ['ȘCOALĂ', '', '#5b3a2a'], ['CARTIERUL 8', '#27508f', '#ffffff'], ['BAM', '#27508f', '#ffffff']];
@@ -65,7 +66,7 @@ export function buildDistricts(scene, { Builder, Frame, M, layer, texture, pairs
  const f = new Frame(B, x, z, Math.cos(a), Math.sin(a)), col = pick([0xd9dcdd, 0x22252a, 0x8d9296, 0x9b2327, 0x27467c, 0xf0f0ec, 0x5b6166]); f.prism([[-2.1, 0.3], [2.1, 0.3], [2.1, 0.75], [1.1, 0.92], [-2, 0.95]], -0.86, 0.86, col, 'metal'); f.prism([[-1.75, 0.94], [1.0, 0.92], [0.35, 1.42], [-1.2, 1.44]], -0.76, 0.76, 0x222b32, 'metal'); f.box(-1.15, 0.3, 1.41, 1.47, -0.74, 0.74, col, 'metal'); for (const u of [-1.3, 1.3]) for (const w of [-0.75, 0.75]) f.prism(Array.from({ length: 8 }, (_, i) => [u + Math.cos(i / 4 * Math.PI) * 0.31, 0.31 + Math.sin(i / 4 * Math.PI) * 0.31]), w - 0.12, w + 0.12, 0x1c1d1f); solid([f.xz(-2.1, 0.86), f.xz(2.1, 0.86), f.xz(2.1, -0.86), f.xz(-2.1, -0.86)]); }
     // щит с названием района при въезде и ограждения там, где улица кончается
     { const [ax, az, bx, bz] = D.link, f = Frame.edge(B, [ax, az], [bx, bz]), q = new Frame(B, ...f.xz(f.len / 2 - 25, 8.6), -f.nx, -f.nz), i = bam ? 7 : 6; for (const g of [q, new Frame(B, q.x, q.z, f.nx, f.nz)]) name(g, i, -2.6, 2.6, 2, 3.2, 0.07); q.box(-2.7, 2.7, 1.9, 3.3, -0.05, 0.05, 0x27508f); for (const u of [-2.2, 2.2]) { q.round(u, 0, 0, 1.9, 0.06, 0.06, 0x9aa1a5, 6, 'metal'); post(...q.xz(u, 0), 0.12); } }
-    for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 3, z + uz * 3, -uz, ux), L = w / 2 + 2; for (let u = -L; u < L - 0.1; u += 2.2) { const e = Math.min(L, u + 2.1); f.prism([[u, 0], [e, 0], [e, 0.3], [u, 0.3]], -0.32, 0.32, 0xb9b7b0); for (let k = 0, q = u; q < e - 0.05; k++, q += 0.42) f.box(q, Math.min(e, q + 0.42), 0.3, 0.95, -0.14, 0.14, k % 2 ? 0xf0efea : 0xc4262e); } solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
+    for (const [x, z, ux, uz, w] of D.ends) { const f = new Frame(B, x + ux * 3, z + uz * 3, -uz, ux), L = w / 2 + 2; group.add(auraWall([[x + ux * 3, z + uz * 3, Math.atan2(-ux, -uz), L * 2]])); solid([f.xz(-L, 0.35), f.xz(L, 0.35), f.xz(L, -0.35), f.xz(-L, -0.35)]); }
     B.build(group); return group.children.map((m) => { m.geometry.computeBoundingSphere(); const q = m.geometry.boundingSphere; return { m, x: q.center.x, z: q.center.z, r: q.radius }; });
   });
 }

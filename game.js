@@ -1,35 +1,38 @@
-import { buildSalon, SALON } from './salon.js?v=120';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=120';
-import { makeShop } from './shop.js?v=120';
-import { buildParked } from './parked.js?v=120';
+import { buildSalon, SALON } from './salon.js?v=121';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=121';
+import { auraWall } from './aura.js?v=121';
+import { makeShop } from './shop.js?v=121';
+import { buildParked } from './parked.js?v=121';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=120';
-import { buildSquare } from './square.js?v=120';
-import { makePeople } from './people.js?v=120';
-import { makeAnimals } from './animals.js?v=120';
+import FENCE from './fence-data.js?v=121';
+import { buildSquare } from './square.js?v=121';
+import { makePeople } from './people.js?v=121';
+import { makeAnimals } from './animals.js?v=121';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=120';
+import { buildSchools, makeSchool } from './school.js?v=121';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=120';
-import { makeEmote } from './emote.js?v=120';
-import { makeGrandmas } from './grandma.js?v=120';
-import { makeHoles } from './holes.js?v=120';
-import { makeCourier } from './courier.js?v=120';
-import { makeSnow } from './snow.js?v=120';
-import { makeQuests } from './quest.js?v=120';
+import { makeGas } from './gas.js?v=121';
+import { makeEmote } from './emote.js?v=121';
+import { makeGrandmas } from './grandma.js?v=121';
+import { makeHoles } from './holes.js?v=121';
+import { makeCourier } from './courier.js?v=121';
+import { makeSnow } from './snow.js?v=121';
+import { makeQuests } from './quest.js?v=121';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=120';
-import { parks } from './fill.js?v=120';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=121';
+import { parks } from './fill.js?v=121';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
 const JUMP_SPEED = 4.2;
 const GRAVITY = 12;
+// проёмы в границе: ORSO и сервис на БАМе, ORSO у центра
+const OPENINGS = [[-126, -66, -733, -655], [763, 807, -301, -261]];
 // Где можно ходить: площадь и отдельно площадь у примэрии и парк. Прямоугольники: запад, восток, север, юг
-const ZONES = [[-300, 214, -214, 214], [70, 330, -430, -190], [200, 420, -345, -92], [284, 330, -66, -26], [890, 1012, -900, -775] /* двор AvtoKris */];
+const ZONES = [[-300, 214, -214, 214], [70, 330, -430, -190], [200, 420, -345, -92], [284, 330, -66, -26], [890, 1012, -900, -775] /* двор AvtoKris */, ...OPENINGS];
 const EDGE = [[-812,-2367],[-819,-2372],[-827,-2371],[-862,-2338],[-912,-2310],[-1122,-2290],[-1202,-2150],[-1164,-2050],[-1170,-2041],[-1169,-2033],[-1163,-2028],[-1155,-2028],[-1152,-2020],[-802,-1500],[-621,-1217],[-625,-1210],[-624,-1202],[-618,-1197],[-610,-1199],[-342,-780],[-223,-807],[-51,-610],[-40,-604],[37,-516],[124,-447],[131,-432],[129,-430],[70,-430],[70,-402],[-7,-363],[-66,-328],[-95,-316],[-160,-303],[-253,-277],[-267,-271],[-275,-264],[-277,-259],[-275,-249],[-264,-245],[-255,-252],[-123,-288],[-81,-219],[-88,-214],[-300,-214],[-300,-69],[-317,-60],[-555,101],[-583,74],[-607,57],[-659,29],[-715,12],[-774,6],[-832,12],[-888,29],[-940,57],[-986,94],[-1006,116],[-1038,165],[-1051,191],[-1068,248],[-1072,277],[-1072,336],[-1061,393],[-1044,436],[-1049,442],[-1049,450],[-1043,455],[-1034,455],[-1006,496],[-964,538],[-915,571],[-888,583],[-832,600],[-774,606],[-715,600],[-659,583],[-607,556],[-583,538],[-542,496],[-509,448],[-486,393],[-479,365],[-474,306],[-479,248],[-486,219],[-509,165],[-535,125],[-300,-32],[-300,214],[-67,214],[-78,232],[-80,247],[-67,262],[-50,272],[-81,383],[-79,391],[-73,396],[-66,395],[-60,389],[-9,214],[6,214],[3,229],[1,278],[5,286],[13,289],[20,287],[24,280],[26,231],[29,214],[110,214],[142,364],[147,370],[155,371],[163,366],[164,359],[133,214],[214,214],[214,156],[276,146],[380,135],[389,130],[389,118],[379,112],[243,127],[232,37],[372,37],[389,29],[411,11],[496,100],[502,103],[508,102],[514,94],[512,85],[429,-4],[447,-22],[470,11],[517,69],[525,72],[534,71],[567,43],[568,37],[566,32],[556,27],[550,29],[527,47],[488,-3],[464,-38],[530,-100],[566,-168],[582,-216],[593,-265],[597,-306],[597,-342],[595,-352],[590,-357],[583,-358],[577,-355],[573,-349],[572,-293],[561,-232],[469,-253],[459,-249],[472,-307],[470,-334],[467,-340],[461,-343],[438,-342],[436,-378],[534,-402],[541,-410],[541,-416],[538,-421],[528,-424],[432,-400],[394,-478],[384,-483],[379,-482],[375,-478],[373,-469],[409,-395],[330,-376],[330,-430],[279,-430],[538,-595],[553,-573],[586,-594],[593,-589],[603,-588],[629,-595],[650,-611],[651,-619],[643,-626],[643,-631],[729,-686],[729,-369],[725,-365],[724,-360],[725,-355],[729,-351],[729,-314],[723,-311],[720,-303],[722,-296],[729,-293],[728,-264],[730,-257],[735,-252],[742,-250],[749,-251],[755,-256],[758,-265],[952,-265],[952,-400],[1174,-400],[1174,-710],[952,-710],[952,-775],[867,-775],[923,-811],[908,-834],[920,-843],[923,-850],[932,-846],[937,-847],[941,-851],[965,-825],[948,-805],[947,-800],[950,-794],[956,-791],[963,-792],[982,-813],[984,-807],[1003,-780],[998,-772],[1000,-764],[1009,-760],[1017,-764],[1025,-775],[1025,-784],[1003,-816],[996,-848],[978,-872],[955,-893],[1044,-964],[1049,-973],[1047,-982],[1037,-990],[1026,-988],[883,-875],[846,-935],[836,-946],[784,-1027],[414,-789],[522,-621],[307,-482],[302,-491],[345,-522],[437,-576],[442,-582],[441,-589],[435,-594],[427,-593],[334,-538],[285,-504],[280,-490],[290,-472],[251,-446],[241,-462],[242,-465],[255,-481],[275,-526],[325,-585],[328,-596],[321,-606],[349,-645],[351,-651],[348,-657],[341,-660],[334,-657],[301,-613],[299,-605],[306,-593],[259,-538],[243,-503],[217,-529],[249,-578],[314,-657],[316,-665],[310,-673],[303,-674],[296,-670],[253,-620],[228,-587],[226,-599],[188,-645],[179,-651],[170,-652],[160,-651],[148,-644],[145,-637],[149,-630],[156,-628],[172,-632],[208,-589],[180,-538],[178,-530],[179,-517],[132,-469],[54,-532],[-23,-619],[-27,-631],[-187,-815],[-162,-820],[-152,-850],[-227,-965],[398,-1300],[458,-1370],[417,-1442],[422,-1448],[422,-1456],[416,-1462],[406,-1461],[-212,-2560],[-362,-2620]]; // граница на карте
 const WAY = [[236, -419, 251, -429], [251, -429, 306.4, -464.6], [306.4, -464.6, 370, -505.5], [370, -505.5, 530.0, -608.3], [530.0, -608.3, 606.8, -655.2], [606.8, -655.2, 728, -750]]; // дорога к автовокзалу: отрезки, по 12.5 м в стороны
 const LAND = [[38.3879, -350.2349, -0.8873, 0.4612, [-24, 24, -14, 22]], [774, -765, 0.8414, -0.5404, [-290, 150, -215, 42]], [774, -765, 1, 0, [-45, 178, -10, 498]], [774, -765, 1, 0, [170, 400, 55, 365]]]; const TOWN = [[[-474,306],[-475,277],[-479,248],[-486,219],[-496,191],[-509,165],[-524,140],[-542,116],[-562,94],[-583,74],[-607,57],[-632,42],[-659,29],[-686,19],[-715,12],[-744,8],[-774,6],[-803,8],[-832,12],[-861,19],[-888,29],[-915,42],[-940,57],[-964,74],[-986,94],[-1006,116],[-1023,140],[-1038,165],[-1051,191],[-1061,219],[-1068,248],[-1072,277],[-1074,306],[-1072,336],[-1068,365],[-1061,393],[-1051,421],[-1038,448],[-1023,473],[-1006,496],[-986,518],[-964,538],[-940,556],[-915,571],[-888,583],[-861,593],[-832,600],[-803,605],[-774,606],[-744,605],[-715,600],[-686,593],[-659,583],[-632,571],[-607,556],[-583,538],[-562,518],[-542,496],[-524,473],[-509,448],[-496,421],[-486,393],[-479,365],[-475,336]],[[-162,-820],[-342,-780],[-802,-1500],[-1152,-2020],[-1202,-2150],[-1122,-2290],[-912,-2310],[-362,-2620],[-212,-2560],[458,-1370],[398,-1300],[-227,-965],[-152,-850]]]; // районы: контуры
@@ -1051,11 +1054,16 @@ const shop = makeShop({ money: () => money, garage, onBuy() { account.save(); },
 const tuning = makeTuning(scene, plaza, { car, garage, onSave() { account.save(); },
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
-// видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
+// видимая граница: аура там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
-{ const cells = new Map(), geo = new THREE.BoxGeometry(2.3, 0.8, 0.4), mats = [0xd5222a, 0xf2f2f2].map((color) => new THREE.MeshStandardMaterial({ color, roughness: 0.8 })), o = new THREE.Object3D();
-  for (let i = 0; i < FENCE.length; i += 3) { const key = Math.floor(FENCE[i] / 200) + ':' + Math.floor(FENCE[i + 1] / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push(FENCE.slice(i, i + 3)); }
-  for (const list of cells.values()) mats.forEach((m, c) => { const part = list.filter((_, i) => i % 2 === c); if (!part.length) return; const mesh = new THREE.InstancedMesh(geo, m, part.length); part.forEach(([x, z, a], i) => { o.position.set(x, 0.4, z); o.rotation.y = a; o.updateMatrix(); mesh.setMatrixAt(i, o.matrix); }); mesh.computeBoundingSphere(); fence.add(mesh); }); }
+{ const cells = new Map(), add = (x, z, a) => { const key = Math.floor(x / 200) + ':' + Math.floor(z / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push([x, z, a, 2.5]); };
+  const open = (x, z, pad) => OPENINGS.some(([w, e, n, s]) => x > w - pad && x < e + pad && z > n - pad && z < s + pad), probe = new THREE.Vector3();
+  for (let i = 0; i < FENCE.length; i += 3) if (!open(FENCE[i], FENCE[i + 1], 0.5)) add(FENCE[i], FENCE[i + 1], FENCE[i + 2]);
+  for (const [w, e, n, s] of OPENINGS) for (const [ax, az, bx, bz, ox, oz, a] of [[w, n, e, n, 0, -1, 0], [w, s, e, s, 0, 1, 0], [w, n, w, s, -1, 0, Math.PI / 2], [e, n, e, s, 1, 0, Math.PI / 2]]) {
+    const len = Math.hypot(bx - ax, bz - az);
+    for (let u = 1.2; u < len; u += 2.4) { const x = ax + (bx - ax) * u / len, z = az + (bz - az) * u / len; probe.set(x + ox * 0.8, 0, z + oz * 0.8); keepInside(probe); if (Math.hypot(probe.x - x - ox * 0.8, probe.z - z - oz * 0.8) > 0.05) add(x, z, a); }
+  }
+  for (const list of cells.values()) fence.add(auraWall(list)); }
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
   const S = 232, path = way(), k = path ? 1.5 : 3; // точек на метр; с заказом карта показывает дальше
@@ -1091,7 +1099,7 @@ const toTaxi = new URLSearchParams(location.search).has('taxi'), toCourier = new
 const account = startAccount({
   begin() { inMenu = false; sound.town(); quests.start(); if (toCars && !driving) { // все три такси в ряд: к какой подошёл, ту и водишь
       showing = [null, null, null]; const d = taxi.show(1); hero.position.set(d.hero[0], 0, d.hero[1]); hero.rotation.y = heading = d.heading + Math.PI; yaw = d.heading; car.taxi(0); car.restore(...taxi.show(0).spot, d.heading);
-    } if (toSalon && !driving) { hero.position.set(SALON[0], 0, SALON[1] + 17); hero.rotation.y = heading = Math.PI; yaw = 0; } if (toService && !driving) { const [sx, sz] = SITES[toService === '2' ? 1 : 0].at; car.restore(sx, sz + 12, 0); car.restore(sx, sz + 12, Math.PI); hero.position.set(sx + 2, 0, sz + 12); hero.rotation.y = heading = Math.PI; yaw = 0; } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (toCourier && !driving) { const d = courier.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
+    } if (toSalon && !driving) { hero.position.set(SALON[0], 0, SALON[1] + 17); hero.rotation.y = heading = Math.PI; yaw = 0; } if (toService && !driving) { const site = SITES[toService === '2' ? 1 : 0], [sx, sz] = site.at, ox = Math.round(Math.sin(site.turn)), face = Math.atan2(-ox, 0); car.restore(sx + ox * 12, sz, face); hero.position.set(sx + ox * 12, 0, sz + 2.2); hero.rotation.y = heading = face; yaw = face - Math.PI; } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (toCourier && !driving) { const d = courier.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
