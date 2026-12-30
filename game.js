@@ -1,28 +1,28 @@
-import { buildSalon, SALON } from './salon.js?v=122';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=122';
-import { auraWall } from './aura.js?v=122';
-import { makeShop } from './shop.js?v=122';
-import { buildParked } from './parked.js?v=122';
+import { buildSalon, SALON } from './salon.js?v=123';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=123';
+import { auraWall } from './aura.js?v=123';
+import { makeShop } from './shop.js?v=123';
+import { buildParked } from './parked.js?v=123';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=122';
-import { buildSquare } from './square.js?v=122';
-import { makePeople } from './people.js?v=122';
-import { makeAnimals } from './animals.js?v=122';
+import FENCE from './fence-data.js?v=123';
+import { buildSquare } from './square.js?v=123';
+import { makePeople } from './people.js?v=123';
+import { makeAnimals } from './animals.js?v=123';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=122';
+import { buildSchools, makeSchool } from './school.js?v=123';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=122';
-import { makeEmote } from './emote.js?v=122';
-import { makeGrandmas } from './grandma.js?v=122';
-import { makeHoles } from './holes.js?v=122';
-import { makeCourier } from './courier.js?v=122';
-import { makeSnow } from './snow.js?v=122';
-import { makeQuests } from './quest.js?v=122';
+import { makeGas } from './gas.js?v=123';
+import { makeEmote } from './emote.js?v=123';
+import { makeGrandmas } from './grandma.js?v=123';
+import { makeHoles } from './holes.js?v=123';
+import { makeCourier } from './courier.js?v=123';
+import { makeSnow } from './snow.js?v=123';
+import { makeQuests } from './quest.js?v=123';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=122';
-import { parks } from './fill.js?v=122';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=123';
+import { parks } from './fill.js?v=123';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
