@@ -1,24 +1,24 @@
-import { buildParked } from './parked.js?v=113';
+import { buildParked } from './parked.js?v=114';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=113';
-import { buildSquare } from './square.js?v=113';
-import { makePeople } from './people.js?v=113';
-import { makeAnimals } from './animals.js?v=113';
+import FENCE from './fence-data.js?v=114';
+import { buildSquare } from './square.js?v=114';
+import { makePeople } from './people.js?v=114';
+import { makeAnimals } from './animals.js?v=114';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=113';
+import { buildSchools, makeSchool } from './school.js?v=114';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=113';
-import { makeEmote } from './emote.js?v=113';
-import { makeGrandmas } from './grandma.js?v=113';
-import { makeHoles } from './holes.js?v=113';
-import { makeCourier } from './courier.js?v=113';
-import { makeSnow } from './snow.js?v=113';
-import { makeQuests } from './quest.js?v=113';
+import { makeGas } from './gas.js?v=114';
+import { makeEmote } from './emote.js?v=114';
+import { makeGrandmas } from './grandma.js?v=114';
+import { makeHoles } from './holes.js?v=114';
+import { makeCourier } from './courier.js?v=114';
+import { makeSnow } from './snow.js?v=114';
+import { makeQuests } from './quest.js?v=114';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=113';
-import { parks } from './fill.js?v=113';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=114';
+import { parks } from './fill.js?v=114';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -742,13 +742,14 @@ const gauge = (() => {
     show(q('#fuelarc'), q('#fuelicon'), f); show(q('#hull'), q('#hullicon'), h);
   };
 })();
-// Ручник (P) на остановке превращается в «выйти»: стоит на том же месте, на ходу снова ручник
-const handButton = document.querySelector('#hand');
+// Ручник (P) стоит над тормозом, «выйти» — под скоростью и только когда машина полностью стоит
+const handButton = document.querySelector('#hand'), brakeButton = document.querySelector('#brake');
 function swapExit() {
-  const stop = driving && Math.abs(car.speed) < 3;
-  if (stop && handButton.offsetParent !== null) { exitButton.style.cssText = `left:${handButton.offsetLeft + handButton.offsetWidth / 2 - 22}px;top:${handButton.offsetTop + handButton.offsetHeight / 2 - 28}px;right:auto;bottom:auto`; }
-  if (stop === (handButton.style.opacity === '0')) return;
-  handButton.style.opacity = stop ? '0' : ''; handButton.style.pointerEvents = stop ? 'none' : ''; exitButton.hidden = !stop; if (stop) keys.hand = false;
+  exitButton.hidden = !(driving && Math.abs(car.speed) < 0.5);
+  if (!driving || handButton.offsetParent === null) return;
+  const b = brakeButton.getBoundingClientRect(), o = handButton.offsetParent.getBoundingClientRect();
+  const left = `${Math.round(b.left + b.width / 2 - o.left - handButton.offsetWidth / 2)}px`, top = `${Math.round(b.top + b.height / 2 - 52 - o.top - handButton.offsetHeight / 2)}px`;
+  if (handButton.style.left !== left || handButton.style.top !== top) Object.assign(handButton.style, { left, top, right: 'auto', bottom: 'auto' });
 }
 function ride() {
   if (driving) {
@@ -1019,7 +1020,8 @@ useButton.append(useText); document.querySelector('#taxiinfo').parentElement.app
   #use .wheel{display:none}#use.door .wheel{display:block}#use.door .hand,#use.door span{display:none}
   #use.door,.driving #use.door{right:auto;bottom:auto;width:46px;height:46px;margin:-52px 0 0 -23px;background:#f4f5f7ee;color:#14161c}
   #use.door:after{content:'';position:absolute;top:44px;left:50%;margin-left:-7px;border:7px solid transparent;border-top-color:#f4f5f7ee;border-bottom:0}
-  #exit{width:44px!important;height:44px!important;background:#14321fee!important;border:2px solid #5fe68c!important;color:#5fe68c;filter:none;z-index:48}#exit[hidden]{display:none}
+  #hand{opacity:.7}#hand.active{opacity:1}
+  #exit{left:calc(50% - 17px)!important;right:auto!important;top:auto!important;bottom:calc(2px + var(--b))!important;width:34px!important;height:34px!important;background:#14321fee!important;border:2px solid #5fe68c!important;color:#5fe68c;filter:none;z-index:48}#exit svg{width:18px;height:18px}#exit[hidden]{display:none}
   #hit,#jump,#crouch,#cam,#menu .round{scale:.76;border-color:transparent!important}
   #use span{position:absolute;right:56px;top:50%;transform:translateY(-50%);white-space:nowrap;padding:5px 10px;border-radius:10px;background:#141216b3;font:600 13px Inter,Roboto,sans-serif;pointer-events:none}
   .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
