@@ -1,8 +1,8 @@
 // Курьер Glovo: смена у жёлтого дома, заказ в ресторане, доставка к дому на скутере или пешком.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=100';
-import { graph, route } from './taxijob.js?v=100';
-import { paint } from './scooter.js?v=100';
+import { marker } from './marker.js?v=101';
+import { graph, route } from './taxijob.js?v=101';
+import { paint } from './scooter.js?v=101';
 
 const FAST = 11, DOOR = [7.4, -62.8], START = [9.6, -61.4], PARK = [11, -64.4];
 const PLACES = [['McDonald’s', -154.8, -768.7], ['Andy’s Pizza', 759.6, -831.8], ['Oliva', 179, -226.5], ['Star Kebab', -22.5, -2.7]];
@@ -24,8 +24,8 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
   const put = ([x, z]) => { const p = new T.Vector3(x, 0, z); plaza.resolve(p); keepInside(p); return p.setY(0); };
   const startRing = marker(scene, ...START, 1.2), goalRing = marker(scene, 0, 0, 1.8); goalRing.visible = false;
   const bag = new T.Group(); bag.visible = false; scene.add(bag);
-  { const y = new T.Mesh(new T.BoxGeometry(0.42, 0.44, 0.24), new T.MeshStandardMaterial({ color: 0xffc244, roughness: 0.7 })); y.position.set(0, 1.22, -0.23); y.castShadow = true;
-    const s = new T.Mesh(new T.PlaneGeometry(0.36, 0.23), new T.MeshBasicMaterial({ map: logo('#ffc244', '#00815f') })); s.position.set(0, 1.22, -0.352); s.rotation.y = Math.PI; bag.add(y, s); }
+  { new T.GLTFLoader().load('models/bag.glb?v=1', (g) => { g.scene.position.set(0, 1.24, -0.35); g.scene.traverse((o) => { if (o.isMesh) o.castShadow = true; }); bag.add(g.scene); }, undefined, console.warn);
+    const s = new T.Mesh(new T.PlaneGeometry(0.33, 0.21), new T.MeshBasicMaterial({ map: logo('#ffc244', '#00815f') })); s.position.set(0, 1.25, -0.566); s.rotation.y = Math.PI; bag.add(s); }
 
   const game = document.querySelector('#taxiinfo').parentElement, el = (tag, id) => { const e = document.createElement(tag); e.id = id; e.hidden = true; game.append(e); return e; };
   const style = document.createElement('style'); style.textContent = `#courierbtn{position:absolute;visibility:hidden;pointer-events:none}
@@ -96,7 +96,7 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
           const moved = Math.hypot(p.x - bike.position.x, p.z - bike.position.z); fast = moved / Math.max(dt, 1e-3);
           bike.position.set(p.x, 0, p.z); bike.rotation.y = hero.rotation.y; if (fast < 2) act = 'off';
         } else if (Math.hypot(p.x - bike.position.x, p.z - bike.position.z) < 2.6) act = 'ride';
-        bag.visible = !riding; if (bag.visible) { bag.position.set(p.x, p.y, p.z); bag.rotation.y = hero.rotation.y; }
+        bag.visible = true; bag.rotation.y = hero.rotation.y; { const back = riding ? -0.14 : 0; bag.position.set(p.x + Math.sin(bag.rotation.y) * back, p.y + (riding ? -0.04 : 0), p.z + Math.cos(bag.rotation.y) * back); }
         if (!job && !offer && (wait -= dt) <= 0) make();
         if (job) {
           const g = goalOf(), d = Math.hypot(p.x - g.x, p.z - g.z);

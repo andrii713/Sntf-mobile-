@@ -55,3 +55,6 @@ SOFTWARE.
 
 ## Скутер курьера
 Modern Commuter Scooter (GLB прислан автором игры), перекрашен.
+
+## Курьерский рюкзак
+Foodpanda Bag, aliashasim (CGTrader, Royalty Free License), перекрашен.
