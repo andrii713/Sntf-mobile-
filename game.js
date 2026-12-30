@@ -1,23 +1,23 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=107';
-import { buildSquare } from './square.js?v=107';
-import { makePeople } from './people.js?v=107';
-import { makeAnimals } from './animals.js?v=107';
+import FENCE from './fence-data.js?v=108';
+import { buildSquare } from './square.js?v=108';
+import { makePeople } from './people.js?v=108';
+import { makeAnimals } from './animals.js?v=108';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=107';
+import { buildSchools, makeSchool } from './school.js?v=108';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=107';
-import { makeEmote } from './emote.js?v=107';
-import { makeGrandmas } from './grandma.js?v=107';
-import { makeHoles } from './holes.js?v=107';
-import { makeCourier } from './courier.js?v=107';
-import { makeSnow } from './snow.js?v=107';
-import { makeQuests } from './quest.js?v=107';
+import { makeGas } from './gas.js?v=108';
+import { makeEmote } from './emote.js?v=108';
+import { makeGrandmas } from './grandma.js?v=108';
+import { makeHoles } from './holes.js?v=108';
+import { makeCourier } from './courier.js?v=108';
+import { makeSnow } from './snow.js?v=108';
+import { makeQuests } from './quest.js?v=108';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=107';
-import { parks } from './fill.js?v=107';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=108';
+import { parks } from './fill.js?v=108';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -729,21 +729,15 @@ const X = [1, 0, 0], Y = [0, 1, 0], Z = [0, 0, 1];
 const SEAT = [0.36, -0.81, -0.17];
 const SIT = [['Spine', [X, -0.16]], ['L_Thigh', [X, -1.42]], ['R_Thigh', [X, -1.42]], ['L_Calf', [X, 0.95]], ['R_Calf', [X, 0.95]], ['L_UpperArm', [X, -1.0]], ['R_UpperArm', [X, -1.0]], ['L_Forearm', [X, -0.62]], ['R_Forearm', [X, -0.62]], ['L_UpperArm', [Y, -0.12]], ['R_UpperArm', [Y, 0.12]], ['Neck', [X, 0.14]]];
 let steerKey = 0;
-// Панель приборов
+// Панель приборов: спидометр в круге, слева бензин, справа здоровье машины
 const gauge = (() => {
-  const NS = 'http://www.w3.org/2000/svg', rect = (to, x, y, w, h, extra) => { const e = document.createElementNS(NS, 'rect'); for (const [k, v] of Object.entries({ x, y, width: w, height: h, rx: 1.6, ...extra })) e.setAttribute(k, v); to.append(e); return e; };
-  const q = (s) => document.querySelector(s), ticks = [], fuel = [], N = 30;
-  for (let i = 0; i < N; i++) { const u = i / (N - 1), x = 26 + u * 220, y = 26 - 15.5 * (1 - (2 * u - 1) ** 2); ticks.push(rect(q('#revs'), x - 2.4, y, 4.8, 10, { transform: `rotate(${(2 * u - 1) * 8} ${x} ${y + 5})`, class: u > 0.83 ? 'hot' : '' })); }
-  for (let i = 0; i < 8; i++) fuel.push(rect(q('#fuel'), 38 + i * 7.6, 63, 5.6, 12));
-  const ring = q('#hull'), L = 2 * Math.PI * 21; let was = '';
-  const set = (el, on) => el.classList.toggle('on', on);
+  const q = (s) => document.querySelector(s), level = (v) => v > 0.6 ? '#4ee07a' : v > 0.3 ? '#ffc83d' : '#ff5a5f'; let was = '';
+  const show = (arc, icon, v) => { arc.setAttribute('stroke-dasharray', `${v * 100} 100`); arc.setAttribute('stroke', level(v)); icon.setAttribute('stroke', level(v)); };
   return () => {
-    const n = Math.round(motor.revs * N * 0.92), f = car.fuel / car.tank, low = f < 0.16, h = car.health;
+    const f = car.fuel / car.tank, h = car.health;
     speedEl.textContent = Math.round(Math.abs(car.speed) * 3.6);
-    const now = [n, Math.ceil(f * 8), low, h, car.lights, car.hand, car.signal, car.blinkOn, Math.abs(car.speed) < 3].join(); if (now === was) return; was = now;
-    ticks.forEach((t, i) => set(t, i < n)); fuel.forEach((t, i) => set(t, i < Math.ceil(f * 8))); q('#fuelbox').classList.toggle('low', low);
-    ring.setAttribute('stroke-dasharray', `${L * h} ${L}`); ring.setAttribute('stroke', h > 0.6 ? '#7ff0a4' : h > 0.3 ? '#ffd257' : '#ff5a5f');
-    set(q('#l-head'), car.lights); set(q('#l-hand'), car.hand); set(q('#l-engine'), h < 0.35); set(q('#l-left'), car.signal > 0 && car.blinkOn); set(q('#l-right'), car.signal < 0 && car.blinkOn);
+    const now = [Math.ceil(f * 100), h, Math.abs(car.speed) < 3].join(); if (now === was) return; was = now;
+    show(q('#fuelarc'), q('#fuelicon'), f); show(q('#hull'), q('#hullicon'), h);
     exitButton.classList.toggle('wait', Math.abs(car.speed) >= 3);
   };
 })();

@@ -6,35 +6,35 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>SNTF Mobile</title>
   <link rel="manifest" href="manifest.webmanifest" />
-  <link rel="modulepreload" href="game.js?v=107" />
+  <link rel="modulepreload" href="game.js?v=108" />
   <link rel="modulepreload" href="lib/three.js" />
-  <link rel="modulepreload" href="square.js?v=107" />
-  <link rel="modulepreload" href="bend.js?v=107" />
-  <link rel="modulepreload" href="food.js?v=107" />
-  <link rel="modulepreload" href="square-data.js?v=107" />
-  <link rel="modulepreload" href="decor.js?v=107" />
-  <link rel="modulepreload" href="station.js?v=107" />
-  <link rel="modulepreload" href="station-data.js?v=107" />
-  <link rel="modulepreload" href="districts.js?v=107" />
-  <link rel="modulepreload" href="signs.js?v=107" />
-  <link rel="modulepreload" href="signs-data.js?v=107" />
-  <link rel="modulepreload" href="districts-data.js?v=107" />
-  <link rel="modulepreload" href="service.js?v=107" />
-  <link rel="modulepreload" href="fill.js?v=107" />
-  <link rel="modulepreload" href="fill-data.js?v=107" />
-  <link rel="modulepreload" href="people.js?v=107" />
+  <link rel="modulepreload" href="square.js?v=108" />
+  <link rel="modulepreload" href="bend.js?v=108" />
+  <link rel="modulepreload" href="food.js?v=108" />
+  <link rel="modulepreload" href="square-data.js?v=108" />
+  <link rel="modulepreload" href="decor.js?v=108" />
+  <link rel="modulepreload" href="station.js?v=108" />
+  <link rel="modulepreload" href="station-data.js?v=108" />
+  <link rel="modulepreload" href="districts.js?v=108" />
+  <link rel="modulepreload" href="signs.js?v=108" />
+  <link rel="modulepreload" href="signs-data.js?v=108" />
+  <link rel="modulepreload" href="districts-data.js?v=108" />
+  <link rel="modulepreload" href="service.js?v=108" />
+  <link rel="modulepreload" href="fill.js?v=108" />
+  <link rel="modulepreload" href="fill-data.js?v=108" />
+  <link rel="modulepreload" href="people.js?v=108" />
   <link rel="modulepreload" href="walk-data.js" />
-  <link rel="modulepreload" href="animals.js?v=107" />
+  <link rel="modulepreload" href="animals.js?v=108" />
   <link rel="modulepreload" href="xmas.js?v=23" />
   <link rel="modulepreload" href="map.js?v=28" />
-  <link rel="modulepreload" href="taxijob.js?v=107" />
-  <link rel="modulepreload" href="courier.js?v=107" />
-  <link rel="modulepreload" href="scooter.js?v=107" />
-  <link rel="modulepreload" href="rider.js?v=107" />
-  <link rel="modulepreload" href="quest.js?v=107" />
-  <link rel="modulepreload" href="snow.js?v=107" />
-  <link rel="modulepreload" href="marker.js?v=107" />
-  <link rel="modulepreload" href="gas.js?v=107" />
+  <link rel="modulepreload" href="taxijob.js?v=108" />
+  <link rel="modulepreload" href="courier.js?v=108" />
+  <link rel="modulepreload" href="scooter.js?v=108" />
+  <link rel="modulepreload" href="rider.js?v=108" />
+  <link rel="modulepreload" href="quest.js?v=108" />
+  <link rel="modulepreload" href="snow.js?v=108" />
+  <link rel="modulepreload" href="marker.js?v=108" />
+  <link rel="modulepreload" href="gas.js?v=108" />
   <link rel="modulepreload" href="car.js?v=27" />
   <link rel="modulepreload" href="account.js?v=31" />
   <link rel="modulepreload" href="sound.js?v=29" />
@@ -195,6 +195,15 @@
     #horn, #lights { width:38px; height:38px; } #hand { right:calc(100px + var(--r)); bottom:calc(96px + var(--b)); width:40px; height:40px; } #exit { width:38px; height:38px; }
     #taxiquit { height:28px; padding:0 10px; border-radius:14px; font-size:11px; }
     .small #horn, .small #lights { width:34px; height:34px; } .small #hand { right:calc(90px + var(--r)); }
+      /* прозрачное управление: только значки, приборка в круге */
+    #steer .glass, #pedals .glass, #horn, #lights, #hand { background:none; border:0; box-shadow:none; filter:drop-shadow(0 1px 3px #000a); }
+    #steer .glass svg { width:56px; height:56px; stroke-width:3.400; }
+    #steer .glass.active, #pedals .glass.active { background:none; box-shadow:none; color:#fff; transform:scale(1.18); }
+    #lights.on { background:none; border:0; box-shadow:none; color:#ffc83d; }
+    #horn.active { background:none; box-shadow:none; color:#ffc83d; }
+    #hand { left:calc(50% - 19px); right:auto; bottom:calc(2px + var(--b)); width:38px; height:32px; color:#ff9d96; } #hand svg { width:24px; height:24px; } #hand.active { background:none; box-shadow:none; color:#ff3b30; transform:scale(1.2); }
+    #lights, #horn { width:42px; height:42px; bottom:calc(10px + var(--b)); } #lights { left:calc(50% - 108px); } #horn { left:calc(50% + 66px); }
+    .small #dash { transform:translateX(-50%) scale(.85); } .small #hand { right:auto; bottom:calc(2px + var(--b)); } .small #lights, .small #horn { width:36px; height:36px; bottom:calc(8px + var(--b)); } .small #lights { left:calc(50% - 92px); } .small #horn { left:calc(50% + 56px); }
   </style>
 </head>
 <body>
@@ -215,7 +224,7 @@
         $('#full').addEventListener('click', () => { box.hidden = false; }); $('#fullok').addEventListener('click', () => { box.hidden = true; try { localStorage.setItem('sntf-full', 1); } catch { /* память закрыта */ } });
         for (const e of ['gesturestart', 'gesturechange', 'dblclick']) document.addEventListener(e, (q) => q.preventDefault(), { passive: false }); }
     </script>
-    <script src="load.js?v=107"></script>
+    <script src="load.js?v=108"></script>
     <div id="hurt"></div><div id="fade"></div>
     <div class="hud" id="foe"><i></i></div>
     <div class="hud" id="gain"></div>
@@ -237,16 +246,11 @@
     <div class="cardrive">
       <div class="pad" id="steer"><button class="glass" id="left" data-key="left" aria-label="Влево"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4.500 7.500 12l7.500 7.500"/></svg></button><button class="glass" id="right" data-key="right" aria-label="Вправо"><svg aria-hidden="true" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="m9 4.500 7.500 7.500L9 19.500"/></svg></button></div>
       <button class="glass circle" id="lights" data-key="lights" aria-label="Фары"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.500c5.500 0 9 2.500 9 6.500s-3.500 6.500-9 6.500c-1.500-4-1.500-9 0-13z"/><path d="M8 7 3 8.500M7.500 12H2.500M8 17l-5-1.500"/></svg></button>
-      <button class="glass circle" id="horn" data-key="horn" aria-label="Сигнал"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3l9 4.500V5L7 9.500z"/><path d="M19.500 9a4 4 0 0 1 0 6"/></svg></button>
-      <div class="pad" id="pedals"><button class="glass" id="brake" data-key="brake" aria-label="Тормоз и задний ход"><svg aria-hidden="true" width="50" height="40" viewBox="-25 -4 50 40" stroke-width="3.500" stroke-linecap="round"><path d="M-21.0 0.0h42" stroke="#ff8d86"/><path d="M-21.0 10.5h42" stroke="#ff8d86"/><path d="M-21.0 21.0h42" stroke="#ff8d86"/><path d="M-21.0 31.5h42" stroke="#ff8d86"/></svg></button><button class="glass" id="gas" data-key="gas" aria-label="Газ"><svg aria-hidden="true" width="40" height="86" viewBox="-20 -36 40 86" fill="none" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M-9 -20 0 -29 9 -20" stroke="#7ff0a4" stroke-width="4"/><path d="M-14.0 0.0h28" stroke="currentColor"/><path d="M-14.0 10.5h28" stroke="currentColor"/><path d="M-14.0 21.0h28" stroke="currentColor"/><path d="M-14.0 31.5h28" stroke="currentColor"/><path d="M-14.0 42.0h28" stroke="currentColor"/></svg></button></div>
+      <button class="glass circle" id="horn" data-key="horn" aria-label="Сигнал"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.500h3.500L14 5v14l-7.500-4.500H3z"/><path d="M17.500 9 21 7.500M18 12h3.500M17.500 15l3.500 1.500"/></svg></button>
+      <div class="pad" id="pedals"><button class="glass" id="brake" data-key="brake" aria-label="Тормоз и задний ход"><svg aria-hidden="true" width="56" height="40" viewBox="0 0 56 40" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11 28 30 47 11" stroke="#ff5a5f"/></svg></button><button class="glass" id="gas" data-key="gas" aria-label="Газ"><svg aria-hidden="true" width="56" height="64" viewBox="0 0 56 64" fill="none" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 28 28 10 47 28" stroke="#4ee07a"/><path d="M9 52 28 34 47 52" stroke="#4ee07a" opacity=".45"/></svg></button></div>
       <button class="glass circle" id="hand" data-key="hand" aria-label="Ручник"><svg aria-hidden="true" width="31" height="31" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.500"/><path d="M4.200 5.600a11 11 0 0 0 0 12.800M19.800 5.600a11 11 0 0 1 0 12.800"/><path d="M10.600 15V9h2a1.900 1.900 0 0 1 0 3.800h-2" stroke-width="1.700"/></svg></button>
       <button class="glass circle" id="exit" data-key="ride" aria-label="Выйти из машины"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M13 12H3m4-4-4 4 4 4"/></svg></button>
-      <div class="hud" id="dash"><svg width="272" height="92" viewBox="0 0 272 92" font-family="Inter,Roboto,sans-serif"><defs><linearGradient id="revs-c" gradientUnits="userSpaceOnUse" x1="20" x2="250" y1="0" y2="0"><stop stop-color="#ff9db1"/><stop offset=".6" stop-color="#d23a62"/></linearGradient><linearGradient id="dash-c" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#1b1f27" stop-opacity=".66"/><stop offset="1" stop-color="#0a0b0f" stop-opacity=".68"/></linearGradient></defs>
-        <path d="M22 20Q136 -6 250 20Q262 23 265 35L270 74Q271 87 258 87H14Q1 87 2 74L7 35Q10 23 22 20Z" fill="url(#dash-c)" stroke="#fff" stroke-opacity=".34"/><path d="M24 21.500Q136 -4 248 21.500" fill="none" stroke="#fff" stroke-opacity=".5"/><g id="revs"></g>
-        <g id="l-head" class="tell" transform="translate(16 36) scale(.75)" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5.500c5.500 0 9 2.500 9 6.500s-3.500 6.500-9 6.500c-1.500-4-1.500-9 0-13z"/><path d="M8 7 3 8.500M7.500 12H2.500M8 17l-5-1.500"/></g><g id="l-hand" class="tell" transform="translate(37 36) scale(.75)" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="6.500"/><path d="M4.200 5.600a11 11 0 0 0 0 12.800M19.800 5.600a11 11 0 0 1 0 12.800"/><path d="M10.600 15V9h2a1.900 1.900 0 0 1 0 3.800h-2" stroke-width="1.700"/></g><g id="l-engine" class="tell" transform="translate(58 36) scale(.75)" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9h3V7h6v2h2l2 3h2v5h-2l-2 2H8l-2-3H4v-5h2z"/></g><g id="l-left" class="tell" transform="translate(79 36) scale(.75)" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 4 12l5 5M4 12h7"/></g><g id="l-right" class="tell" transform="translate(79 36) scale(.75)" fill="none" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"><path d="m15 7 5 5-5 5M20 12h-7"/></g>
-        <g id="fuelbox" color="#fff"><g transform="translate(15 58.500) scale(.82)" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4v4H7zM14 12h2a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9l-3-3"/></g><g id="fuel"></g></g>
-        <path d="M105 42V78M188 42V78" stroke="#fff" stroke-opacity=".14"/><text id="speed" x="146.500" y="70" font-size="43" font-weight="800" fill="#fff" text-anchor="middle" letter-spacing="-1.500" style="font-variant-numeric:tabular-nums">0</text><text x="146.500" y="82" font-size="9.500" font-weight="600" fill="#fff" fill-opacity=".7" text-anchor="middle">км/ч</text>
-        <g transform="translate(227 60)" fill="none"><circle r="21" stroke="#fff" stroke-opacity=".2" stroke-width="4.500"/><circle id="hull" r="21" stroke="#7ff0a4" stroke-width="4.500" stroke-linecap="round" stroke-dasharray="132 132" transform="rotate(-90)"/><g transform="translate(-14.400 -14.400) scale(1.200)" stroke="#fff" stroke-width="1.420" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2c-3 0-4.500 1-5 4-.4 2.500-.5 4-.5 6s.1 5 .5 7.500c.4 2 2 2.500 5 2.500s4.600-.5 5-2.500c.4-2.500.5-5.500.5-7.500s-.1-3.500-.5-6c-.5-3-2-4-5-4z"/><path d="M8.300 9.500c2.400-1.200 5-1.200 7.400 0M8.600 17c2.200.9 4.600.9 6.800 0M8.300 9.500l.3 7.500M15.700 9.500l-.3 7.500"/></g></g></svg></div>
+      <div class="hud" id="dash"><svg width="140" height="104" viewBox="0 0 140 104" font-family="Inter,Roboto,sans-serif"><path d="M29.6 72.7L35.2 70.7" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M27.5 64.7L30.5 64.3" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M27.0 56.5L30.0 56.6" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M28.1 48.3L31.0 49.0" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M30.7 40.5L33.5 41.7" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M34.8 33.3L39.7 36.8" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M40.1 27.1L42.2 29.2" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M46.6 21.9L48.2 24.5" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M53.9 18.1L55.0 20.9" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M61.8 15.8L62.4 18.7" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M70.0 15.0L70.0 21.0" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M78.2 15.8L77.6 18.7" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M86.1 18.1L85.0 20.9" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M93.4 21.9L91.8 24.5" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M99.9 27.1L97.8 29.2" stroke="#fff" stroke-width="0.9" opacity=".8"/><path d="M105.2 33.3L100.3 36.8" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M109.3 40.5L106.5 41.7" stroke="#ff5a5f" stroke-width="0.9" opacity=".8"/><path d="M111.9 48.3L109.0 49.0" stroke="#ff5a5f" stroke-width="0.9" opacity=".8"/><path d="M113.0 56.5L110.0 56.6" stroke="#ff5a5f" stroke-width="0.9" opacity=".8"/><path d="M112.5 64.7L109.5 64.3" stroke="#ff5a5f" stroke-width="0.9" opacity=".8"/><path d="M110.4 72.7L104.8 70.7" stroke="#ff5a5f" stroke-width="1.6" opacity=".8"/><path d="M25.0 84.0A52 52 0 0 1 38.0 17.0" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="4.5" stroke-linecap="round"/><path id="fuelarc" d="M25.0 84.0A52 52 0 0 1 38.0 17.0" pathLength="100" stroke-dasharray="100 100" fill="none" stroke="#4ee07a" stroke-width="4.5" stroke-linecap="round"/><path d="M115.0 84.0A52 52 0 0 0 102.0 17.0" fill="none" stroke="#fff" stroke-opacity=".2" stroke-width="4.5" stroke-linecap="round"/><path id="hull" d="M115.0 84.0A52 52 0 0 0 102.0 17.0" pathLength="100" stroke-dasharray="100 100" fill="none" stroke="#4ee07a" stroke-width="4.5" stroke-linecap="round"/><g id="fuelicon" transform="translate(8 8) scale(.62)" fill="none" stroke="#4ee07a" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16M3 21h12M7 7h4v4H7zM14 12h2a1.500 1.500 0 0 1 1.500 1.500V17a1.500 1.500 0 0 0 3 0V9l-3-3"/></g><g id="hullicon" transform="translate(117 8) scale(.62)" fill="none" stroke="#4ee07a" stroke-width="2.2" stroke-linejoin="round"><path d="M12 3c3 2 5 2 8 2 0 8-2 13-8 16-6-3-8-8-8-16 3 0 5 0 8-2z"/></g><text id="speed" x="70" y="62" font-size="27" font-weight="800" fill="#fff" text-anchor="middle" style="font-variant-numeric:tabular-nums">0</text><text x="70" y="73" font-size="8.500" font-weight="600" fill="#fff" fill-opacity=".75" text-anchor="middle">км/ч</text></svg></div>
     </div>
     <div id="shade"></div>
     <div id="mailbox" hidden role="dialog" aria-label="Вход по имени и паролю"><form id="mailform"><div class="tabs"><b id="mailtitle" hidden>Как тебя звать?</b><button type="button" id="tabnew" aria-pressed="true">Регистрация</button><button type="button" id="tabin" aria-pressed="false">Вход</button><button type="button" id="mailclose" aria-label="Закрыть">×</button></div>
@@ -270,6 +274,6 @@
       <li>Звуки: Kenney (CC0); Oculus Audio Pack, Meta (CC BY 4.0, сокращены)</li>
       <li>three.js (MIT), supabase-js (MIT), иконки Lucide (ISC)</li></ul></div></div>
   </main>
-  <script type="module" src="game.js?v=107"></script>
+  <script type="module" src="game.js?v=108"></script>
 </body>
 </html>
