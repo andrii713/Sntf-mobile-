@@ -1,40 +1,38 @@
-// Машины на стоянке таксопарка: Škoda, BMW, Opel. Подойди пешком, и машина станет твоей. Загружаются, только когда игрок рядом
+// Купленная машина ждёт на парковке перед салоном. Подойди пешком, и она твоя
 import * as T from './lib/three.js';
+import { MODELS } from './shop.js?v=119';
 
-const CARS = [['superb', 4.86, 2.02, -6], ['e34', 4.72, 1.9, -0.2], ['astra', 4.47, 2.02, 5.6]]; // файл, длина, ширина, место вдоль стоянки
+const AT = [-99, -1481], HEADING = Math.PI / 2;
 
-export function buildParked(scene, plaza, parks, car) {
-  const [x, z, rx, rz, , W] = parks[1] ?? parks[0], nx = -rz, nz = rx, w = -W + 3.6;
-  const heading = Math.atan2(nx, nz);
-  const list = CARS.map(([name, len, wide, u], i) => {
-    const at = [x + rx * u + nx * w, z + rz * u + nz * w];
-    const poly = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [at[0] + rx * a * wide / 2 + nx * b * len / 2, at[1] + rz * a * wide / 2 + nz * b * len / 2]);
-    const X = poly.map((p) => p[0]), Z = poly.map((p) => p[1]);
-    const solid = { poly, box: [Math.min(...X), Math.max(...X), Math.min(...Z), Math.max(...Z)] };
-    plaza.solids.push(solid);
-    return { name, at, solid, level: 3 + i, group: null, taken: false };
-  });
-  let started = false;
+export function buildParked(scene, plaza, car, garage) {
+  const solid = { poly: [[-101.4, -1482.1], [-96.6, -1482.1], [-96.6, -1479.9], [-101.4, -1479.9]], box: [-101.4, -96.6, -1482.1, -1479.9] };
+  const groups = {};
+  let taken = false, was = '';
+  const block = (on) => { const k = plaza.solids.indexOf(solid); if (on && k < 0) plaza.solids.push(solid); if (!on && k >= 0) plaza.solids.splice(k, 1); };
   return {
     update(eye, hero, onFoot, free) { // free — сейчас не такси и не автошкола
-      const far = Math.hypot(eye.x - list[1].at[0], eye.z - list[1].at[1]);
-      if (!started && far < 160) {
-        started = true;
-        for (const c of list) new T.GLTFLoader().load(`models/cars/${c.name}.glb?v=1`, (gltf) => {
-          c.group = gltf.scene; c.group.position.set(c.at[0], 0, c.at[1]); c.group.rotation.y = heading;
-          c.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = 1.4; } });
-          scene.add(c.group); car.preload(c.level);
+      for (const m of MODELS) car.paint(m.level, garage.cars[m.id] ?? null);
+      const m = MODELS.find((x) => x.id === garage.cur), now = m ? m.id + garage.cars[m.id] : '';
+      if (now !== was) { was = now; taken = false; for (const g of Object.values(groups)) if (g) g.visible = false; }
+      if (!m) { block(false); return; }
+      const far = Math.hypot(eye.x - AT[0], eye.z - AT[1]);
+      if (groups[m.id] === undefined && far < 160) {
+        groups[m.id] = null;
+        new T.GLTFLoader().load(`models/cars/${m.id}.glb?v=1`, (gltf) => {
+          const g = gltf.scene; g.position.set(AT[0], 0, AT[1]); g.rotation.y = HEADING;
+          g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.material.envMapIntensity = 1.4; } });
+          g.visible = false; groups[m.id] = g; scene.add(g); car.preload(m.level);
         }, undefined, (e) => console.error(e));
       }
-      for (const c of list) {
-        if (!c.group) continue;
-        // взятая машина уехала — на место встаёт такая же
-        if (c.taken && (car.level !== c.level || Math.hypot(car.position.x - c.at[0], car.position.z - c.at[1]) > 6)) { c.taken = false; plaza.solids.push(c.solid); }
-        if (!c.taken && free && onFoot && Math.hypot(hero.x - c.at[0], hero.z - c.at[1]) < 3.2) {
-          c.taken = true; const k = plaza.solids.indexOf(c.solid); if (k >= 0) plaza.solids.splice(k, 1);
-          car.use(c.level); car.restore(...c.at, heading);
-        }
-        c.group.visible = !c.taken && far < 220;
+      const g = groups[m.id];
+      // взятая машина уехала — на парковке она появится снова
+      if (taken && (car.level !== m.level || Math.hypot(car.position.x - AT[0], car.position.z - AT[1]) > 8)) taken = false;
+      if (!taken && g && free && onFoot && Math.hypot(hero.x - AT[0], hero.z - AT[1]) < 3.2) { taken = true; block(false); car.use(m.level); car.restore(...AT, HEADING); }
+      block(!taken && Boolean(g));
+      if (g) {
+        g.visible = !taken && far < 220;
+        const hex = garage.cars[m.id];
+        if (g.userData.hex !== hex) { g.userData.hex = hex; g.traverse((o) => { if (o.isMesh && o.material.name === m.paint) { o.userData.own ??= [o.material.color.clone(), o.material.map]; o.material.color.set(hex ?? o.userData.own[0]); o.material.map = hex ? null : o.userData.own[1]; o.material.needsUpdate = true; } }); }
       }
     }
   };

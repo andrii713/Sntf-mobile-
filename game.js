@@ -1,25 +1,26 @@
-import { buildSalon, SALON } from './salon.js?v=118';
-import { buildParked } from './parked.js?v=118';
+import { buildSalon, SALON } from './salon.js?v=119';
+import { makeShop } from './shop.js?v=119';
+import { buildParked } from './parked.js?v=119';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=118';
-import { buildSquare } from './square.js?v=118';
-import { makePeople } from './people.js?v=118';
-import { makeAnimals } from './animals.js?v=118';
+import FENCE from './fence-data.js?v=119';
+import { buildSquare } from './square.js?v=119';
+import { makePeople } from './people.js?v=119';
+import { makeAnimals } from './animals.js?v=119';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=118';
+import { buildSchools, makeSchool } from './school.js?v=119';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=118';
-import { makeEmote } from './emote.js?v=118';
-import { makeGrandmas } from './grandma.js?v=118';
-import { makeHoles } from './holes.js?v=118';
-import { makeCourier } from './courier.js?v=118';
-import { makeSnow } from './snow.js?v=118';
-import { makeQuests } from './quest.js?v=118';
+import { makeGas } from './gas.js?v=119';
+import { makeEmote } from './emote.js?v=119';
+import { makeGrandmas } from './grandma.js?v=119';
+import { makeHoles } from './holes.js?v=119';
+import { makeCourier } from './courier.js?v=119';
+import { makeSnow } from './snow.js?v=119';
+import { makeQuests } from './quest.js?v=119';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=118';
-import { parks } from './fill.js?v=118';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=119';
+import { parks } from './fill.js?v=119';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -121,7 +122,7 @@ const plaza = buildSquare(scene), xmas = buildXmas(scene, plaza);
 const people = makePeople(scene, plaza), animals = makeAnimals(scene, plaza, people, sound);
 const car = makeCar(scene, plaza, keepInside, 24.6, -30.5, 0.75), motor = carSound(car, sound.carLevel); sound.onChange(() => motor.level()); // ВАЗ 2107 рядом с местом старта
 const salon = buildSalon(scene, plaza);
-const parked = buildParked(scene, plaza, parks, car);
+const garage = { cars: {}, cur: null }, parked = buildParked(scene, plaza, car, garage);
 let driving = false, lookAway = 0, driveYaw = 0;
 const HERO_START = [20, 0, -29], START_YAW = 0.35; // середина площади, лицом к театру
 
@@ -1031,7 +1032,7 @@ let useTarget = null;
 const doorSpot = new THREE.Vector3(), handIcon = useButton.firstElementChild, wheelIcon = handIcon.cloneNode(false);
 wheelIcon.innerHTML = '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M3 12h7M14 12h7M12 14v7"/>'; wheelIcon.classList.add('wheel'); handIcon.classList.add('hand'); useButton.prepend(wheelIcon);
 function updateUse() {
-  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn', '#dancebtn', '#sitbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
+  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn', '#dancebtn', '#sitbtn', '#salonbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
   useButton.hidden = !useTarget; useButton.classList.toggle('door', useTarget === 'ride'); if (useTarget !== 'ride') useButton.style.left = useButton.style.top = '';
   if (!useTarget) return;
   if (useTarget === 'ride') { // значок руля висит прямо у водительской двери
@@ -1044,6 +1045,8 @@ useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTa
 const courier = makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
 const grandmas = makeGrandmas({ scene, plaza, sound }), holes = makeHoles(scene, plaza);
 const emote = makeEmote({ hero, bones, benches: plaza.benches, allowed: () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' });
+const shop = makeShop({ money: () => money, garage, onBuy() { account.save(); },
+  onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
@@ -1089,11 +1092,11 @@ const account = startAccount({
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
-    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get(), fuel: n(car.fuel) };
+    return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get(), garage, fuel: n(car.fuel) };
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['astra', 'e34', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1236,6 +1239,7 @@ renderer.setAnimationLoop((now) => {
   });
   swapExit();
   salon.update(eye, camera.position);
+  shop.button.hidden = driving || Math.hypot(hero.position.x - SALON[0], hero.position.z - SALON[1] - 1.5) > 1.8;
   parked.update(eye, hero.position, !driving, !taxi.on && !school.on);
   fence.visible = !school.on;
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));

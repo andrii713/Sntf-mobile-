@@ -91,6 +91,8 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   const checks = () => art(256, 32, (q) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { q.fillStyle = (i + j) % 2 ? '#111' : '#fff'; q.fillRect(i * 16, j * 16, 16, 16); } });
   const topSign = (to, y, z) => { const word = art(128, 48, (q) => { q.fillStyle = '#ffd21e'; q.fillRect(0, 0, 128, 48); q.fillStyle = '#111'; q.font = '900 34px Inter,Roboto,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('TAXI', 64, 26); }); const lit = new T.MeshBasicMaterial({ map: word }), side = new T.MeshBasicMaterial({ color: 0xffd21e }), sign = new T.Mesh(new T.BoxGeometry(0.52, 0.18, 0.16), [side, side, side, side, lit, lit]); sign.position.set(0, y, z); to.add(sign); };
 
+  const wanted = {};
+  const repaint = (n) => { for (const [m, c, map] of others[n]?.paint ?? []) { const hex = wanted[n]; m.color.set(hex ?? c); m.map = hex ? null : map; m.needsUpdate = true; } };
   function load(n) { // Logan и E-class загружаются только когда понадобятся
     if (others[n] !== undefined) return; others[n] = null;
     new T.GLTFLoader().load(CARS[n].file, (gltf) => {
@@ -108,7 +110,8 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
       }
       body.position.set(0, -CAR.height, MID); group.add(body); root.add(group);
       own.forEach((w, i) => { w.visible = false; wheels[i].children[0].add(w); });
-      others[n] = { group, wheels: own, dim }; show(); pose();
+      const coat = []; group.traverse((o) => { if (o.isMesh && o.material.name === ({ 3: 'primary', 4: 'body_paint', 5: 'bodypaint' })[n]) coat.push([o.material, o.material.color.clone(), o.material.map]); });
+      others[n] = { group, wheels: own, dim, paint: coat }; repaint(n); show(); pose();
     }, undefined, (e) => { others[n] = undefined; console.error(e); });
   }
   function show() { // видна машина нужного уровня; пока грузится — семёрка
@@ -268,6 +271,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     g.position.y = CAR.height; scene.add(g); return g;
   };
   car.preload = load;
+  car.paint = (n, hex) => { if (wanted[n] === hex) return; wanted[n] = hex; repaint(n); };
   car.use = (n) => { cab = false; level = car.level = n; livery(false); load(n); tune(); show(); pose(); };
   car.taxi = (n) => { // null — обычная семёрка, 0…2 — такси этого уровня
     cab = n !== null; level = car.level = n ?? 0; livery(cab); if (level) load(level); tune(); show(); pose();
