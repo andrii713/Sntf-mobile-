@@ -1,19 +1,20 @@
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=96';
-import { buildSquare } from './square.js?v=96';
-import { makePeople } from './people.js?v=96';
-import { makeAnimals } from './animals.js?v=96';
+import FENCE from './fence-data.js?v=97';
+import { buildSquare } from './square.js?v=97';
+import { makePeople } from './people.js?v=97';
+import { makeAnimals } from './animals.js?v=97';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=96';
+import { buildSchools, makeSchool } from './school.js?v=97';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=96';
-import { makeSnow } from './snow.js?v=96';
-import { makeQuests } from './quest.js?v=96';
+import { makeGas } from './gas.js?v=97';
+import { makeCourier } from './courier.js?v=97';
+import { makeSnow } from './snow.js?v=97';
+import { makeQuests } from './quest.js?v=97';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=96';
-import { parks } from './fill.js?v=96';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=97';
+import { parks } from './fill.js?v=97';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -710,7 +711,7 @@ function alive(dt) {
 // Машина: сесть, ехать, выйти
 const lightsButton = document.querySelector('#lights'), exitButton = document.querySelector('#exit');
 const rideButton = document.querySelector('#ride'), speedEl = document.querySelector('#speed'), gameEl = document.querySelector('#game');
-const canRide = () => !driving && !heroDown.active && !punch.active && jump.phase === 'ground' && Math.hypot(hero.position.x - car.position.x, hero.position.z - car.position.z) < 3.4;
+const canRide = () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' && Math.hypot(hero.position.x - car.position.x, hero.position.z - car.position.z) < 3.4;
 // Герой сидит за рулём: поза собрана поворотом костей из спокойной стойки
 const seat = new THREE.Group(); let seated = null; car.root.add(seat);
 function sitDown() {
@@ -806,7 +807,8 @@ function update(dt) {
   const kicking = punch.active && /^[KS]/.test(punch.hand); // ногой и суперударом бьёт только стоя
   const moving = mixer && !kicking && (side || ahead);
   const fighting = punch.active || punch.guard > GUARD_TIME - COMBO_PAUSE; // бьёт или только что ударил
-  const running = moving && !fighting && !tired && (keys.run || push > 0.9);
+  const riding = courier.riding;
+  const running = !riding && moving && !fighting && !tired && (keys.run || push > 0.9);
   if (running && jump.phase === 'ground') setCrouch(false);
   if (mixer) updateStamina(running && jump.phase === 'ground', dt);
   crouched = THREE.MathUtils.damp(crouched, crouch ? 1 : 0, 8, dt);
@@ -825,6 +827,7 @@ function update(dt) {
   else if (backing && wasMovingBack && !crouch) { backStop = 0.75; restart('BackStop', 0.35); }
   wasMovingBack = moving && backing;
   backStop = Math.max(0, backStop - dt);
+  if (riding) speed = THREE.MathUtils.damp(speed, moving ? courier.FAST * Math.min(1, push || 1) : 0, moving ? 1.3 : 3, dt); else
   speed = THREE.MathUtils.damp(speed, moving ? (running ? RUN_SPEED * (stamina < 0.3 ? 0.82 : 1) : (crouch ? CROUCH_SPEED : backing ? BACK_SPEED : tired ? TIRED_SPEED : WALK_SPEED) * pace) : 0, jump.phase === 'air' && !moving ? 1 : 9, dt); // в полёте разгон сохраняется
 
   let turn = 0, twistTo = 0;
@@ -836,7 +839,7 @@ function update(dt) {
       twistTo = THREE.MathUtils.clamp(wrap(foeDir - face - (punch.active ? PUNCH[punch.hand].aim[0][0] : 0)), -1.3, 1.3);
     }
     turn = wrap(face - hero.rotation.y);
-    hero.rotation.y += turn * (1 - Math.exp(-11 * dt));
+    hero.rotation.y += turn * (1 - Math.exp((riding ? -3.5 : -11) * dt));
   }
   twist = THREE.MathUtils.damp(twist, twistTo, 24, dt);
   if (first && punch.active && !moving) yaw = hero.rotation.y - Math.PI;
@@ -850,10 +853,13 @@ function update(dt) {
     keepInside(hero.position);
   }
 
+  const bx = hero.position.x, bz = hero.position.z;
   plaza.resolve(hero.position); // стены, деревья, фонари и лавки
+  if (riding && speed > 6 && Math.hypot(hero.position.x - bx, hero.position.z - bz) > 0.08) { courier.crash(); speed = 2; }
   if (hero.position.y < 0.5) car.push(hero.position);
 
   // Прыжок: подготовка, полёт и мягкое приземление.
+  if (riding) jump.queued = false;
   if (jump.queued && mixer && jump.phase === 'ground') {
     jump.run = running; jump.time = 0; jump.settle = 0;
     if (running) { jump.phase = 'air'; vy = JUMP_SPEED; restart('RunJump', 0.1); setRate('RunJump', 1); }
@@ -915,7 +921,7 @@ function update(dt) {
 
   if (mixer) {
     const hit = punch.active ? PUNCH[punch.hand].clip : null;
-    const step = running ? 'Run' : crouch ? 'CrouchWalk' : backing ? 'Back' : tired && !fighting ? 'TiredWalk' : 'Walk';
+    const step = riding ? 'Idle' : running ? 'Run' : crouch ? 'CrouchWalk' : backing ? 'Back' : tired && !fighting ? 'TiredWalk' : 'Walk';
     const target = heroDown.active ? 'Fall' : heroHealth.hurt > 0 && !hit && !moving && !jumpClip ? 'HitHead' : hit && !moving ? (closing ? 'Run' : hit) : jumpClip ? jumpClip : moving ? step : backStop > 0 ? 'BackStop' : crouch ? 'CrouchIdle' : punch.guard > 0 ? 'Guard' : tired ? 'TiredIdle' : 'Idle';
     const targetUp = heroDown.active ? 'Fall' : heroHealth.hurt > 0 && !hit && !jumpClip ? 'HitHead' : hit ? (moving ? hit + 'W' : hit) : moving && fighting && !jumpClip ? 'GuardW' : target;
     blend(weight, legs, target, hit && !moving ? 32 : jumpClip ? 18 : target === 'Idle' ? 6 : 10, dt);
@@ -926,11 +932,13 @@ function update(dt) {
     setRate('Walk', pace * WALK_SPEED / WALK_CLIP_SPEED);
     setRate('Back', pace * BACK_SPEED / BACK_CLIP_SPEED);
     setRate('Run', back * (stamina < 0.3 ? 0.82 : 1) * RUN_SPEED / RUN_CLIP_SPEED);
+    courier.restore();
     snow.restore();
     mixer.update(dt);
     animateActions(running);
     alive(dt);
     snow.pose();
+    courier.pose();
   }
 
   pitch = THREE.MathUtils.clamp(pitch, first ? -1.2 : -0.35, first ? 1.2 : 1.1);
@@ -982,12 +990,12 @@ let pin = null, pinNodes = null;
 const pinPath = () => { pinNodes ??= graph(plaza.roads); const p = driving ? car.position : hero.position; return roadRoute(pinNodes, p.x, p.z, pin.x, pin.z)?.points ?? null; };
 function setPin(x, z, near) { pin = pin && Math.hypot(pin.x - x, pin.z - z) < near ? null : { x, z, way: null, t: performance.now() }; if (pin) pin.way = pinPath(); }
 function way() {
-  if (taxi.route || school?.route || !pin) return taxi.route ?? school?.route ?? null;
+  if (taxi.route || courier.route || school?.route || !pin) return taxi.route ?? courier.route ?? school?.route ?? null;
   const p = driving ? car.position : hero.position; if (Math.hypot(p.x - pin.x, p.z - pin.z) < 10) return (pin = null);
   if (performance.now() - pin.t > 2000) { pin.t = performance.now(); pin.way = pinPath(); }
   return pin.way;
 }
-const marks = () => [...quests.marks(), ...snow.marks(), ...gas.marks(), ...taxi.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
+const marks = () => [...quests.marks(), ...snow.marks(), ...gas.marks(), ...taxi.marks(), ...courier.marks(), ...(pin ? [{ x: pin.x, z: pin.z, color: '#e0334a', name: 'Моя метка' }] : [])];
 const schools = buildSchools(scene, plaza); plaza.places.push(...schools); // автошколы на домах и на карте
 let schoolNodes = null;
 const school = makeSchool({ scene, plaza, places: schools, hero, car, sound, money: () => money, roadRoute: (a, b) => roadRoute(schoolNodes ??= graph(plaza.roads), a[0], a[1], b[0], b[1]).points, pay: (sum) => earn(sum), isDriver: () => taxi.get().trips > 0,
@@ -1004,11 +1012,12 @@ useButton.append(useText); document.querySelector('#taxiinfo').parentElement.app
   .driving #use{bottom:auto;top:calc(160px + var(--t));right:calc(14px + var(--r))}#use[hidden]{display:none}.menu-open #use,.flying #use{visibility:hidden}`; document.head.append(style); }
 let useTarget = null;
 function updateUse() {
-  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
+  useTarget = ['#talk', '#snowbtn', '#gasbtn', '#schoolbtn', '#taxibtn', '#courierbtn'].map((id) => document.querySelector(id)).find((b) => b && !b.hidden) ?? (!driving && canRide() ? 'ride' : null);
   useButton.hidden = !useTarget; if (!useTarget) return;
   const text = useTarget === 'ride' ? 'Сесть в машину' : useTarget.textContent.replace('▶', '').trim(); if (useText.textContent !== text) useText.textContent = text;
 }
 useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTarget === 'ride') ride(); else useTarget?.click(); });
+const courier = makeCourier({ scene, plaza, hero, bones, bone: motionBone, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: красно-белые блоки там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
@@ -1050,7 +1059,7 @@ const toTaxi = new URLSearchParams(location.search).has('taxi'), toCars = new UR
 const account = startAccount({
   begin() { inMenu = false; sound.town(); quests.start(); if (toCars && !driving) { // все три такси в ряд: к какой подошёл, ту и водишь
       showing = [null, null, null]; const d = taxi.show(1); hero.position.set(d.hero[0], 0, d.hero[1]); hero.rotation.y = heading = d.heading + Math.PI; yaw = d.heading; car.taxi(0); car.restore(...taxi.show(0).spot, d.heading);
-    } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
+    } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (new URLSearchParams(location.search).has('courier') && !driving) { const d = courier.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
@@ -1200,7 +1209,8 @@ renderer.setAnimationLoop((now) => {
   fence.visible = !school.on;
   school.update(Boolean(pick) || gameEl.classList.contains('menu-open'));
   taxi.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'));
-  snow.update(dt, driving || Boolean(pick) || heroDown.active);
+  snow.update(dt, driving || courier.riding || Boolean(pick) || heroDown.active);
+  courier.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'), driving || taxi.on || school.on || heroDown.active);
   gas.update(Boolean(pick) || school.on);
   quests.look(camera);
   quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);

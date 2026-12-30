@@ -29,8 +29,7 @@
 - Bus station district map: © OpenStreetMap contributors, ODbL 1.0 (road from the centre shortened). The mosaic on the bus station wall is an original drawing, not a copy of the real one.
 
 ## Работа таксиста
-Цикл заказов и маршрут по улицам по образцу [Driving in Soest 3D](https://github.com/Soest-Game-Developers/driving-in-soest-3d):
-
+Цикл заказов и поиск маршрута по улицам сделаны по образцу [Driving in Soest 3D](https://github.com/Soest-Game-Developers/driving-in-soest-3d), MIT License, Copyright (c) 2026 leonardran.
 MIT License
 
 Copyright (c) 2026 leonardran
@@ -53,7 +52,28 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-## Машины такси (CC Attribution 4.0, https://creativecommons.org/licenses/by/4.0/)
-- "Taxi 2" — solid3DDD, https://sketchfab.com/3d-models/taxi-2-0b5310fbf2c14b3e807c63f2ee1ca7bf (уменьшены текстуры)
-- "Mersedes-Benz E-class w212" — Black Snow, https://sketchfab.com/3d-models/none-820387a848a8449eb6565ff35e74388a (перекрашена, упрощена)
 
+## Low Poly Drive (грузовой мопед — скутер курьера)
+https://github.com/aminmiami97-source/low-poly-drive
+
+MIT License
+
+Copyright (c) 2026 Low Poly Drive contributors
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
