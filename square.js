@@ -1,13 +1,14 @@
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=90';
-import { decorate } from './decor.js?v=90';
-import { buildStation } from './station.js?v=90';
-import S2 from './station-data.js?v=90';
-import { buildDistricts } from './districts.js?v=90';
-import S3 from './districts-data.js?v=90';
-import { buildFill, greens, parks, gas } from './fill.js?v=90';
-import { signSetup, buildSigns } from './signs.js?v=90';
+import D from './square-data.js?v=91';
+import { decorate } from './decor.js?v=91';
+import { buildStation } from './station.js?v=91';
+import S2 from './station-data.js?v=91';
+import { buildDistricts } from './districts.js?v=91';
+import S3 from './districts-data.js?v=91';
+import { buildFill, greens, parks, gas } from './fill.js?v=91';
+import { signSetup, buildSigns } from './signs.js?v=91';
+import { buildFood } from './food.js?v=91';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1061,7 +1062,7 @@ export function buildSquare(scene) {
   const kit = { Builder, Frame, M, layer, texture, pairs, solid, post, shine, roads, areas, ribbons: (b, list) => {
     const strip = (mat, line, w, k) => { for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue; const n = Math.ceil(l / 60), rx = (bx - ax) / l, rz = (bz - az) / l, h = w / 2, P = (s, t) => [ax + rx * s - rz * t, az + rz * s + rx * t]; for (let j = 0; j < n; j++) { const s = l * j / n - (j ? 0 : i > 1 ? w * 0.18 : 0), e = l * (j + 1) / n + (j < n - 1 ? 0 : i < line.length - 1 ? w * 0.18 : 0); b.flat(mat, [P(s, -h), P(e, -h), P(e, h), P(s, h)], 0, 0xffffff, k); } } };
     for (const r of list) if (r.w > 6) strip('walk', r.line, r.w + 5, 0.4); for (const r of list) strip('tar', r.line, r.w, 0.2);
-  } }; signSetup(kit); buildStation(scene, kit); buildSigns(scene, kit); const towns = [...buildDistricts(scene, kit), ...buildFill(scene, kit)];
+  } }; signSetup(kit); buildStation(scene, kit); buildSigns(scene, kit); const towns = [...buildDistricts(scene, kit), ...buildFill(scene, kit)]; buildFood(scene, kit);
 
   // ---------- Для игры: стены, камера, мини-карта ----------
   const near = (x, z, r) => solids.filter((s) => x > s.box[0] - r && x < s.box[1] + r && z > s.box[2] - r && z < s.box[3] + r);
