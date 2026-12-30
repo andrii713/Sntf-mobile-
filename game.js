@@ -1,28 +1,28 @@
-import { buildSalon, SALON } from './salon.js?v=121';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=121';
-import { auraWall } from './aura.js?v=121';
-import { makeShop } from './shop.js?v=121';
-import { buildParked } from './parked.js?v=121';
+import { buildSalon, SALON } from './salon.js?v=122';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=122';
+import { auraWall } from './aura.js?v=122';
+import { makeShop } from './shop.js?v=122';
+import { buildParked } from './parked.js?v=122';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=121';
-import { buildSquare } from './square.js?v=121';
-import { makePeople } from './people.js?v=121';
-import { makeAnimals } from './animals.js?v=121';
+import FENCE from './fence-data.js?v=122';
+import { buildSquare } from './square.js?v=122';
+import { makePeople } from './people.js?v=122';
+import { makeAnimals } from './animals.js?v=122';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=121';
+import { buildSchools, makeSchool } from './school.js?v=122';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=121';
-import { makeEmote } from './emote.js?v=121';
-import { makeGrandmas } from './grandma.js?v=121';
-import { makeHoles } from './holes.js?v=121';
-import { makeCourier } from './courier.js?v=121';
-import { makeSnow } from './snow.js?v=121';
-import { makeQuests } from './quest.js?v=121';
+import { makeGas } from './gas.js?v=122';
+import { makeEmote } from './emote.js?v=122';
+import { makeGrandmas } from './grandma.js?v=122';
+import { makeHoles } from './holes.js?v=122';
+import { makeCourier } from './courier.js?v=122';
+import { makeSnow } from './snow.js?v=122';
+import { makeQuests } from './quest.js?v=122';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=121';
-import { parks } from './fill.js?v=121';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=122';
+import { parks } from './fill.js?v=122';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1051,7 +1051,7 @@ const grandmas = makeGrandmas({ scene, plaza, sound }), holes = makeHoles(scene,
 const emote = makeEmote({ hero, bones, benches: plaza.benches, allowed: () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' });
 const shop = makeShop({ money: () => money, garage, onBuy() { account.save(); },
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
-const tuning = makeTuning(scene, plaza, { car, garage, onSave() { account.save(); },
+const tuning = makeTuning(scene, plaza, { car, garage, money: () => money, pay: earn, onSave() { account.save(); },
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() { account.save(); } });
 // видимая граница: аура там, где дальше не пускает. На экзамене убрана
@@ -1107,7 +1107,7 @@ const account = startAccount({
   },
   set(s) {
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['astra', 'e34', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; for (let n = 0; n < 6; n++) if (s.garage?.tune?.[n]) garage.tune[n] = cleanTune(s.garage.tune[n]); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['astra', 'e34', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; for (let n = 0; n < 6; n++) if (s.garage?.tune?.[n]) garage.tune[n] = cleanTune(s.garage.tune[n]); for (let n = 0; n < 6; n++) if (s.garage?.own?.[n]) (garage.own ??= {})[n] = cleanTune(s.garage.own[n]); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1265,6 +1265,7 @@ renderer.setAnimationLoop((now) => {
   for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : t.near ?? 125); // далёкие куски районов не рисуются, украшения дворов пропадают раньше
   plaza.trees(camera, eye.x, eye.z);
   if (cityMap.open) return; // под картой город не рисуется
+  tuning.view(camera);
   renderer.render(scene, camera);
   drawMap();
 });
