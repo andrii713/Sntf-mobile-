@@ -1,25 +1,25 @@
-import { buildSalon, SALON } from './salon.js?v=117';
-import { buildParked } from './parked.js?v=117';
+import { buildSalon, SALON } from './salon.js?v=118';
+import { buildParked } from './parked.js?v=118';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=117';
-import { buildSquare } from './square.js?v=117';
-import { makePeople } from './people.js?v=117';
-import { makeAnimals } from './animals.js?v=117';
+import FENCE from './fence-data.js?v=118';
+import { buildSquare } from './square.js?v=118';
+import { makePeople } from './people.js?v=118';
+import { makeAnimals } from './animals.js?v=118';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=117';
+import { buildSchools, makeSchool } from './school.js?v=118';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=117';
-import { makeEmote } from './emote.js?v=117';
-import { makeGrandmas } from './grandma.js?v=117';
-import { makeHoles } from './holes.js?v=117';
-import { makeCourier } from './courier.js?v=117';
-import { makeSnow } from './snow.js?v=117';
-import { makeQuests } from './quest.js?v=117';
+import { makeGas } from './gas.js?v=118';
+import { makeEmote } from './emote.js?v=118';
+import { makeGrandmas } from './grandma.js?v=118';
+import { makeHoles } from './holes.js?v=118';
+import { makeCourier } from './courier.js?v=118';
+import { makeSnow } from './snow.js?v=118';
+import { makeQuests } from './quest.js?v=118';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=117';
-import { parks } from './fill.js?v=117';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=118';
+import { parks } from './fill.js?v=118';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду

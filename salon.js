@@ -17,7 +17,6 @@ export function buildSalon(scene, plaza) {
   const tiles = document.createElement('canvas'); tiles.width = tiles.height = 128; const q = tiles.getContext('2d'); q.fillStyle = '#1b1d24'; q.fillRect(0, 0, 128, 128); q.strokeStyle = '#2b2e38'; q.lineWidth = 2; q.strokeRect(0, 0, 128, 128);
   const map = new T.CanvasTexture(tiles); map.colorSpace = T.SRGBColorSpace; map.wrapS = map.wrapT = T.RepeatWrapping; map.repeat.set(W, D); map.anisotropy = 4;
   box(root, W * 2, 0.06, D * 2, 0, 0.0, 0, flat(0xffffff, { map }));
-  box(root, W * 2 + 4, 0.04, 9, 0, -0.005, D + 4.5, flat(0x25262b));
 
   // Стены. Та, что оказалась между камерой и героем внутри зала, прячется
   const walls = [], wall = (nx, nz) => { const g = new T.Group(); root.add(g); walls.push({ g, nx, nz, at: nx ? W : D }); return g; };
