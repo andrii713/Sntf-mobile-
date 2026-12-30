@@ -1,28 +1,28 @@
-import { buildSalon, SALON } from './salon.js?v=123';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=123';
-import { auraWall } from './aura.js?v=123';
-import { makeShop } from './shop.js?v=123';
-import { buildParked } from './parked.js?v=123';
+import { buildSalon, SALON } from './salon.js?v=124';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=124';
+import { auraWall } from './aura.js?v=124';
+import { makeShop } from './shop.js?v=124';
+import { buildParked } from './parked.js?v=124';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=123';
-import { buildSquare } from './square.js?v=123';
-import { makePeople } from './people.js?v=123';
-import { makeAnimals } from './animals.js?v=123';
+import FENCE from './fence-data.js?v=124';
+import { buildSquare } from './square.js?v=124';
+import { makePeople } from './people.js?v=124';
+import { makeAnimals } from './animals.js?v=124';
 import { buildXmas } from './xmas.js?v=23';
-import { buildSchools, makeSchool } from './school.js?v=123';
+import { buildSchools, makeSchool } from './school.js?v=124';
 import { bigMap } from './map.js?v=28';
-import { makeGas } from './gas.js?v=123';
-import { makeEmote } from './emote.js?v=123';
-import { makeGrandmas } from './grandma.js?v=123';
-import { makeHoles } from './holes.js?v=123';
-import { makeCourier } from './courier.js?v=123';
-import { makeSnow } from './snow.js?v=123';
-import { makeQuests } from './quest.js?v=123';
+import { makeGas } from './gas.js?v=124';
+import { makeEmote } from './emote.js?v=124';
+import { makeGrandmas } from './grandma.js?v=124';
+import { makeHoles } from './holes.js?v=124';
+import { makeCourier } from './courier.js?v=124';
+import { makeSnow } from './snow.js?v=124';
+import { makeQuests } from './quest.js?v=124';
 import { makeCar, carSound } from './car.js?v=27';
 import { startAccount } from './account.js?v=31';
-import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=123';
-import { parks } from './fill.js?v=123';
+import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=124';
+import { parks } from './fill.js?v=124';
 import { sound } from './sound.js?v=29';
 
 const WALK_SPEED = 1.25;  // метров в секунду
@@ -1094,18 +1094,25 @@ function drawMap() {
 
 // Что сохраняется: деньги, место героя и машины, вид камеры. Бензин и поломки начнут сохраняться, когда появится заправка
 let wasDriving = false;
+// ?test=1: посмотреть сервис. Сразу в BMW в круге, деньги пробные, ничего не сохраняется
+const demo = new URLSearchParams(location.search).has('test');
 const okNum = (v, a, b) => Number.isFinite(v) && v >= a && v <= b;
 const toTaxi = new URLSearchParams(location.search).has('taxi'), toCourier = new URLSearchParams(location.search).has('courier'), toCars = new URLSearchParams(location.search).has('cars'); const toSalon = new URLSearchParams(location.search).has('salon'), toService = new URLSearchParams(location.search).get('service'); const toSnow = new URLSearchParams(location.search).has('snow'), toSchool = new URLSearchParams(location.search).has('school'); const schoolNo = new URLSearchParams(location.search).get('school'); let showing = null; // запоминаем сразу: вход стирает хвост ссылки
 const account = startAccount({
-  begin() { inMenu = false; sound.town(); quests.start(); if (toCars && !driving) { // все три такси в ряд: к какой подошёл, ту и водишь
+  begin() { inMenu = false; sound.town(); quests.start(); if (demo && !driving) {
+      const site = SITES[toService === '2' ? 1 : 0], ox = Math.round(Math.sin(site.turn)), x = site.at[0] + ox * 0.5, z = site.at[1];
+      money = 50000; earn(0); car.use(4); car.restore(x, z, Math.atan2(-ox, 0)); hero.position.set(x, 0, z + 1.6); ride();
+    } if (toCars && !driving) { // все три такси в ряд: к какой подошёл, ту и водишь
       showing = [null, null, null]; const d = taxi.show(1); hero.position.set(d.hero[0], 0, d.hero[1]); hero.rotation.y = heading = d.heading + Math.PI; yaw = d.heading; car.taxi(0); car.restore(...taxi.show(0).spot, d.heading);
-    } if (toSalon && !driving) { hero.position.set(SALON[0], 0, SALON[1] + 17); hero.rotation.y = heading = Math.PI; yaw = 0; } if (toService && !driving) { const site = SITES[toService === '2' ? 1 : 0], [sx, sz] = site.at, ox = Math.round(Math.sin(site.turn)), face = Math.atan2(-ox, 0); car.restore(sx + ox * 12, sz, face); hero.position.set(sx + ox * 12, 0, sz + 2.2); hero.rotation.y = heading = face; yaw = face - Math.PI; } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (toCourier && !driving) { const d = courier.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
+    } if (toSalon && !driving) { hero.position.set(SALON[0], 0, SALON[1] + 17); hero.rotation.y = heading = Math.PI; yaw = 0; } if (toService && !driving && !demo) { const site = SITES[toService === '2' ? 1 : 0], [sx, sz] = site.at, ox = Math.round(Math.sin(site.turn)), face = Math.atan2(-ox, 0); car.restore(sx + ox * 12, sz, face); hero.position.set(sx + ox * 12, 0, sz + 2.2); hero.rotation.y = heading = face; yaw = face - Math.PI; } if (toSchool && !driving) { const [sx, sz] = schools[schoolNo === '2' ? 1 : 0]; hero.position.set(sx, 0, sz); } if (toCourier && !driving) { const d = courier.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toSnow && !driving) { const d = snow.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (toTaxi && !toCars && !driving) { const d = taxi.door(); hero.position.set(d.x, 0, d.z); hero.rotation.y = heading = d.heading; yaw = d.heading + Math.PI; } if (wasDriving) { let left = 60; const back = setInterval(() => { if (driving || !wasDriving || --left < 0) { clearInterval(back); wasDriving = false; return; } if (mixer && !pick && !gameEl.classList.contains('menu-open') && canRide()) ride(); }, 200); } }, person: () => person, driving: () => driving, pick: openPick,
   setVip(v) { vip = v; flyRow.hidden = !vip; if (!vip) land(); if (!vip && person === 'sntf') person = ''; },
   get() {
+    if (demo) return null;
     const [hx, hz] = driving ? car.place(1.45, 0) : [hero.position.x, hero.position.z], n = (v) => Math.round(v * 100) / 100;
     return { v: 1, money, hero: [hx, hz, hero.rotation.y].map(n), car: (taxi.home ?? school.home ? [(taxi.home ?? school.home).x, (taxi.home ?? school.home).z, (taxi.home ?? school.home).heading] : [car.position.x, car.position.z, car.heading]).map(n), view, ...((driving && !taxi.on || wasDriving) && { ride: 1 }), ...(person && { person }), quests: quests.get(), taxi: taxi.get(), school: school.get(), snow: snow.get(), garage, fuel: n(car.fuel) };
   },
   set(s) {
+    if (demo) return;
     wasDriving = Boolean(s.ride);
     quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['astra', 'e34', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; for (let n = 0; n < 6; n++) if (s.garage?.tune?.[n]) garage.tune[n] = cleanTune(s.garage.tune[n]); for (let n = 0; n < 6; n++) if (s.garage?.own?.[n]) (garage.own ??= {})[n] = cleanTune(s.garage.own[n]); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }

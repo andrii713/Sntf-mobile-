@@ -1,7 +1,7 @@
 // Район автовокзала: дорога от центра без домов, автовокзал, Zen, Linella, Metro, Plaza. Внешний вид — по фотографиям
 import * as T from './lib/three.js';
-import { auraWall } from './aura.js?v=123';
-import D from './station-data.js?v=123';
+import { auraWall } from './aura.js?v=124';
+import D from './station-data.js?v=124';
 
 export function buildStation(scene, { Builder, Frame, M, layer, texture, pairs, ribbons, solid, post, shine, roads, areas, logo }) {
   const zone = (x, z) => 's' + Math.floor(x / 120) + '_' + Math.floor(z / 120), B = new Builder(M, zone), [gx, gz] = D.at, dx = 0.8414, dz = -0.5404;
