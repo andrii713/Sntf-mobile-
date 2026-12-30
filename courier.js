@@ -1,9 +1,9 @@
 // Курьер Glovo: смена у жёлтого дома, заказ в ресторане, доставка к дому на скутере или пешком.
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=116';
-import { graph, route } from './taxijob.js?v=116';
-import { paint } from './scooter.js?v=116';
-import { makeRider } from './rider.js?v=116';
+import { marker } from './marker.js?v=117';
+import { graph, route } from './taxijob.js?v=117';
+import { paint } from './scooter.js?v=117';
+import { makeRider } from './rider.js?v=117';
 
 const FAST = 11, DOOR = [7.4, -62.8], START = [9.6, -61.4], PARK = [11, -64.4];
 const PLACES = [['McDonald’s', -154.8, -768.7], ['Andy’s Pizza', 759.6, -831.8], ['Oliva', 179, -226.5], ['Star Kebab', -22.5, -2.7]];

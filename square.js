@@ -1,15 +1,15 @@
-import { bend } from './bend.js?v=116';
+import { bend } from './bend.js?v=117';
 // Площадь Василе Александри в Бельцах. Контуры домов и улиц — из OpenStreetMap (square-data.js), внешний вид — по фото.
 import * as T from './lib/three.js';
-import D from './square-data.js?v=116';
-import { decorate } from './decor.js?v=116';
-import { buildStation } from './station.js?v=116';
-import S2 from './station-data.js?v=116';
-import { buildDistricts } from './districts.js?v=116';
-import S3 from './districts-data.js?v=116';
-import { buildFill, greens, parks, gas } from './fill.js?v=116';
-import { signSetup, buildSigns } from './signs.js?v=116';
-import { buildFood } from './food.js?v=116';
+import D from './square-data.js?v=117';
+import { decorate } from './decor.js?v=117';
+import { buildStation } from './station.js?v=117';
+import S2 from './station-data.js?v=117';
+import { buildDistricts } from './districts.js?v=117';
+import S3 from './districts-data.js?v=117';
+import { buildFill, greens, parks, gas } from './fill.js?v=117';
+import { signSetup, buildSigns } from './signs.js?v=117';
+import { buildFood } from './food.js?v=117';
 
 // Снимки поверхностей: Poly Haven (CC0), перекрашены в цвета, измеренные по фотографиям Бельц (см. README)
 const picture = (name) => new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => { console.warn('нет текстуры ' + name); ok(null); }; fileUrl(`textures/${name}.webp?v=1`).then((u) => { i.src = u; }, i.onerror); });
@@ -1110,6 +1110,10 @@ export function buildSquare(scene) {
     for (const r of roads) if (!/foot|path|steps|pedestrian/.test(r.kind)) for (let i = 1; i < r.line.length; i++) on.push([...r.line[i - 1], r.line[i][0] - r.line[i - 1][0], r.line[i][1] - r.line[i - 1][1]]);
     for (let i = solids.length - 1; i >= 0; i--) { const [a, b, c, d] = solids[i].box; if (Math.max(b - a, d - c) < 16 && near((a + b) / 2, (c + d) / 2, 1.6 + Math.min(b - a, d - c) / 2)) solids.splice(i, 1); }
     for (let i = circles.length - 1; i >= 0; i--) if (near(circles[i][0], circles[i][1], 1.4 + circles[i][2])) circles.splice(i, 1);
+  }
+  { // подъезд и парковка к автосалону (salon.js), от проезда восточнее
+    const b = new Builder(M), drive = { kind: 'service', w: 6, line: [[-89, -1478], [-55, -1478], [86.7, -1483.7]] };
+    kit.ribbons(b, [drive, { kind: 'service', w: 13, line: [[-104, -1481], [-74, -1481]] }]); b.build(scene); roads.push(drive);
   }
   decorate(scene, { roads, solids, circles, towns });
   return {
