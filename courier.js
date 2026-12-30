@@ -1,8 +1,8 @@
 // Курьер Glovo: смена у жёлтого дома, заказ в ресторане, доставка к дому на скутере или пешком.
-// Модель скутера — грузовой мопед из Low Poly Drive (MIT, © 2026 Low Poly Drive contributors), перекрашен, см. CREDITS.md
 import * as T from './lib/three.js';
-import { marker } from './marker.js?v=97';
-import { graph, route } from './taxijob.js?v=97';
+import { marker } from './marker.js?v=98';
+import { graph, route } from './taxijob.js?v=98';
+import { paint } from './scooter.js?v=98';
 
 const FAST = 11, DOOR = [7.4, -62.8], START = [9.6, -61.4], PARK = [11, -64.4];
 const PLACES = [['McDonald’s', -154.8, -768.7], ['Andy’s Pizza', 759.6, -831.8], ['Oliva', 179, -226.5], ['Star Kebab', -22.5, -2.7]];
@@ -12,30 +12,11 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 function canvasMap(w, h, draw) { const e = document.createElement('canvas'); e.width = w; e.height = h; draw(e.getContext('2d')); const m = new T.CanvasTexture(e); m.colorSpace = T.SRGBColorSpace; return m; }
 const logo = (bg, fg) => canvasMap(256, 160, (c) => { c.fillStyle = bg; c.fillRect(0, 0, 256, 160); c.fillStyle = fg; c.font = 'italic 900 78px Inter,Roboto,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Glovo', 128, 84); });
 
-// Скутер: нос по +x, как в исходной модели; наружу отдаётся повёрнутым носом по +z
-function scooter() {
-  const m = (color, more) => new T.MeshStandardMaterial({ color, roughness: 0.55, flatShading: true, ...more });
-  const black = m(0x17181b), yellow = m(0xffc244), tyre = m(0x0d0e10, { roughness: 0.95 }), rim = m(0xc9ced6, { metalness: 0.7, roughness: 0.3 }), light = m(0xfff3cf, { emissive: 0xffe9a8, emissiveIntensity: 0.9 }), red = m(0xff3b30, { emissive: 0x801810 });
-  const g = new T.Group(), add = (geo, mat, x, y, z = 0) => { const o = new T.Mesh(geo, mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
-  const box = (w, h, d) => new T.BoxGeometry(w, h, d), cyl = (r, h, n = 12, open) => new T.CylinderGeometry(r, r, h, n, 1, open);
-  const shape = new T.Shape(); [[-0.5, 0.34], [-0.52, 0.68], [0.5, 0.62], [0.76, 0.44]].forEach(([x, y], i) => (i ? shape.lineTo(x, y) : shape.moveTo(x, y)));
-  add(new T.ExtrudeGeometry(shape, { depth: 0.44, bevelEnabled: true, bevelSize: 0.02, bevelThickness: 0.02, bevelSegments: 1 }), black, 0, 0, -0.22);
-  add(box(1.1, 0.07, 0.48), yellow, 0.08, 0.36); add(box(0.9, 0.11, 0.16), black, 0.02, 0.44);
-  add(box(0.46, 0.14, 0.28), black, -0.16, 0.7); add(box(0.48, 0.04, 0.3), yellow, -0.16, 0.63);
-  add(box(0.09, 0.66, 0.09), rim, 0.62, 0.62).rotation.z = 0.28; add(box(0.14, 0.34, 0.3), yellow, 0.6, 0.72).rotation.z = 0.28;
-  add(cyl(0.035, 0.6, 8), black, 0.5, 1.0).rotation.x = Math.PI / 2;
-  add(cyl(0.11, 0.1, 10), light, 0.74, 0.9).rotation.z = Math.PI / 2; add(box(0.05, 0.09, 0.2), red, -0.56, 0.52);
-  const wheels = [0.7, -0.64].map((x) => { const w = new T.Group(); w.position.set(x, 0.26, 0); g.add(w);
-    for (const [r, d, mat] of [[0.26, 0.16, tyre], [0.14, 0.17, rim]]) { const o = new T.Mesh(cyl(r, d), mat); o.rotation.x = Math.PI / 2; o.castShadow = true; w.add(o); }
-    for (const a of [0, Math.PI / 2]) { const s = new T.Mesh(box(0.25, 0.03, 0.175), black); s.rotation.z = a; w.add(s); }
-    add(new T.CylinderGeometry(0.31, 0.31, 0.24, 12, 1, true, Math.PI / 2, Math.PI), m(0xffc244, { side: T.DoubleSide }), x, 0.26).rotation.x = Math.PI / 2; return w; });
-  add(box(0.62, 0.56, 0.56), yellow, -0.64, 0.9); add(box(0.64, 0.07, 0.58), black, -0.64, 1.2);
-  const side = new T.MeshBasicMaterial({ map: logo('#ffc244', '#00815f') }), back = new T.PlaneGeometry(0.52, 0.34);
-  for (const s of [-1, 1]) add(back, side, -0.64, 0.9, s * 0.282).rotation.y = s < 0 ? Math.PI : 0;
-  add(back, side, -0.952, 0.9).rotation.y = -Math.PI / 2;
-  const small = new T.MeshBasicMaterial({ map: logo('#17181b', '#ffc244') });
-  for (const s of [-1, 1]) add(new T.PlaneGeometry(0.34, 0.21), small, 0.2, 0.52, s * 0.245).rotation.y = s < 0 ? Math.PI : 0;
-  const root = new T.Group(); g.rotation.y = -Math.PI / 2; root.add(g); root.userData.wheels = wheels; return root;
+const SIZE = 0.95;
+function scooter() { // пока модель грузится, группа пустая
+  const root = new T.Group();
+  new T.GLTFLoader().load('models/scooter.glb?v=1', (g) => { const m = paint(g.scene); m.scale.setScalar(SIZE); m.position.y = 0.72 * SIZE; root.add(m); }, undefined, console.warn);
+  return root;
 }
 
 export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keepInside, allowed }) {
@@ -94,7 +75,7 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
   function pose() {
     if (!riding || !bones.Pelvis) return;
     const body = hero.children.find((o) => o.getObjectByName(bones.Pelvis.name)); if (!body) return;
-    keep(body); body.position.y -= 0.12; body.position.z -= 0.12; hero.updateMatrixWorld(true);
+    keep(body); body.position.y -= 0.07; body.position.z -= 0.14; hero.updateMatrixWorld(true);
     for (const [n, axis, angle] of SIT) { const b = bones[n]; if (b) { keep(b); bone(n, axis, angle); } }
   }
 
@@ -113,7 +94,6 @@ export function makeCourier({ scene, plaza, hero, bones, bone, sound, earn, keep
       else {
         if (riding) {
           const moved = Math.hypot(p.x - bike.position.x, p.z - bike.position.z); fast = moved / Math.max(dt, 1e-3);
-          for (const w of bike.userData.wheels) w.rotation.z -= moved / 0.26;
           bike.position.set(p.x, 0, p.z); bike.rotation.y = hero.rotation.y; if (fast < 2) act = 'off';
         } else if (Math.hypot(p.x - bike.position.x, p.z - bike.position.z) < 2.6) act = 'ride';
         bag.visible = !riding; if (bag.visible) { bag.position.set(p.x, p.y, p.z); bag.rotation.y = hero.rotation.y; }
