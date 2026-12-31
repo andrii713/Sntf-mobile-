@@ -45,7 +45,7 @@ export function makeShop({ money, pay, garage, onBuy, onMenu }) {
   const $ = (s) => el.querySelector(s), canvas = $('canvas');
   for (const e of ['pointerdown', 'pointerup', 'pointermove', 'wheel']) el.addEventListener(e, (q) => q.stopPropagation());
 
-  let r = null, scene, cam, holder, mirror, chosen = 0, color = null, angle = 0.7, dist = 8, running = false, sure = 0, drawn = 0;
+  let r = null, scene, cam, holder, mirror, chosen = 0, color = null, angle = 0.7, dist = 8, running = false, sure = 0, drawn = 0, seen = ''; // кадр рисуем, только когда что-то меняется
   const cars = {}, fingers = new Map();
   const cards = MODELS.map((m, i) => { const b = document.createElement('button'); b.innerHTML = `<b>${m.brand}</b><br>${m.model}<br><span style="opacity:.7">${lei(m.price)}</span>`; b.onclick = () => pick(i); $('.cards').append(b); return b; });
   const swatches = COLORS.map((c) => { const b = document.createElement('button'); b.style.background = c; b.onclick = () => { if (mine()) return; color = c; sure = 0; show(); }; $('.c').append(b); return b; });
@@ -110,9 +110,10 @@ export function makeShop({ money, pay, garage, onBuy, onMenu }) {
   function pick(i) { chosen = (i + MODELS.length) % MODELS.length; const m = MODELS[chosen]; color = garage.paint?.[m.level] ?? garage.cars[m.id] ?? null; sure = 0; place(m); show(); }
   const frame = (now) => {
     if (!running) return; requestAnimationFrame(frame);
-    if (now - drawn < 30) return; drawn = now;
+    if (now - drawn < 30) return;
     const w = canvas.clientWidth, h = canvas.clientHeight; if (!w || !h) return;
     if (canvas.width !== Math.floor(w * r.getPixelRatio()) || canvas.height !== Math.floor(h * r.getPixelRatio())) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    const next = [angle, dist, chosen, color, w, h, holder.children.length].join(); if (next === seen) return; seen = next; drawn = now;
     const k = dist / 8; holder.rotation.y = mirror.rotation.y = angle; cam.position.set(0, 0.6 + 1.5 * k, dist); cam.lookAt(0, 0.55, 0); r.render(scene, cam);
   };
   const close = () => { el.hidden = true; running = false; fingers.clear(); onMenu(false); };
@@ -127,6 +128,6 @@ export function makeShop({ money, pay, garage, onBuy, onMenu }) {
     }
     garage.cur = m.id; sure = 0; show(); onBuy();
   };
-  open.addEventListener('click', () => { init(); el.hidden = false; onMenu(true); pick(Math.max(0, MODELS.findIndex((m) => m.id === garage.cur))); if (!running) { running = true; requestAnimationFrame(frame); } });
+  open.addEventListener('click', () => { init(); seen = ''; el.hidden = false; onMenu(true); pick(Math.max(0, MODELS.findIndex((m) => m.id === garage.cur))); if (!running) { running = true; requestAnimationFrame(frame); } });
   return { button: open };
 }

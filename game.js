@@ -1,8 +1,8 @@
 import { buildSalon, SALON } from './salon.js?v=128';
 import { makeTuning, cleanTune, SITES } from './tune.js?v=132';
 import { auraWall } from './aura.js?v=127';
-import { makeShop } from './shop.js?v=133';
-import { buildParked } from './parked.js?v=133';
+import { makeShop } from './shop.js?v=134';
+import { buildParked } from './parked.js?v=134';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
@@ -1252,6 +1252,7 @@ renderer.setAnimationLoop((now) => {
   const dt = Math.min(0.05, Math.max(0, (now - last) / 1000));
   last = now;
   if (loading.isConnected || inMenu && !pick && ++warm > 30) return;
+  if (document.querySelector('#shop:not([hidden])')) return; // салон закрывает весь экран: город за ним не рисуем
   // Короткая заминка в момент попадания делает удар весомее
   const slow = hitStop > 0 ? 0.08 : slowMo > 0 ? 0.3 : 1;
   if (hitStop <= 0) slowMo = Math.max(0, slowMo - dt);
