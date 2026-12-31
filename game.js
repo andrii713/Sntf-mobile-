@@ -20,7 +20,7 @@ import { makeHoles } from './holes.js?v=127';
 import { makeCourier } from './courier.js?v=127';
 import { makeSnow } from './snow.js?v=127';
 import { makeQuests } from './quest.js?v=137';
-import { makeCar, carSound } from './car.js?v=132';
+import { makeCar, carSound, NEWDRIVE } from './car.js?v=133';
 import { startAccount } from './account.js?v=138';
 import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=127';
 import { parks } from './fill.js?v=127';
@@ -780,7 +780,7 @@ function ride() {
 }
 function drive(dt) {
   // Стрелки плавные: коротко нажал — чуть повернул, держишь — поворачивает сильнее
-  const key = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), rate = key ? (key * steerKey < 0 ? 7 : 2.6) : 6;
+  const key = (keys.left ? 1 : 0) - (keys.right ? 1 : 0), rate = key ? (key * steerKey < 0 ? (NEWDRIVE ? 5 : 7) : (NEWDRIVE ? 1.8 : 2.6)) : (NEWDRIVE ? 4 : 6);
   steerKey += THREE.MathUtils.clamp(key - steerKey, -rate * dt, rate * dt);
   car.update(dt, { gas: keys.gas || keys.up ? 1 : 0, brake: keys.brake || keys.down ? 1 : 0, steer: steerKey, turn: key, hand: keys.hand || keys.jump });
   motor.horn(Boolean(driving && keys.horn));

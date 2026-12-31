@@ -25,6 +25,8 @@ const CARS = [
 ];
 // ?drift=1: пробная езда в духе CarX: держит дорогу, с ручника идёт в дрифт с дымом, руль помогает ловить занос
 const DRIFT = new URLSearchParams(location.search).has('drift');
+// ?drive=2: пробное вождение с весом: крен, клевок, цепкие шины, мягкий занос с ручника
+export const NEWDRIVE = new URLSearchParams(location.search).get('drive') === '2';
 const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
 const WHEELS = [[1, 1], [-1, 1], [1, -1], [-1, -1]]; // сторона (плюс — левая) и перед/зад
@@ -71,6 +73,10 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   const tuned = () => {
     const t = { ...TUNE, ...CARS[level].tune }, m = mods[level];
     if (DRIFT && !cab) Object.assign(t, { tractionControl: false, grip: t.grip + 0.14, rearSlideGripPct: 86, rearPeakSlipDeg: 9, rearDiffLockPct: 45, steeringSpeedReduction: 0.8, highSpeedSteering: 1, peakTorqueNm: Math.round(t.peakTorqueNm * 1.15), peakPowerPs: Math.round(t.peakPowerPs * 1.15) });
+    if (NEWDRIVE && !cab) Object.assign(t, {
+      frontSpring: t.frontSpring * 0.8, rearSpring: t.rearSpring * 0.8, frontAntiRoll: t.frontAntiRoll * 0.65, rearAntiRoll: t.rearAntiRoll * 0.65, rollAssist: 0.6,
+      compression: Math.round(t.compression * 1.1), rebound: Math.round(t.rebound * 1.1), grip: t.grip + 0.1, rearSlideGripPct: 88, rearPeakSlipDeg: 8, steeringSpeedReduction: 1.7, highSpeedSteering: 0.7
+    });
     if (!m || cab) return t;
     t.speedLimitKph += 10 * m.e; t.peakTorqueNm = Math.round(t.peakTorqueNm * (1 + 0.14 * m.e)); t.peakPowerPs = Math.round(t.peakPowerPs * (1 + 0.14 * m.e));
     t.brake += 0.15 * m.b; t.grip += 0.07 * m.t;
@@ -243,7 +249,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     awake = car.driven || Math.hypot(unit.speed, unit.sideSpeed) > 0.08 ? 1 : awake - dt;
     const strong = car.health < 0.3 ? 0.6 : 1; // побитая машина едет хуже
     const press = car.driven ? { gas: input.gas > 0 && !(input.brake > 0), brake: input.brake > 0, turn: input.turn ?? input.steer, handbrake: hand } : { handbrake: true };
-    if (DRIFT && car.driven) { // помощь рулём: колёса сами смотрят туда, куда несёт машину
+    if ((DRIFT || NEWDRIVE) && car.driven) { // помощь рулём: колёса сами смотрят туда, куда несёт машину
       const v = unit.velocity, h = car.heading, forward = v.x * Math.sin(h) + v.z * Math.cos(h), left = v.x * Math.cos(h) - v.z * Math.sin(h);
       if (forward > 4 && Math.abs(left) > 1.2) press.turn = T.MathUtils.clamp(press.turn + T.MathUtils.clamp((left - Math.sign(left) * 1.2) / forward * 1.4, -0.65, 0.65), -1, 1);
     }
