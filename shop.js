@@ -33,7 +33,7 @@ export function makeShop({ money, garage, onBuy, onMenu }) {
   const el = document.createElement('div'); el.id = 'shop'; el.hidden = true;
   el.innerHTML = `<div id="stage"><svg width="2160" height="660">${sky}</svg>
   <button id="sx" style="left:50px;top:26px;width:378px;height:72px;font-size:32px">‹&nbsp;&nbsp;Выйти из салона</button>
-  <div style="position:absolute;left:0;right:0;top:20px;text-align:center;font-size:74px;letter-spacing:22px">SNTF AUTO</div>
+  <div style="position:absolute;left:0;right:0;top:20px;text-align:center;font-size:74px;letter-spacing:22px;pointer-events:none">SNTF AUTO</div>
   <div class="box" style="left:1732px;top:26px;width:380px;height:72px;font-size:36px;display:flex;align-items:center;justify-content:center" id="smoney"></div>
   <div style="position:absolute;left:90px;top:220px;font-style:italic;font-weight:800"><div id="sbrand" style="font-size:44px;margin-left:80px"></div><div id="smodel" style="font-size:104px"></div></div>
   <div class="box stat" style="top:422px"><span>Скорость</span><b id="s1"></b></div><div class="box stat" style="top:531px"><span>Мощность</span><b id="s2"></b></div><div class="box stat" style="top:640px"><span>Кузов</span><b id="s3"></b></div>
