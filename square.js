@@ -301,13 +301,20 @@ export function buildSquare(scene) {
   B.flat('yard', [[-1500, 760], [1300, 760], [1300, -2900], [-1500, -2900]], 0, new T.Color().setRGB(1.32, 1.26, 1.14), 0.2);
   for (const a of areas) if (a.kind === 'grass') B.flat('grass', a.poly, 0, 0xffffff, 0.35);
   B.flat('grass', [C0(-108, 12), C0(-79, 12), C0(-79, 43), C0(-108, 41)], 0, 0xffffff, 0.35); // под ёлками у дома Бодеску
+  // края ленты со стыками «в ус»: на поворотах без ступенек и щелей
+  const edges = (line, w) => {
+    const p = line.filter((q, i) => !i || Math.hypot(q[0] - line[i - 1][0], q[1] - line[i - 1][1]) >= 0.05), h = w / 2;
+    const dir = p.slice(1).map((q, i) => { const l = Math.hypot(q[0] - p[i][0], q[1] - p[i][1]); return [(q[0] - p[i][0]) / l, (q[1] - p[i][1]) / l]; });
+    return p.map(([x, z], i) => {
+      const a = dir[i - 1] ?? dir[i], b = dir[i] ?? dir[i - 1]; if (!a) return null;
+      let mx = -a[1] - b[1], mz = a[0] + b[0]; const l = Math.hypot(mx, mz); if (l < 0.01) { mx = -b[1]; mz = b[0]; } else { mx /= l; mz /= l; }
+      const k = h / Math.max(0.5, mx * -b[1] + mz * b[0]), e = !i ? -w * 0.2 : i === p.length - 1 ? w * 0.2 : 0; x += b[0] * e; z += b[1] * e;
+      return [[x - mx * k, z - mz * k], [x + mx * k, z + mz * k]];
+    }).filter(Boolean);
+  };
   const ribbon = (mat, line, w, color, k) => {
-    for (let i = 1; i < line.length; i++) {
-      const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue;
-      const e = i > 1 || i < line.length - 1 ? w * 0.2 : 0, rx = (bx - ax) / l, rz = (bz - az) / l, h = w / 2;
-      const P = (s, t) => [ax + rx * s - rz * t, az + rz * s + rx * t];
-      B.flat(mat, [P(-e, -h), P(l + e, -h), P(l + e, h), P(-e, h)], 0, color, k);
-    }
+    const e = edges(line, w);
+    for (let i = 1; i < e.length; i++) B.flat(mat, [e[i - 1][0], e[i][0], e[i][1], e[i - 1][1]], 0, color, k);
   };
   for (const r of roads) if (/primary|secondary|tertiary|residential|unclassified/.test(r.kind)) ribbon('walk', r.line, r.w + 5, 0xffffff, 0.4);
   for (const r of [...roads].sort((a, b) => (b.kind === 'service') - (a.kind === 'service'))) { // сначала дворовые проезды, главные дороги поверх
@@ -1076,7 +1083,7 @@ export function buildSquare(scene) {
   kiosk(52, 79.5, 6, 0x7a4a2c); kiosk(70, 79, 8, 0x3f7a4c); kiosk(-50, 91, 9, 0xb5762a); kiosk(96, 76, 11, 0xa8332c);
   B.build(scene);
   const kit = { Builder, Frame, M, layer, texture, pairs, solid, post, shine, roads, areas, ribbons: (b, list) => {
-    const strip = (mat, line, w, k) => { for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue; const n = Math.ceil(l / 60), rx = (bx - ax) / l, rz = (bz - az) / l, h = w / 2, P = (s, t) => [ax + rx * s - rz * t, az + rz * s + rx * t]; for (let j = 0; j < n; j++) { const s = l * j / n - (j ? 0 : i > 1 ? w * 0.18 : 0), e = l * (j + 1) / n + (j < n - 1 ? 0 : i < line.length - 1 ? w * 0.18 : 0); b.flat(mat, [P(s, -h), P(e, -h), P(e, h), P(s, h)], 0, 0xffffff, k); } } };
+    const strip = (mat, line, w, k) => { const e = edges(line, w), mix = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]; for (let i = 1; i < e.length; i++) { const [l0, r0] = e[i - 1], [l1, r1] = e[i], n = Math.ceil(Math.hypot(l1[0] - l0[0], l1[1] - l0[1]) / 60) || 1; for (let j = 0; j < n; j++) b.flat(mat, [mix(l0, l1, j / n), mix(l0, l1, (j + 1) / n), mix(r0, r1, (j + 1) / n), mix(r0, r1, j / n)], 0, 0xffffff, k); } };
     for (const r of list) if (r.w > 6) strip('walk', r.line, r.w + 5, 0.4); for (const r of list) strip(r.w > 6 ? 'tar' : 'lane', r.line, r.w, 0.2);
   } }; signSetup(kit); buildStation(scene, kit); buildSigns(scene, kit); const towns = [...buildDistricts(scene, kit), ...buildFill(scene, kit)]; buildFood(scene, kit);
 
@@ -1105,7 +1112,12 @@ export function buildSquare(scene) {
       const nx = -(q[1] - end[1]) / (d || 1) * W / 2, nz = (q[0] - end[0]) / (d || 1) * W / 2, A = [end[0] + nx, 0.012, end[1] + nz], B = [end[0] - nx, 0.012, end[1] - nz], C = [q[0] - nx, 0.012, q[1] - nz], D = [q[0] + nx, 0.012, q[1] + nz];
       pos.push(...A, ...D, ...C, ...A, ...C, ...B);
     }
-    if (pos.length) { const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.computeVertexNormals(); const m = new T.Mesh(g, new T.MeshStandardMaterial({ color: 0x3a3d42, roughness: 0.95, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -30 })); m.receiveShadow = true; m.frustumCulled = false; scene.add(m); }
+    if (pos.length) {
+      const g = new T.BufferGeometry(), uv = [], col = [], c = new T.Color(0xdedede);
+      for (let i = 0; i < pos.length; i += 3) { pos[i + 1] = 0; uv.push(pos[i] * 0.2, pos[i + 2] * 0.2); col.push(c.r, c.g, c.b); }
+      g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
+      const m = new T.Mesh(g, M.lane); m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -6; scene.add(m);
+    }
   }
   { // мелкие предметы (столбы, стойки, ящики), оказавшиеся на проезжей части, не мешают ехать; здания остаются
     const on = [], near = (x, z, m) => on.some(([ax, az, ex, ez]) => { const k = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / (ex * ex + ez * ez || 1))); return Math.hypot(ax + ex * k - x, az + ez * k - z) < m; });
