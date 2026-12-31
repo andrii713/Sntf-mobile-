@@ -53,7 +53,7 @@ export function makeShop({ money, pay, garage, onBuy, onMenu }) {
 
   function init() {
     if (r) return;
-    r = new T.WebGLRenderer({ canvas, antialias: true }); r.toneMapping = T.ACESFilmicToneMapping; r.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+    r = new T.WebGLRenderer({ canvas, antialias: true }); r.toneMapping = T.ACESFilmicToneMapping; r.setPixelRatio(Math.min(devicePixelRatio, 2.75));
     scene = new T.Scene(); scene.background = new T.Color(0x0b0a0d); scene.fog = new T.Fog(0x0b0a0d, 18, 36);
     const env = new T.Scene(); env.background = new T.Color(0x17141a);
     const panel = (w, h, x, y, z, k) => { const m = new T.Mesh(new T.PlaneGeometry(w, h), new T.MeshBasicMaterial({ color: new T.Color(k, k, k), side: T.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); };

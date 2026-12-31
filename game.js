@@ -1,8 +1,8 @@
 import { buildSalon, SALON } from './salon.js?v=128';
 import { makeTuning, cleanTune, SITES } from './tune.js?v=132';
 import { auraWall } from './aura.js?v=127';
-import { makeShop } from './shop.js?v=132';
-import { buildParked } from './parked.js?v=132';
+import { makeShop } from './shop.js?v=133';
+import { buildParked } from './parked.js?v=133';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
