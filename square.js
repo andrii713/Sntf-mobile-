@@ -246,7 +246,7 @@ class Builder {
     if (!b) this.bins.set(key, b = { mat, cell: flat ? '' : this.zone(x, z), pos: [], nor: [], uv: [], col: [] });
     return b;
   }
-  tri(b, p, n, uv, c) { for (let i = 0; i < 3; i++) { b.pos.push(...p[i]); b.nor.push(...n); b.uv.push(...uv[i]); b.col.push(c.r, c.g, c.b); } }
+  tri(b, p, n, uv, c) { if (b.mat === 'tar' || b.mat === 'lane') c = { r: 1, g: 1, b: 1 }; /* асфальт одного оттенка: куски лежат друг на друге, разный цвет давал прямоугольники */ for (let i = 0; i < 3; i++) { b.pos.push(...p[i]); b.nor.push(...n); b.uv.push(...uv[i]); b.col.push(c.r, c.g, c.b); } }
   quad(mat, p, uv, color) { // p: слева снизу, справа снизу, справа сверху, слева сверху — если смотреть снаружи
     const a = p[0], e = p[1], f = p[3], ux = e[0] - a[0], uy = e[1] - a[1], uz = e[2] - a[2], vx = f[0] - a[0], vy = f[1] - a[1], vz = f[2] - a[2];
     let n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]; const l = Math.hypot(...n) || 1; n = n.map((k) => k / l);
@@ -1137,8 +1137,8 @@ export function buildSquare(scene) {
       pos.push(...A, ...D, ...C, ...A, ...C, ...B);
     }
     if (pos.length) {
-      const g = new T.BufferGeometry(), uv = [], col = [], c = new T.Color(0xdedede);
-      for (let i = 0; i < pos.length; i += 3) { pos[i + 1] = 0; uv.push(pos[i] * 0.2, pos[i + 2] * 0.2); col.push(c.r, c.g, c.b); }
+      const g = new T.BufferGeometry(), uv = [], col = [];
+      for (let i = 0; i < pos.length; i += 3) { pos[i + 1] = 0; uv.push(pos[i] * 0.2, pos[i + 2] * 0.2); col.push(1, 1, 1); }
       g.setAttribute('position', new T.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(col, 3)); g.computeVertexNormals();
       const m = new T.Mesh(g, M.lane); m.receiveShadow = true; m.frustumCulled = false; m.renderOrder = -6; scene.add(m);
     }

@@ -6,7 +6,7 @@ import { buildParked } from './parked.js?v=134';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
-import { buildSquare, CINE, WINTER } from './square.js?v=136';
+import { buildSquare, CINE, WINTER } from './square.js?v=137';
 import { makeFx } from './fx.js?v=136';
 import { makePeople } from './people.js?v=127';
 import { makeAnimals } from './animals.js?v=127';
