@@ -1,5 +1,6 @@
 // SNTF SERVICE: заехал в круг, поставил машину на подъёмник, выбрал тюнинг, оплатил, мастер поставил
 import * as T from './lib/three.js';
+import { COLORS } from './paint.js?v=132';
 
 // место, дорога к нему. БАМ: AvtoRemont, Decebal 126. Вокзал: AutoBalanS, Ștefan cel Mare 1/6
 export const SITES = [
@@ -17,6 +18,7 @@ export const cleanTune = (v) => Object.fromEntries(ROWS.map(([k, , list]) => [k,
 const cost = (own, want) => ROWS.reduce((sum, [k, , , price]) => sum + (want[k] > own[k] ? price[want[k]] - price[own[k]] : 0), 0);
 const lei = (n) => n.toLocaleString('ru-RU') + ' лей';
 
+const PAINT = 1500; // перекраска
 export function makeTuning(scene, plaza, { car, garage, money, pay, onSave, onMenu }) {
   const flat = (color) => new T.MeshBasicMaterial({ color, toneMapped: false });
   const wall = flat(0x14151b), red = flat(0xd81f3a), neon = flat(0xff2448), dark = flat(0x07080b), lamp = flat(0xffffff), floor = flat(0x1b1e27), black = flat(0x0c0d10), chrome = flat(0xbfc6d0), steel = flat(0x6d737d), shade = flat(0x991426), yellow = flat(0xc79a24);
@@ -100,17 +102,17 @@ export function makeTuning(scene, plaza, { car, garage, money, pay, onSave, onMe
   const start = () => {
     const s = near; if (!s) return; const n = car.level, clone = car.parked(n); if (!clone) return;
     clone.position.x = s.world(0, RING)[0]; clone.position.z = s.world(0, RING)[1]; clone.rotation.y = s.turn; clone.visible = true; if (!clone.parent) scene.add(clone);
-    job = { s, n, clone, base: clone.position.y, lift: 0, up: true, t: -1, want: { ...cleanTune(garage.tune[n]) } };
+    job = { s, n, clone, base: clone.position.y, lift: 0, up: true, t: -1, want: { ...cleanTune(garage.tune[n]) }, had: garage.paint?.[n] ?? null, color: garage.paint?.[n] ?? null };
     car.root.visible = false; light.position.set(...s.world(0, 3.5).flatMap((v, i) => (i ? [3.6, v] : [v]))); light.visible = true;
     hire(); onMenu(true); panel.hidden = false; open.hidden = true; show();
   };
-  const leave = () => { panel.hidden = true; work.hidden = true; job.up = false; job.t = -1; sparks.visible = false; if (mech) mech.visible = false; };
+  const leave = () => { car.paint(job.n, job.had); panel.hidden = true; work.hidden = true; job.up = false; job.t = -1; sparks.visible = false; if (mech) mech.visible = false; };
   const finish = () => {
     const { s, clone } = job; scene.remove(clone); job = null; light.visible = false; car.root.visible = true;
     const [px, pz] = s.world(0, RING); car.restore(px, pz, s.turn); s.spot.visible = true; s.arms.position.y = 0.2; onMenu(false); onSave();
   };
   function show() {
-    const { n, want } = job, own = owned(n), price = cost(own, want), now = cleanTune(garage.tune[n]), changed = ROWS.some(([k]) => now[k] !== want[k]);
+    const { n, want } = job, own = owned(n), painted = job.color !== job.had, price = cost(own, want) + (painted ? PAINT : 0), now = cleanTune(garage.tune[n]), changed = painted || ROWS.some(([k]) => now[k] !== want[k]);
     const bar = (title, base, plus) => `<div class="st"><em>${title}</em><s><b style="width:${base}%"></b><i style="width:${plus}%"></i></s></div>`;
     panel.innerHTML = `<h3>SNTF <u>SERVICE</u></h3><div class="sub"><span>${NAMES[n] ?? ''}</span><span>${lei(money())}</span></div>`
       + bar('Скорость', 45 + n * 5, want.e * 8) + bar('Торможение', 45 + n * 3, want.b * 8) + bar('Сцепление', 45 + n * 3, want.t * 8);
@@ -126,6 +128,10 @@ export function makeTuning(scene, plaza, { car, garage, money, pay, onSave, onMe
       if (want[k] > own[k]) line.firstElementChild.insertAdjacentHTML('beforeend', ` <small style="color:#ff8a9c">${lei(prices[want[k]] - prices[own[k]])}</small>`);
       line.append(set); panel.append(line);
     }
+    const tint = document.createElement('div'); tint.className = 'l'; tint.innerHTML = `<span>Цвет <small style="color:#ff8a9c">${lei(PAINT)}</small></span>`;
+    const dots = document.createElement('div'); dots.className = 'g'; dots.style.cssText = 'flex-wrap:wrap;max-width:150px;justify-content:flex-end';
+    for (const c of COLORS) { const b = document.createElement('button'); b.style.cssText = `width:24px;height:24px;border-radius:50%;background:${c};border:${c === job.color ? '3px solid #fff' : '1px solid #fff6'}`; b.onclick = () => { job.color = job.color === c ? job.had : c; car.paint(n, job.color); show(); }; dots.append(b); }
+    tint.append(dots); panel.append(tint);
     const go = document.createElement('button'); go.className = 'go';
     go.textContent = !changed ? 'ВЫБЕРИ, ЧТО ПОСТАВИТЬ' : price > money() ? `НЕ ХВАТАЕТ ${lei(price - money()).toUpperCase()}` : price ? `УСТАНОВИТЬ · ${lei(price).toUpperCase()}` : 'УСТАНОВИТЬ';
     go.disabled = !changed || price > money();
@@ -133,8 +139,9 @@ export function makeTuning(scene, plaza, { car, garage, money, pay, onSave, onMe
       if (job.t >= 0 || price > money()) return;
       if (price) pay(-price);
       for (const [k] of ROWS) own[k] = Math.max(own[k], want[k]);
+      if (painted) { (garage.paint ??= {})[n] = job.color; job.had = job.color; car.paint(n, job.color); }
       garage.tune[n] = { ...want }; apply(); onSave();
-      const part = ROWS.find(([k]) => now[k] !== want[k]);
+      const part = ROWS.find(([k]) => now[k] !== want[k]) ?? [0, 'Покраска'];
       work.firstElementChild.textContent = `Мастер работает: ${part[1].toLowerCase()}…`; panel.hidden = true; work.hidden = false; job.t = 0;
     };
     const no = document.createElement('button'); no.className = 'no'; no.textContent = 'Выехать'; no.onclick = leave;

@@ -1,8 +1,8 @@
 import { buildSalon, SALON } from './salon.js?v=128';
-import { makeTuning, cleanTune, SITES } from './tune.js?v=128';
+import { makeTuning, cleanTune, SITES } from './tune.js?v=132';
 import { auraWall } from './aura.js?v=127';
-import { makeShop } from './shop.js?v=130';
-import { buildParked } from './parked.js?v=128';
+import { makeShop } from './shop.js?v=132';
+import { buildParked } from './parked.js?v=132';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
@@ -19,7 +19,7 @@ import { makeHoles } from './holes.js?v=127';
 import { makeCourier } from './courier.js?v=127';
 import { makeSnow } from './snow.js?v=127';
 import { makeQuests } from './quest.js?v=127';
-import { makeCar, carSound } from './car.js?v=127';
+import { makeCar, carSound } from './car.js?v=132';
 import { startAccount } from './account.js?v=31';
 import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=127';
 import { parks } from './fill.js?v=127';
@@ -1049,7 +1049,7 @@ useButton.addEventListener('pointerdown', (e) => { e.preventDefault(); if (useTa
 const courier = makeCourier({ scene, plaza, hero, bones, sound, earn, keepInside, allowed: () => !taxi.on && !school.on });
 const grandmas = makeGrandmas({ scene, plaza, sound }), holes = makeHoles(scene, plaza);
 const emote = makeEmote({ hero, bones, benches: plaza.benches, allowed: () => !driving && !courier.riding && !heroDown.active && !punch.active && jump.phase === 'ground' });
-const shop = makeShop({ money: () => money, garage, onBuy() { account.save(); },
+const shop = makeShop({ money: () => money, pay: earn, garage, onBuy() { account.save(); },
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 const tuning = makeTuning(scene, plaza, { car, garage, money: () => money, pay: earn, onSave() { account.save(); },
   onMenu(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
@@ -1114,7 +1114,7 @@ const account = startAccount({
   set(s) {
     if (demo) return;
     wasDriving = Boolean(s.ride);
-    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['astra', 'e34', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; for (let n = 0; n < 6; n++) if (s.garage?.tune?.[n]) garage.tune[n] = cleanTune(s.garage.tune[n]); for (let n = 0; n < 6; n++) if (s.garage?.own?.[n]) (garage.own ??= {})[n] = cleanTune(s.garage.own[n]); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
+    quests.set(s.quests); taxi.set(s.taxi); school.set(s.school); snow.set(s.snow); for (const [id, c] of Object.entries(s.garage?.cars ?? {})) if (['vaz2107', 'e34', 'eclass', 'astra', 'logan', 'superb'].includes(id) && (c === null || /^#[0-9a-f]{6}$/.test(c))) garage.cars[id] = c; if (garage.cars[s.garage?.cur] !== undefined) garage.cur = s.garage.cur; for (let n = 0; n < 6; n++) if (/^#[0-9a-f]{6}$/.test(s.garage?.paint?.[n])) (garage.paint ??= {})[n] = s.garage.paint[n]; for (let n = 0; n < 6; n++) if (s.garage?.tune?.[n]) garage.tune[n] = cleanTune(s.garage.tune[n]); for (let n = 0; n < 6; n++) if (s.garage?.own?.[n]) (garage.own ??= {})[n] = cleanTune(s.garage.own[n]); if (okNum(s.fuel, 0, 39)) car.fuel = s.fuel;
     if (PERSONS[s.person] && (s.person !== 'sntf' || vip) && !driving) { person = s.person; wear(person).catch(console.warn); }
     if (okNum(s.money, 0, 1e9)) { money = Math.round(s.money); moneyEl.textContent = money.toLocaleString('ru-RU') + ' лей'; }
     if (okNum(s.view, 0, VIEWS.length - 1)) { view = Math.round(s.view); zoom = VIEWS[view]; }
@@ -1269,7 +1269,7 @@ renderer.setAnimationLoop((now) => {
   drawFoeBar();
   if (pick) pickCamera(); else if (!driving) footsteps();
   if (showing) showing.forEach((g, i) => {
-    const s = taxi.show(i); g ??= showing[i] = car.parked(i); if (!g) return;
+    const s = taxi.show(i); g ??= showing[i] = car.parked(i, true); if (!g) return;
     g.position.x = s.spot[0]; g.position.z = s.spot[1]; g.rotation.y = s.heading;
     g.visible = !taxi.on && (car.level !== i || Math.hypot(car.position.x - s.spot[0], car.position.z - s.spot[1]) > 3);
     if (g.visible && !driving && Math.hypot(hero.position.x - s.spot[0], hero.position.z - s.spot[1]) < 3.2) { car.taxi(i); car.restore(...s.spot, s.heading); g.visible = false; }
