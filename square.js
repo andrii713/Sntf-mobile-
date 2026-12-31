@@ -193,8 +193,10 @@ function materials() {
   };
   {
     M.paver = ground({ map: shot('paver', true, '#a4a2a1'), normalMap: shot('paver_n', false, '#8080ff') }, 5);
+    M.path = ground({ map: M.paver.map, normalMap: M.paver.normalMap }, 3.5); // дорожки: выше тротуара, но под асфальтом дорог
     M.walk = ground({ map: shot('walk', true, '#aaa69e') }, 3);
     M.tar = ground({ map: shot('tar', true, '#6e6e6c') }, 4);
+    M.lane = ground({ map: M.tar.map }, 3.75); // узкие проезды: под широкими дорогами
     M.yard = ground({ map: M.tar.map }, 0);
     M.grass = ground({ map: shot('grass', true, '#646e38') }, 1);
     M.paint = new T.MeshStandardMaterial({ color: 0xd9d7cf, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -48 });
@@ -243,9 +245,9 @@ class Builder {
       const g = new T.BufferGeometry();
       g.setAttribute('position', new T.Float32BufferAttribute(b.pos, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(b.nor, 3));
       g.setAttribute('uv', new T.Float32BufferAttribute(b.uv, 2)); g.setAttribute('color', new T.Float32BufferAttribute(b.col, 3));
-      const m = new T.Mesh(g, this.mats[b.mat]), ground = /^(yard|paver|walk|tar|grass|paint)$/.test(b.mat);
+      const m = new T.Mesh(g, this.mats[b.mat]), ground = /^(yard|paver|path|walk|lane|tar|grass|paint)$/.test(b.mat);
       m.receiveShadow = true; m.castShadow = !ground && !/^f/.test(b.cell); m.matrixAutoUpdate = false;
-      if (ground) m.renderOrder = -10 + ['yard', 'grass', 'walk', 'tar', 'paver', 'paint'].indexOf(b.mat);
+      if (ground) m.renderOrder = -10 + ['yard', 'grass', 'walk', 'path', 'lane', 'tar', 'paver', 'paint'].indexOf(b.mat);
       scene.add(m);
     }
   }
@@ -308,10 +310,10 @@ export function buildSquare(scene) {
     }
   };
   for (const r of roads) if (/primary|secondary|tertiary|residential|unclassified/.test(r.kind)) ribbon('walk', r.line, r.w + 5, 0xffffff, 0.4);
-  for (const r of roads) {
-    if (/footway|path|steps/.test(r.kind)) { const g = r.line.some(([x, z]) => x > 150 && x < 460 && z < -85 && z > -345); ribbon(g ? 'paver' : 'walk', r.line, g ? 3.2 : r.w, g ? new T.Color().setRGB(1.12, 0.78, 0.72) : 0xf2ece2, 0.4); }
-    else if (r.kind === 'pedestrian') ribbon('paver', r.line, r.w, 0xffffff, 0.5);
-    else ribbon('tar', r.line, r.w, r.kind === 'service' ? 0xdedede : 0xffffff, 0.2);
+  for (const r of [...roads].sort((a, b) => (b.kind === 'service') - (a.kind === 'service'))) { // сначала дворовые проезды, главные дороги поверх
+    if (/footway|path|steps/.test(r.kind)) { const g = r.line.some(([x, z]) => x > 150 && x < 460 && z < -85 && z > -345); ribbon(g ? 'path' : 'walk', r.line, g ? 3.2 : r.w, g ? new T.Color().setRGB(1.12, 0.78, 0.72) : 0xf2ece2, 0.4); }
+    else if (r.kind === 'pedestrian') ribbon('path', r.line, r.w, 0xffffff, 0.5);
+    else ribbon(r.kind === 'service' || r.w <= 6 ? 'lane' : 'tar', r.line, r.w, r.kind === 'service' ? 0xdedede : 0xffffff, 0.2);
   }
   for (const a of areas) if (a.kind === 'parking') B.flat('tar', a.poly, 0, 0xe6e6e6, 0.2);
   for (const r of roads) if (/primary|tertiary|residential/.test(r.kind)) for (let i = 1; i < r.line.length; i++) { // разметка
@@ -1075,7 +1077,7 @@ export function buildSquare(scene) {
   B.build(scene);
   const kit = { Builder, Frame, M, layer, texture, pairs, solid, post, shine, roads, areas, ribbons: (b, list) => {
     const strip = (mat, line, w, k) => { for (let i = 1; i < line.length; i++) { const [ax, az] = line[i - 1], [bx, bz] = line[i], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue; const n = Math.ceil(l / 60), rx = (bx - ax) / l, rz = (bz - az) / l, h = w / 2, P = (s, t) => [ax + rx * s - rz * t, az + rz * s + rx * t]; for (let j = 0; j < n; j++) { const s = l * j / n - (j ? 0 : i > 1 ? w * 0.18 : 0), e = l * (j + 1) / n + (j < n - 1 ? 0 : i < line.length - 1 ? w * 0.18 : 0); b.flat(mat, [P(s, -h), P(e, -h), P(e, h), P(s, h)], 0, 0xffffff, k); } } };
-    for (const r of list) if (r.w > 6) strip('walk', r.line, r.w + 5, 0.4); for (const r of list) strip('tar', r.line, r.w, 0.2);
+    for (const r of list) if (r.w > 6) strip('walk', r.line, r.w + 5, 0.4); for (const r of list) strip(r.w > 6 ? 'tar' : 'lane', r.line, r.w, 0.2);
   } }; signSetup(kit); buildStation(scene, kit); buildSigns(scene, kit); const towns = [...buildDistricts(scene, kit), ...buildFill(scene, kit)]; buildFood(scene, kit);
 
   // ---------- Для игры: стены, камера, мини-карта ----------
