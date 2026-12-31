@@ -41,6 +41,28 @@ const edgeDistance = (p, x, z, open) => {
   return best;
 };
 
+// Новый вид (?old=1 — как было) и зима: с декабря по февраль снег на земле, крышах и деревьях
+export const CINE = !new URLSearchParams(location.search).has('old');
+export const WINTER = CINE && [11, 0, 1].includes(new Date().getMonth());
+function frost(m, snow, grit = 0) {
+  if (!CINE || (!WINTER && !grit)) return;
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey(), own = { uSnow: { value: WINTER ? snow : 0 }, uGrit: { value: grit } };
+  m.onBeforeCompile = (s, r) => {
+    prev.call(m, s, r); Object.assign(s.uniforms, own);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vFW;').replace('#include <project_vertex>', '#include <project_vertex>\n vFW = (modelMatrix * vec4(transformed, 1.)).xz;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uSnow, uGrit; varying vec2 vFW;
+      float fh(vec2 p){ return fract(sin(dot(p, vec2(12.9, 78.2))) * 4375.5); }
+      float fn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(fh(i), fh(i+vec2(1,0)), f.x), mix(fh(i+vec2(0,1)), fh(i+vec2(1,1)), f.x), f.y); }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      #ifdef USE_MAP
+        if (uGrit > 0.) diffuseColor.rgb *= mix(1., clamp(texture2D(map, vMapUv * 4.3).g * 6.4, .5, 1.7), .7 * uGrit);
+      #endif
+      { float a = fn(vFW * .35) * .65 + fn(vFW * 2.1) * .35; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.70, .75, .84), clamp(uSnow * (.55 + .9 * a), 0., .96)); }`);
+  };
+  m.customProgramCacheKey = () => 'frost' + key;
+}
+
 // ---------- Текстуры: рисуются при запуске ----------
 function layer(w, h, back, draw) {
   const el = document.createElement('canvas'); el.width = w; el.height = h;
@@ -208,6 +230,7 @@ function materials() {
   M.slate = skin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.9 }), 'd_roof', 2.5, 1.6);
   M.concrete = skin(new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.92 }), 'd_concrete', 1.33, 1.33);
   M.block = M.stucco.clone();
+  for (const [m, snow, grit] of [[M.grass, 0.95], [M.walk, 0.6], [M.path, 0.6], [M.paver, 0.3], [M.yard, 0.4, 1], [M.tar, 0.07, 1], [M.lane, 0.14, 1], [M.roof, 0.9], [M.slate, 0.85], [M.hedge, 0.6]]) frost(m, snow, grit);
   skin(M.stucco, 'd_plaster', 6, 6.8); skin(M.block, 'd_stone', 5, 6); skin(M.panel, 'd_concrete', 4, 3.8); skin(M.house, 'd_plaster', 4.8, 6); skin(M.hall, 'd_blocks', 5.5, 5.5); skin(M.ribbon, 'd_plaster', 7, 7);
   return M;
 }
@@ -886,6 +909,7 @@ export function buildSquare(scene) {
     return new T.MeshStandardMaterial({ map: t, alphaTest: 0.38, side: T.DoubleSide, roughness: 0.85, envMapIntensity: 0.6, forceSinglePass: true });
   };
   const leafMat = foliage(false), firMat = foliage(true), barkMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+  frost(leafMat, 0.55); frost(firMat, 0.4);
   // Крона: плоские ветки, а нормали смотрят от середины кроны — свет ложится мягко, как на шар
   function crown(n, place) {
     const pos = [], nor = [], uv = [], col = [], q = new T.Quaternion(), v = new T.Vector3(), o = new T.Object3D();

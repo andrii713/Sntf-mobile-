@@ -6,7 +6,8 @@ import { buildParked } from './parked.js?v=134';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
 import FENCE from './fence-data.js?v=127';
-import { buildSquare } from './square.js?v=135';
+import { buildSquare, CINE, WINTER } from './square.js?v=136';
+import { makeFx } from './fx.js?v=136';
 import { makePeople } from './people.js?v=127';
 import { makeAnimals } from './animals.js?v=127';
 import { buildXmas } from './xmas.js?v=23';
@@ -70,8 +71,9 @@ const models = []; { const P = THREE.GLTFLoader.prototype, load = P.load; P.load
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
+if (CINE) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; }
 
-const SKY = 0xbaccd9; // цвет неба у горизонта
+const SKY = CINE ? 0xd8c8b8 : 0xbaccd9; // цвет неба у горизонта
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(SKY, 25, 110);
 const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
@@ -88,10 +90,10 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
       float fb(vec2 p){ float a = .5, s = 0.; for (int i = 0; i < 6; i++) { s += a*n(p); p = p*2.03 + 7.; a *= .5; } return s; }
       void main(){
         vec3 d = normalize(v); float y = max(d.y, 0.);
-        vec3 c = mix(vec3(.73,.80,.85), vec3(.30,.47,.67), pow(y, .55));
+        vec3 c = ${CINE ? 'mix(vec3(.93,.80,.69), vec3(.27,.43,.69), pow(y, .42))' : 'mix(vec3(.73,.80,.85), vec3(.30,.47,.67), pow(y, .55))'};
         vec2 q = d.xz / (y + .12) * 1.5;
         float k = smoothstep(.46, .78, fb(q + fb(q*1.3)*.7));
-        c = mix(c, mix(vec3(.70,.73,.77), vec3(.97,.96,.93), fb(q*2.+3.)*1.3), k * smoothstep(0., .14, d.y) * .9);
+        c = mix(c, mix(vec3(.70,.73,.77), ${CINE ? 'vec3(1.,.88,.74)' : 'vec3(.97,.96,.93)'}, fb(q*2.+3.)*1.3), k * smoothstep(0., .14, d.y) * .9);
         c = mix(c, vec3(.46,.46,.47), ground * smoothstep(.02, -.06, d.y));
         gl_FragColor = vec4(pow(c, vec3(2.2)), 1.);
       }`
@@ -113,8 +115,8 @@ const camera = new THREE.PerspectiveCamera(50, 1, 0.06, 420);
 }
 
 // Свет
-const ambient = new THREE.HemisphereLight(0xdfeaf5, 0x6b6660, 0.75); scene.add(ambient);
-const sun = new THREE.DirectionalLight(0xfff0dc, 3);
+const ambient = new THREE.HemisphereLight(CINE ? 0xc9d8f7 : 0xdfeaf5, CINE ? 0x776556 : 0x6b6660, 0.75); scene.add(ambient);
+const sun = new THREE.DirectionalLight(CINE ? 0xffd29a : 0xfff0dc, CINE ? 3.7 : 3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024); // тени попроще: телефон меньше греется
 Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 24, bottom: -24, near: 1, far: 95 });
@@ -804,13 +806,14 @@ function drive(dt) {
   }
   finishFrame();
 }
+const fx = CINE ? makeFx({ scene, camera, car, winter: WINTER }) : null;
 function finishFrame() {
   if (shake > 0.01) {
     camera.position.x += (Math.random() - 0.5) * 0.035 * shake;
     camera.position.y += (Math.random() - 0.5) * 0.035 * shake;
   }
   const sx = Math.round(hero.position.x / 4) * 4, sz = Math.round(hero.position.z / 4) * 4;
-  sun.position.set(sx + 22, 42, sz + 19); sun.target.position.set(sx, 0, sz);
+  sun.position.set(sx + (CINE ? 30 : 22), CINE ? 30 : 42, sz + 19); sun.target.position.set(sx, 0, sz);
 }
 function update(dt) {
   let side = (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x;
@@ -1167,7 +1170,7 @@ function footsteps() {
 }
 
 // День и ночь по общим для всех часам: 2 секунды — минута в игре, сутки 48 минут. Темнеет с 17 до 18, светает с 6 до 7. В настройках можно оставить что-то одно
-const clockEl = document.querySelector('#clock'), FOG_DAY = new THREE.Color(SKY), FOG_NIGHT = new THREE.Color(0x0b0e18), SUN = new THREE.Color(0xfff0dc), MOON = new THREE.Color(0x8ea8e0); let night = -1, clockText = '', timeMode = 'auto';
+const clockEl = document.querySelector('#clock'), FOG_DAY = new THREE.Color(SKY), FOG_NIGHT = new THREE.Color(0x0b0e18), SUN = new THREE.Color(CINE ? 0xffd29a : 0xfff0dc), MOON = new THREE.Color(0x8ea8e0); let night = -1, clockText = '', timeMode = 'auto';
 try { timeMode = localStorage.getItem('sntf-time') || 'auto'; } catch { /* память закрыта */ }
 const timeButtons = [...document.querySelectorAll('[data-time]')], showTime = () => timeButtons.forEach((b) => b.setAttribute('aria-pressed', b.dataset.time === timeMode));
 for (const b of timeButtons) b.addEventListener('click', () => { timeMode = b.dataset.time; showTime(); try { localStorage.setItem('sntf-time', timeMode); } catch { /* память закрыта */ } }); showTime();
@@ -1175,7 +1178,7 @@ function daylight(dt) {
   const m = Math.floor(Date.now() / 2000) % 1440, h = (Date.now() / 120000) % 24, auto = h >= 18 || h < 6 ? 1 : h < 7 ? 7 - h : h < 17 ? 0 : h - 17;
   const text = timeMode === 'auto' ? `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` : ''; if (text !== clockText) { clockText = text; clockEl.textContent = text; }
   const goal = timeMode === 'day' ? 0 : timeMode === 'night' ? 1 : auto; const v = night < 0 ? goal : night + Math.max(-dt * 0.5, Math.min(dt * 0.5, goal - night)); if (v === night) return; night = v;
-  const k = v * v * (3 - 2 * v), mix = THREE.MathUtils.lerp; scene.backgroundIntensity = mix(1, 0.035, k); scene.environmentIntensity = mix(0.75, 0.06, k); ambient.intensity = mix(0.75, 0.24, k); sun.intensity = mix(3, 0.22, k); sun.color.copy(SUN).lerp(MOON, k); scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, k);
+  const k = v * v * (3 - 2 * v), mix = THREE.MathUtils.lerp; scene.backgroundIntensity = mix(1, 0.035, k); scene.environmentIntensity = mix(0.75, 0.06, k); ambient.intensity = mix(0.75, 0.24, k); sun.intensity = mix(CINE ? 3.7 : 3, 0.22, k); sun.color.copy(SUN).lerp(MOON, k); scene.fog.color.copy(FOG_DAY).lerp(FOG_NIGHT, k);
   const lit = plaza.materials.shopname; if (lit) { lit.emissive.set(0xffffff); lit.emissiveMap = lit.map; lit.emissiveIntensity = 0.75 * k; } xmas.night(k);
 }
 
@@ -1287,7 +1290,7 @@ renderer.setAnimationLoop((now) => {
   courier.update(dt, Boolean(pick) || gameEl.classList.contains('menu-open'), driving || taxi.on || school.on || heroDown.active);
   gas.update(Boolean(pick) || school.on);
   quests.look(camera);
-  quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); xmas.update(dt, eye.x, eye.z, canvas.height);
+  quests.update(dt, driving || Boolean(pick), driving || Boolean(pick) || zoom === 0); daylight(dt); fx?.(dt, driving); xmas.update(dt, eye.x, eye.z, canvas.height);
   { const far = scene.fog.far + 20; if (camera.far !== far) { camera.far = far; camera.updateProjectionMatrix(); } } // всё, что дальше тумана, не рисуется
   for (const t of plaza.towns) t.m.visible = Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < t.r + (fly.on ? 310 : t.near ?? 125); // далёкие куски районов не рисуются, украшения дворов пропадают раньше
   plaza.trees(camera, eye.x, eye.z);
