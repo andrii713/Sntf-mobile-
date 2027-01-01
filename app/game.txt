@@ -18,6 +18,10 @@ var loaded := {}
 var queue: Array = []
 var busy := false
 var ready_to_play := false
+var starting := 0.0
+var turning := 0.0
+var snap := false
+var was_still := true
 var action := ""
 var sprint := false
 var armed := false
@@ -208,6 +212,9 @@ func stream():
 
 func _ready():
 	data = JSON.parse_string(FileAccess.get_file_as_string(files["data.json"]))
+	# движения, которые лежат только внутри приложения
+	if FileAccess.file_exists("res://mixamo.json"):
+		data.anims.merge(JSON.parse_string(FileAccess.get_file_as_string("res://mixamo.json")), true)
 	start = Vector3(data.start[0], 0.1, data.start[2])
 	hero = CharacterBody3D.new()
 	var cs := CollisionShape3D.new()
@@ -543,7 +550,8 @@ func sample(name: String, time: float, n_bone: String):
 
 func pose(delta):
 	var a = data.anims[clip]
-	var k := 1.0 - exp(-18.0 * delta)
+	var k := 1.0 if snap else 1.0 - exp(-18.0 * delta)
+	snap = false
 	# с пистолетом на ходу ноги шагают, а руки держат оружие
 	var upper := ""
 	if armed and action == "" and clip != "GunIdle" and clip != "GunAim":
@@ -576,11 +584,28 @@ func _physics_process(delta):
 	var floor := hero.is_on_floor()
 	if seated:
 		amount = 0.0
+	# разворот на 180 градусов
+	if turning <= 0 and data.anims.has("Turn") and floor and not seated and not armed and not crouching and action == "" and not was_still and amount > 0.5 and abs(angle_difference(body.rotation.y, atan2(step.x, step.z))) > 2.6:
+		turning = float(data.anims["Turn"].dur) * 0.97
+		clip = "Turn"
+		t = 0.0
+	if turning > 0:
+		turning -= delta
+		amount = 0.0
+		if turning <= 0:
+			body.rotation.y += PI
+			snap = true
+			was_still = false
+			clip = "Walk"
+			t = 0.0
 	if amount > 0.12 and action != "Roll" and action != "Fall":
 		speed = 1.0 if crouching else (6.2 if sprint else (4.6 if amount > 0.85 else 1.7))
 		var dir := step.normalized()
-		hero.velocity.x = dir.x * speed
-		hero.velocity.z = dir.z * speed
+		if was_still and speed < 3 and not crouching and not armed and data.anims.has("StartWalk"):
+			starting = 0.9
+		var ramp := 1.0 if starting <= 0 else clampf((0.9 - starting) / 0.6, 0.25, 1.0)
+		hero.velocity.x = dir.x * speed * ramp
+		hero.velocity.z = dir.z * speed * ramp
 		var face := yaw if aim_time > 0 else atan2(dir.x, dir.z)
 		body.rotation.y = lerp_angle(body.rotation.y, face, 1.0 - exp(-12.0 * delta))
 		action = ""
@@ -604,6 +629,9 @@ func _physics_process(delta):
 			start_action("Land")
 		was_air = not floor
 	jump_wanted = false
+	if turning <= 0:
+		was_still = speed == 0
+	starting = starting - delta if speed > 0 else 0.0
 	if hero.position.y < -3:
 		hero.position = start
 	aim_time -= delta
@@ -636,9 +664,11 @@ func _physics_process(delta):
 	elif speed > 3:
 		next = "Run"
 	elif speed > 0:
-		next = "CrouchWalk" if crouching else "Walk"
+		next = "CrouchWalk" if crouching else ("StartWalk" if starting > 0 else "Walk")
 	elif crouching:
 		next = "CrouchIdle"
+	if turning > 0:
+		next = "Turn"
 	if next != clip:
 		clip = next
 		t = 0.0 if action == "" else t
