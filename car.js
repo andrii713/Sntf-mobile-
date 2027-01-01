@@ -2,7 +2,7 @@
 // Подход к рулю, разгону и звуку взят из threejs_car_demo (MIT, © 2022 Chrysovalantis Constantinou), см. CREDITS.md
 import * as T from './lib/three.js';
 import { isPaint, paintMat, copyPaint } from './paint.js?v=132';
-import { SevUnit, sevControls } from './lib/sevdrive.js?v=1';
+import { SevUnit, sevControls } from './lib/sevdrive.js?v=2';
 import { WINTER } from './square.js?v=137';
 
 const CAR = {
@@ -41,7 +41,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     await m.initPhysics(); const R = m.RAPIER; world = m.createWorld();
     const ground = world.createCollider(R.ColliderDesc.cuboid(3500, 0.5, 3500).setTranslation(0, -0.5, 0));
     if (NEWDRIVE) { // свой расчёт езды, Rapier только держит машину у стен
-      world.step(); unit = new SevUnit(R, world, { x, z, yaw: heading + Math.PI, y: CAR.height, halfW: CAR.box[0], halfL: CAR.box[2], offset: CAR.boxAt[2], surface: WINTER ? 0.62 : 0.83 });
+      world.step(); unit = new SevUnit(R, world, { x, z, yaw: heading + Math.PI, y: CAR.height, halfW: CAR.box[0], halfL: CAR.box[2], offset: CAR.boxAt[2], surface: WINTER ? 0.62 : 0.83, rest: CAR.height - CAR.wheel });
       engine = m; lift = 0; tune(); box = { controls: sevControls, step() {} }; read(); at0.copy(at); turn0.copy(turn); D = R; return;
     }
     const w = CAR.box[0], l = CAR.box[2], c = CAR.boxAt, high = c[1] + CAR.height - 0.56, hull = []; // углы кузова срезаны, чтобы не цеплялся за стены
