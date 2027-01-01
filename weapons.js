@@ -45,6 +45,8 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     const fwd = f2.position.clone().normalize(), side = f1.position.clone().sub(f4.position);
     side.addScaledVector(fwd, -side.dot(fwd)).normalize();
     mount = new T.Group(); mount.position.copy(f2.position).multiplyScalar(0.75); hand.add(mount);
+    // у некоторых персонажей (SNTF) скелет в сантиметрах: возвращаем оружию размер в метрах
+    mount.scale.setScalar(1 / hand.getWorldScale(new T.Vector3()).x);
     models.bat.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), side);
     models.pistol.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(side, fwd), side, fwd));
     mount.add(models.bat, models.pistol);
