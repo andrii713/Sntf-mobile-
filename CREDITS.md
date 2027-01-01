@@ -61,3 +61,6 @@ Foodpanda Bag, aliashasim (CGTrader, Royalty Free License), перекрашен
 
 ## Поза водителя скутера
 Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.com/packs/universalanimationlibrary.html
+
+## Пробное вождение (?drive=2)
+Физика машины перенесена из игры «Северный округ», t1mpl (Sedoy Games, https://sedoy228sd.github.io/severny-okrug/), с разрешения автора. Файл lib/sevdrive.js.

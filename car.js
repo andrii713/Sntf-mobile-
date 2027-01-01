@@ -2,6 +2,8 @@
 // Подход к рулю, разгону и звуку взят из threejs_car_demo (MIT, © 2022 Chrysovalantis Constantinou), см. CREDITS.md
 import * as T from './lib/three.js';
 import { isPaint, paintMat, copyPaint } from './paint.js?v=132';
+import { SevUnit, sevControls } from './lib/sevdrive.js?v=1';
+import { WINTER } from './square.js?v=137';
 
 const CAR = {
   model: 'models/cars/vaz2107.glb?v=2', mass: 1050, base: 2.41, track: 0.715, wheel: 0.311, height: 0.5, // база, полуколея, радиус колеса, высота корпуса
@@ -25,7 +27,7 @@ const CARS = [
 ];
 // ?drift=1: пробная езда в духе CarX: держит дорогу, с ручника идёт в дрифт с дымом, руль помогает ловить занос
 const DRIFT = new URLSearchParams(location.search).has('drift');
-// ?drive=2: пробное вождение с весом: крен, клевок, цепкие шины, мягкий занос с ручника
+// ?drive=2: пробное вождение из «Северного округа» (автор t1mpl, Sedoy Games), см. lib/sevdrive.js и CREDITS.md
 export const NEWDRIVE = new URLSearchParams(location.search).get('drive') === '2';
 const MID = -0.25; // середина кузова у всех машин в одном месте, чтобы совпадали столкновения
 const UP = new T.Vector3(0, 1, 0), STEP = 1 / 120, REST = 0.372;
@@ -38,6 +40,10 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   import('./lib/drive.js').then(async (m) => {
     await m.initPhysics(); const R = m.RAPIER; world = m.createWorld();
     const ground = world.createCollider(R.ColliderDesc.cuboid(3500, 0.5, 3500).setTranslation(0, -0.5, 0));
+    if (NEWDRIVE) { // свой расчёт езды, Rapier только держит машину у стен
+      world.step(); unit = new SevUnit(R, world, { x, z, yaw: heading + Math.PI, y: CAR.height, halfW: CAR.box[0], halfL: CAR.box[2], offset: CAR.boxAt[2], surface: WINTER ? 0.62 : 0.83 });
+      engine = m; lift = 0; tune(); box = { controls: sevControls, step() {} }; read(); at0.copy(at); turn0.copy(turn); D = R; return;
+    }
     const w = CAR.box[0], l = CAR.box[2], c = CAR.boxAt, high = c[1] + CAR.height - 0.56, hull = []; // углы кузова срезаны, чтобы не цеплялся за стены
     for (const y of [high - CAR.box[1], high + CAR.box[1]]) for (const [a, b] of [[w, l - 0.35], [w - 0.28, l]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) hull.push(sx * (a - 0.03), y, sz * (b - 0.03) - c[2]);
     const geometry = m.createVehicleGeometry({ wheelbase: CAR.base, originHeight: 0.56, radius: CAR.wheel, restLength: REST, frontArea: 1.95, chassisColliders: [{ type: 'roundedConvexHull', radiusM: 0.03, pointsM: hull }], wheels: WHEELS.map(([s, f]) => ({ x: -s * CAR.track, z: -f * CAR.base / 2, front: f > 0, width: 0.17 })) });
@@ -73,10 +79,6 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
   const tuned = () => {
     const t = { ...TUNE, ...CARS[level].tune }, m = mods[level];
     if (DRIFT && !cab) Object.assign(t, { tractionControl: false, grip: t.grip + 0.14, rearSlideGripPct: 86, rearPeakSlipDeg: 9, rearDiffLockPct: 45, steeringSpeedReduction: 0.8, highSpeedSteering: 1, peakTorqueNm: Math.round(t.peakTorqueNm * 1.15), peakPowerPs: Math.round(t.peakPowerPs * 1.15) });
-    if (NEWDRIVE && !cab) Object.assign(t, {
-      frontSpring: t.frontSpring * 0.8, rearSpring: t.rearSpring * 0.8, frontAntiRoll: t.frontAntiRoll * 0.65, rearAntiRoll: t.rearAntiRoll * 0.65, rollAssist: 0.6,
-      compression: Math.round(t.compression * 1.1), rebound: Math.round(t.rebound * 1.1), grip: t.grip + 0.1, rearSlideGripPct: 88, rearPeakSlipDeg: 8, steeringSpeedReduction: 1.7, highSpeedSteering: 0.7
-    });
     if (!m || cab) return t;
     t.speedLimitKph += 10 * m.e; t.peakTorqueNm = Math.round(t.peakTorqueNm * (1 + 0.14 * m.e)); t.peakPowerPs = Math.round(t.peakPowerPs * (1 + 0.14 * m.e));
     t.brake += 0.15 * m.b; t.grip += 0.07 * m.t;
@@ -84,7 +86,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     if (m.d) { t.rearSlideGripPct -= 20; t.rearPeakSlipDeg += 3; t.tractionControl = false; }
     return t;
   };
-  const tune = () => { if (!engine || !unit) return; try { unit.setTuning(engine.validateVehicleTuning(tuned())); } catch (e) { console.warn(e); } };
+  const tune = () => { if (!engine || !unit) return; if (NEWDRIVE) { unit.setup(level, cab ? null : mods[level], CARS[level].speed); return; } try { unit.setTuning(engine.validateVehicleTuning(tuned())); } catch (e) { console.warn(e); } };
   const dims = () => others[shown]?.dim ?? { x: CAR.track, front: CAR.base / 2, rear: -CAR.base / 2, r: CAR.wheel };
   const pose = () => {
     const k = late / STEP; root.position.lerpVectors(at0, at, k); root.quaternion.slerpQuaternions(turn0, turn, k);
@@ -249,7 +251,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     awake = car.driven || Math.hypot(unit.speed, unit.sideSpeed) > 0.08 ? 1 : awake - dt;
     const strong = car.health < 0.3 ? 0.6 : 1; // побитая машина едет хуже
     const press = car.driven ? { gas: input.gas > 0 && !(input.brake > 0), brake: input.brake > 0, turn: input.turn ?? input.steer, handbrake: hand } : { handbrake: true };
-    if ((DRIFT || NEWDRIVE) && car.driven) { // помощь рулём: колёса сами смотрят туда, куда несёт машину
+    if (DRIFT && !NEWDRIVE && car.driven) { // помощь рулём: колёса сами смотрят туда, куда несёт машину
       const v = unit.velocity, h = car.heading, forward = v.x * Math.sin(h) + v.z * Math.cos(h), left = v.x * Math.cos(h) - v.z * Math.sin(h);
       if (forward > 4 && Math.abs(left) > 1.2) press.turn = T.MathUtils.clamp(press.turn + T.MathUtils.clamp((left - Math.sign(left) * 1.2) / forward * 1.4, -0.65, 0.65), -1, 1);
     }
