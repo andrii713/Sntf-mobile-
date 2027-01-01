@@ -18,6 +18,12 @@ var loaded := {}
 var queue: Array = []
 var busy := false
 var ready_to_play := false
+var combo := 0
+var combo_t := 0.0
+var queued := false
+var heavy := false
+var hold_id := -1
+var hold_t := 0.0
 var starting := 0.0
 var turning := 0.0
 var snap := false
@@ -394,6 +400,15 @@ func shoot():
 	sfx.play()
 	get_tree().create_timer(0.07).timeout.connect(func(): flash.visible = false)
 
+# удары идут по очереди: 1, 2, 3
+func next_hit():
+	if combo_t <= 0:
+		combo = 0
+	combo = combo % 3 + 1
+	combo_t = 0.9
+	queued = false
+	start_action("Hit%d" % combo)
+
 func press(id: String):
 	if id == "menu":
 		menu_open = not menu_open
@@ -420,6 +435,11 @@ func press(id: String):
 		crouching = false
 		if armed:
 			shoot()
+		elif data.anims.has("Hit1"):
+			if action.begins_with("Hit") and action != "HitChest":
+				queued = true
+			else:
+				next_hit()
 		elif action != "Jab" and action != "Cross":
 			left_hand = not left_hand
 			start_action("Jab" if left_hand else "Cross")
@@ -514,6 +534,9 @@ func _input(e):
 				if buttons[key].visible and Rect2(buttons[key].position, buttons[key].size).grow(6).has_point(at):
 					id = key
 			if id != "":
+				if id == "hit":
+					hold_id = e.index
+					hold_t = 0.0
 				press(id)
 			elif at.x < size.x * 0.4 and stick_id < 0:
 				stick_id = e.index
@@ -524,6 +547,8 @@ func _input(e):
 				stick_id = -1
 				move = Vector2.ZERO
 				knob.position = Vector2(35, 35)
+			if e.index == hold_id:
+				hold_id = -1
 			if e.index == look_id:
 				look_id = -1
 	elif e is InputEventScreenDrag:
@@ -636,6 +661,28 @@ func _physics_process(delta):
 		hero.position = start
 	aim_time -= delta
 	t += delta
+	# если удар держать, идёт сразу третий
+	if hold_id >= 0 and not armed and data.anims.has("Hit3"):
+		hold_t += delta
+		if hold_t > 0.35:
+			hold_id = -1
+			heavy = true
+	var punching := action.begins_with("Hit") and action != "HitChest"
+	if punching:
+		combo_t = 0.9
+		if (queued or heavy) and t >= float(data.anims[action].dur) * 0.85:
+			if heavy:
+				combo = 2
+				heavy = false
+			next_hit()
+	else:
+		combo_t -= delta
+		queued = false
+		if heavy:
+			heavy = false
+			combo = 2
+			combo_t = 0.9
+			next_hit()
 	# одноразовые движения заканчиваются сами
 	if action != "" and action not in LOOPS and t >= float(data.anims[action].dur):
 		if action == "SitIn":
