@@ -11,6 +11,7 @@ const ICONS = {
 const LIST = [['fist', 'Кулаки'], ['pistol', 'Пистолет']]; // биту пока убрали из колеса
 const ANGLE = { fist: 180, pistol: 0 };
 const CLIP_SIZE = 12;
+const BIG = 1.35; // пистолет крупнее настоящего, чтобы читался на телефоне
 
 export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, shot }) {
   let now = 'fist', w = 0, mode = 'idle', time = 0, cool = 0, hold = 0, landed = true, ammo = CLIP_SIZE, spare = 48, reload = 0;
@@ -27,9 +28,9 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     c.hit = at / (c.frames - 1) * c.duration; clips = d;
   }).catch((e) => console.error(e));
   new T.GLTFLoader().load('models/weapons/pistol.glb?v=1', (g) => {
-    g.scene.rotation.y = -Math.PI / 2; g.scene.position.set(0, -0.008, 0); // ствол вперёд, рукоять в ладонь
+    g.scene.rotation.y = -Math.PI / 2; g.scene.scale.setScalar(BIG); g.scene.position.set(0, 0.012 * BIG, 0.016 * BIG); // ствол вперёд, середина рукояти в ноле
     flash = new T.Mesh(new T.SphereGeometry(0.03, 8, 6), new T.MeshBasicMaterial({ color: 0xffd27a }));
-    flash.position.set(0, 0.037, 0.2); flash.scale.z = 2.2; flash.visible = false; models.pistol.add(g.scene, flash);
+    flash.position.set(0, 0.075 * BIG, 0.195 * BIG); flash.scale.z = 2.2; flash.visible = false; models.pistol.add(g.scene, flash);
   }, undefined, (e) => console.error(e));
 
   // Крепление в ладони: считается по костям пальцев, поэтому подходит любому персонажу
@@ -38,15 +39,78 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     mount?.removeFromParent(); hand = bones.R_Hand; mount = null;
     const f1 = bones.R_Finger1, f2 = bones.R_Finger2, f4 = bones.R_Finger4;
     if (!hand || !f1 || !f2 || !f4) { hand = null; return; }
-    const fwd = f2.position.clone().normalize(), side = f1.position.clone().sub(f4.position);
-    side.addScaledVector(fwd, -side.dot(fwd)).normalize();
-    mount = new T.Group(); mount.position.copy(f2.position).multiplyScalar(0.75); hand.add(mount);
-    // у некоторых персонажей (SNTF) скелет в сантиметрах: возвращаем оружию размер в метрах
-    mount.scale.setScalar(1 / hand.getWorldScale(new T.Vector3()).x);
+    const ws = hand.getWorldScale(new T.Vector3()).x; // у некоторых персонажей (SNTF) скелет в сантиметрах
+    const { fwd, side, palm } = frame('R');
+    mount = new T.Group(); hand.add(mount); mount.scale.setScalar(1 / ws);
+    mount.position.copy(fwd).multiplyScalar(f2.position.length() * 0.62).addScaledVector(palm, 0.03 / ws).addScaledVector(side, -0.012 / ws);
     models.bat.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), side);
     models.pistol.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(side, fwd), side, fwd));
-    models.pistol.position.copy(side).multiplyScalar(-0.035);
+    models.pistol.position.set(0, 0, 0);
     mount.add(models.bat, models.pistol);
+  }
+
+  // Оси кисти в её собственных координатах: вперёд по ладони, к большому пальцу, внутрь ладони
+  function frame(s) {
+    const at = (n) => bones[`${s}_Finger${n}`].position;
+    const fwd = at(2).clone().normalize(), side = at(1).clone().sub(at(4));
+    side.addScaledVector(fwd, -side.dot(fwd)).normalize();
+    const palm = new T.Vector3().crossVectors(fwd, side);
+    if (palm.dot(at(0)) < 0) palm.negate();
+    return { fwd, side, palm };
+  }
+
+  const v1 = new T.Vector3(), v2 = new T.Vector3(), pq = new T.Quaternion(), turnQ = new T.Quaternion();
+  const keep = (b) => saved.push([b, b.quaternion.clone()]);
+  function turn(bone, from, to, k) { // повернуть кость так, чтобы направление from стало to (в мировых осях)
+    turnQ.setFromUnitVectors(from.normalize(), to.normalize());
+    if (k < 1) turnQ.slerp(new T.Quaternion(), 1 - k);
+    bone.parent.getWorldQuaternion(pq);
+    bone.quaternion.premultiply(pq).premultiply(turnQ).premultiply(pq.invert()); bone.updateMatrixWorld(true);
+  }
+  const point = (bone, child, dir, k) => { keep(bone); bone.getWorldPosition(v1); child.getWorldPosition(v2); turn(bone, v2.sub(v1), dir.clone(), k); };
+  function orient(s, fwdTo, palmTo, k) { // развернуть кисть: куда смотрит ладонь и куда пальцы
+    const h = bones[`${s}_Hand`], f = frame(s); keep(h);
+    const from = new T.Matrix4().makeBasis(f.fwd, f.palm, new T.Vector3().crossVectors(f.fwd, f.palm));
+    const to1 = fwdTo.clone().normalize(), to2 = palmTo.clone().addScaledVector(to1, -palmTo.dot(to1)).normalize();
+    const to = new T.Matrix4().makeBasis(to1, to2, new T.Vector3().crossVectors(to1, to2));
+    const want = new T.Quaternion().setFromRotationMatrix(to.multiply(from.invert()));
+    h.parent.getWorldQuaternion(pq); h.quaternion.slerp(pq.invert().multiply(want), k); h.updateMatrixWorld(true);
+  }
+  function curl(s, n, angles, lean, k) { // палец: углы трёх фаланг от ладони, lean — увод к большому пальцу
+    const h = bones[`${s}_Hand`], f = frame(s), hq = h.getWorldQuaternion(new T.Quaternion());
+    const chain = [bones[`${s}_Finger${n}`], bones[`${s}_Finger${n}1`], bones[`${s}_Finger${n}2`]];
+    if (!chain.every(Boolean)) return;
+    const dir = (deg) => { const a = deg * Math.PI / 180; return f.fwd.clone().multiplyScalar(Math.cos(a)).addScaledVector(f.palm, Math.sin(a)).addScaledVector(f.side, lean).applyQuaternion(hq); };
+    point(chain[0], chain[1], dir(angles[0]), k); point(chain[1], chain[2], dir(angles[1]), k);
+    const tip = chain[2]; keep(tip); // у последней фаланги нет следующей кости: гнём вдоль её собственной оси
+    tip.getWorldQuaternion(pq); turn(tip, new T.Vector3(1, 0, 0).applyQuaternion(pq), dir(angles[2]), k);
+  }
+  function reach(top, mid, end, target, pole, k) { // две кости руки тянутся кистью в точку
+    const a = top.getWorldPosition(new T.Vector3()), m = mid.getWorldPosition(new T.Vector3()), e = end.getWorldPosition(new T.Vector3());
+    const l1 = a.distanceTo(m), l2 = m.distanceTo(e), way = target.clone().sub(a), d = Math.min(l1 + l2 - 0.004, Math.max(Math.abs(l1 - l2) + 0.01, way.length()));
+    way.normalize();
+    const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), out = pole.clone().addScaledVector(way, -pole.dot(way)).normalize();
+    const joint = a.clone().addScaledVector(way, x).addScaledVector(out, Math.sqrt(Math.max(0, l1 * l1 - x * x)));
+    point(top, mid, joint.clone().sub(a), k); point(mid, end, a.addScaledVector(way, d).sub(joint), k);
+  }
+
+  // Хват: правая держит рукоять с пальцем на спуске, левая поддерживает снизу
+  function grip(aiming, k) {
+    hero.updateMatrixWorld(true);
+    const dir = (x, y, z) => new T.Vector3(x, y, z).applyQuaternion(hero.quaternion); // x — влево от героя
+    const ahead = aiming ? dir(0, 0, 1) : dir(0.12, -0.5, 0.86).normalize();
+    orient('R', ahead, dir(1, 0, 0), k);
+    curl('R', 1, [8, 40, 95], -0.08, k);
+    for (const n of [2, 3, 4]) curl('R', n, [70, 150, 200], 0, k);
+    curl('R', 0, [35, 15, 5], 0.35, k);
+    const need = ['L_UpperArm', 'L_Forearm', 'L_Hand', 'L_Finger0', 'L_Finger1', 'L_Finger2', 'L_Finger4'];
+    if (!need.every((n) => bones[n])) return;
+    const hold = mount.getWorldPosition(new T.Vector3());
+    const wrist = hold.clone().addScaledVector(ahead, -0.045).add(dir(0.04, -0.028, 0));
+    reach(bones.L_UpperArm, bones.L_Forearm, bones.L_Hand, wrist, dir(0.7, -1, -0.1), k);
+    orient('L', ahead.clone().add(dir(-0.75, 0, 0)), dir(-0.6, 0.55, -0.4), k);
+    for (const n of [1, 2, 3, 4]) curl('L', n, [45, 100, 140], 0, k);
+    curl('L', 0, [15, 5, 0], 0.3, k);
   }
 
   function bang() {
@@ -102,6 +166,7 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
       (cur[n] ??= bone.quaternion.clone()).slerp(q, k);
       saved.push([bone, bone.quaternion.clone()]); bone.quaternion.slerp(cur[n], w);
     }
+    if (now === 'pistol' && mount) grip(name !== 'GunIdle', w);
   }
 
   // Кнопка и колесо
