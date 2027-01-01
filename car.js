@@ -2,7 +2,7 @@
 // Подход к рулю, разгону и звуку взят из threejs_car_demo (MIT, © 2022 Chrysovalantis Constantinou), см. CREDITS.md
 import * as T from './lib/three.js';
 import { isPaint, paintMat, copyPaint } from './paint.js?v=132';
-import { SevUnit, sevControls } from './lib/sevdrive.js?v=2';
+import { SevUnit, sevControls } from './lib/sevdrive.js?v=3';
 import { WINTER } from './square.js?v=137';
 
 const CAR = {
@@ -270,7 +270,7 @@ export function makeCar(scene, plaza, keepInside, x, z, heading) {
     const v = unit.speed, a = Math.abs(v), side = Math.abs(unit.sideSpeed), force = car.driven && (press.gas || press.brake) ? unit.audioDriveForce : 0;
     car.flip = up.set(0, 1, 0).applyQuaternion(turn).y < 0.55 && a < 3 || unit.y < -1 ? (car.flip ?? 0) + dt : 0;
     if (car.flip > 1) { unit.reset({ x: unit.x, y: 0, z: unit.z, yaw: car.heading + Math.PI }); read(); at0.copy(at); turn0.copy(turn); car.flip = 0; }
-    if (car.crash > 2.6 && hurt <= 0) { car.health = Math.max(0.08, car.health - (car.crash - 2) * 0.022); hurt = 0.3; }
+    if (car.crash > 2.6 && hurt <= 0) { car.health = Math.max(0.08, car.health - (car.crash - 2) * (NEWDRIVE ? 0.011 : 0.022)); hurt = 0.3; }
     if (car.driven) car.fuel = Math.max(CAR.reserve, car.fuel - (0.004 + (force ? 0.03 : 0) + a * 0.0009) * dt);
     if (car.wheel) car.wheel.rotation.z = -unit.steer * 4.2;
     const locked = a > 4 && Math.max(...unit.dynamics.wheels.map((w) => Math.abs(w.slipRatio || 0))) > 0.5;
