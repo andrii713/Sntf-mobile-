@@ -64,3 +64,9 @@ Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.
 
 ## Пробное вождение (?drive=2)
 Физика машины перенесена из игры «Северный округ», t1mpl (Sedoy Games, https://sedoy228sd.github.io/severny-okrug/), с разрешения автора. Файл lib/sevdrive.js.
+
+## Оружие (?weapons=1)
+
+- Pistol: "Ultimate Gun Pack" by Quaternius, CC0 (https://opengameart.org/content/low-poly-guns-pack); converted and recoloured.
+- Bat: "Old Wooden Baseball Bat", CC0 (https://opengameart.org/content/old-wooden-baseball-bat), low-poly version.
+- Weapon motions: Quaternius Universal Animation Library, CC0 (https://opengameart.org/content/universal-animation-library); retargeted to the hero skeleton.

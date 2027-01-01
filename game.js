@@ -25,6 +25,7 @@ import { startAccount } from './account.js?v=138';
 import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=127';
 import { parks } from './fill.js?v=127';
 import { sound } from './sound.js?v=29';
+import { makeWeapons } from './weapons.js?v=1';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
@@ -652,6 +653,7 @@ function pressAction(key) {
   if (key === 'crouch' && jump.phase === 'ground' && !punch.active) setCrouch(!crouch);
   if (key === 'jump' && jump.phase === 'ground') { setCrouch(false); spend(STAMINA.jump); jump.queued = true; punch.active = false; punch.queued = punch.guard = 0; }
   if (key !== 'hit' || !mixer || jump.phase !== 'ground') return;
+  if (weapons?.armed) return weapons.attack();
   if (punch.active && punch.hand === 'S') return;
   if (punch.active) punch.queued = Math.min(combo ? COMBO.length - combo : 1, punch.queued + 1);
   else {
@@ -659,6 +661,30 @@ function pressAction(key) {
     nextPunch();
   }
 }
+// Оружие: пока только по ссылке ?weapons=1
+function aimWeapon(range) { // герой смотрит туда же, куда камера; если боксёр рядом с прицелом, доворачивается к нему
+  setCrouch(false);
+  hero.rotation.y = heading = yaw + Math.PI;
+  const t = toDummy();
+  if (dummy.mixer && dummy.state === 'stand' && t.d < range && Math.abs(t.turn) < 0.6) hero.rotation.y = heading = hero.rotation.y + t.turn;
+}
+function batHit() { punch.hand = 'K2'; landHit('K', false); } // бита сбивает с ног, как удар ногой
+function shootDummy() {
+  const q = toDummy();
+  if (!dummy.mixer || dummy.state !== 'stand' || q.d > 18 || Math.abs(q.turn) > 0.2) return;
+  const l = Math.max(q.d, 0.01);
+  dummy.mode = 'fight'; dummy.far = 0; heroHealth.safe = 0;
+  dummy.hp = Math.max(0, dummy.hp - 18);
+  dummy.spin.x += q.x / l * 1.4; dummy.spin.y += q.z / l * 1.4; dummy.yaw = Math.atan2(-q.x, -q.z);
+  thud(0.6);
+  if (dummy.hp <= 0) { dummy.state = 'down'; dummy.time = 0; boxerAct('none'); dummy.series = []; dummy.ko = true; slowMo = 0.5; earn(50); boxerRestart('Death01', 0); }
+  else { boxerAct('hurt'); dummy.series = []; dummy.shot = 'Hit_Chest'; boxerRestart(dummy.shot, 0); }
+}
+const weapons = new URLSearchParams(location.search).get('weapons') === '1' ? makeWeapons({
+  hero, bones, sound, gameEl: document.querySelector('#game'), aim: aimWeapon, batHit, shot: shootDummy,
+  canUse: () => !driving && !courier.riding && !heroDown.active && !punch.active
+}) : null;
+
 // Apply an additive rotation in character-space, after the base motion is sampled.
 const motionAxis = new THREE.Vector3(), motionParent = new THREE.Quaternion(), motionQuat = new THREE.Quaternion();
 function motionBone(name, axis, angle) {
@@ -951,8 +977,10 @@ function update(dt) {
     setRate('Run', back * (stamina < 0.3 ? 0.82 : 1) * RUN_SPEED / RUN_CLIP_SPEED);
     emote.restore();
     courier.restore();
+    weapons?.restore();
     snow.restore();
     mixer.update(dt);
+    weapons?.pose(dt);
     animateActions(running);
     alive(dt);
     snow.pose();
