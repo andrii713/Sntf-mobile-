@@ -49,6 +49,7 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     mount.scale.setScalar(1 / hand.getWorldScale(new T.Vector3()).x);
     models.bat.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), side);
     models.pistol.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(new T.Vector3().crossVectors(side, fwd), side, fwd));
+    models.pistol.position.copy(side).multiplyScalar(-0.035);
     mount.add(models.bat, models.pistol);
   }
 

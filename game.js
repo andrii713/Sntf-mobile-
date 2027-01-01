@@ -25,7 +25,7 @@ import { startAccount } from './account.js?v=138';
 import { makeTaxi, graph, route as roadRoute } from './taxijob.js?v=127';
 import { parks } from './fill.js?v=127';
 import { sound } from './sound.js?v=29';
-import { makeWeapons } from './weapons.js?v=2';
+import { makeWeapons } from './weapons.js?v=3';
 
 const WALK_SPEED = 1.25;  // метров в секунду
 const RUN_SPEED = 5.2;
