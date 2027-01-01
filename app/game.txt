@@ -400,11 +400,11 @@ func shoot():
 	sfx.play()
 	get_tree().create_timer(0.07).timeout.connect(func(): flash.visible = false)
 
-# удары идут по очереди: 1, 2, 3
+# удары идут по очереди: вся серия из 10
 func next_hit():
 	if combo_t <= 0:
 		combo = 0
-	combo = combo % 3 + 1
+	combo = combo % 10 + 1
 	combo_t = 0.9
 	queued = false
 	start_action("Hit%d" % combo)
@@ -662,7 +662,7 @@ func _physics_process(delta):
 	aim_time -= delta
 	t += delta
 	# если удар держать, идёт сразу третий
-	if hold_id >= 0 and not armed and data.anims.has("Hit3"):
+	if hold_id >= 0 and not armed and data.anims.has("Hit10"):
 		hold_t += delta
 		if hold_t > 0.35:
 			hold_id = -1
@@ -670,9 +670,9 @@ func _physics_process(delta):
 	var punching := action.begins_with("Hit") and action != "HitChest"
 	if punching:
 		combo_t = 0.9
-		if (queued or heavy) and t >= float(data.anims[action].dur) * 0.85:
+		if (queued or heavy) and t >= float(data.anims[action].dur) * 0.93:
 			if heavy:
-				combo = 2
+				combo = 9
 				heavy = false
 			next_hit()
 	else:
@@ -680,7 +680,7 @@ func _physics_process(delta):
 		queued = false
 		if heavy:
 			heavy = false
-			combo = 2
+			combo = 9
 			combo_t = 0.9
 			next_hit()
 	# одноразовые движения заканчиваются сами
