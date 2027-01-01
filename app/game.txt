@@ -1,0 +1,697 @@
+extends Node3D
+
+var data
+var files: Dictionary = {}
+var hero: CharacterBody3D
+var body: Node3D
+var skel: Skeleton3D
+var cam: Camera3D
+var stick: Panel
+var knob: Panel
+var buttons := {}
+var crouching := false
+var view := 0
+var punch := ""
+var left_hand := false
+var textures := {}
+var loaded := {}
+var queue: Array = []
+var busy := false
+var ready_to_play := false
+var action := ""
+var sprint := false
+var armed := false
+var menu_open := false
+var seated := false
+var ammo := 12
+var aim_time := 0.0
+var kick_n := 0
+var was_air := false
+var gun: Node3D
+var flash: OmniLight3D
+var sfx: AudioStreamPlayer
+const MENU := [["roll","Кувырок"],["dodge","Уклон"],["block","Блок"],["gun","Пистолет"],["dance","Танец"],["talk","Говорить"],["take","Взять"],["door","Дверь"],["push","Толкать"],["repair","Чинить"],["hurt","Удар по мне"],["fall","Упасть"]]
+const LOOPS := ["Block","Dance","Talk","Push","Repair","SitIdle","SitTalk"]
+var worked := 0
+var cover: ColorRect
+var cover_text: Label
+var base_url := ""
+const CHUNK := 120.0
+const VER := "?v=4"
+var yaw := 0.0
+var pitch := -0.18
+var move := Vector2.ZERO
+var stick_id := -1
+var look_id := -1
+var t := 0.0
+var clip := "Idle"
+var start := Vector3.ZERO
+var save_t := 0.0
+var jump_wanted := false
+var layer: CanvasLayer
+var tall := false
+var screen := Vector2.ZERO
+
+func glb(path: String) -> Node3D:
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	doc.append_from_buffer(FileAccess.get_file_as_bytes(path), "", st)
+	return doc.generate_scene(st)
+
+func find_skel(n: Node) -> Skeleton3D:
+	if n is Skeleton3D:
+		return n
+	for c in n.get_children():
+		var s := find_skel(c)
+		if s:
+			return s
+	return null
+
+func meshes(n: Node, out: Array):
+	if n is MeshInstance3D or n is ImporterMeshInstance3D:
+		out.append(n)
+	for c in n.get_children():
+		meshes(c, out)
+
+# Город приходит кусками: скачиваем и строим только то, что рядом с игроком
+func fetch(name: String) -> PackedByteArray:
+	if base_url == "":
+		return FileAccess.get_file_as_bytes(files.get("city/" + name + ".bin", ""))
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.accept_gzip = false
+	req.request(base_url + name + VER)
+	var res = await req.request_completed
+	req.queue_free()
+	return res[3] if res[1] == 200 else PackedByteArray()
+
+func texture(name: String) -> Texture2D:
+	if textures.has(name):
+		return textures[name]
+	var bytes := await fetch(name)
+	var img := Image.new()
+	var err := FAILED
+	if bytes.size() > 0:
+		err = img.load_jpg_from_buffer(bytes) if name.ends_with(".jpg") else img.load_png_from_buffer(bytes)
+	if err != OK:
+		return null
+	img.generate_mipmaps()
+	textures[name] = ImageTexture.create_from_image(img)
+	return textures[name]
+
+# Строим кусок понемногу, чтобы игра не замирала
+func breathe():
+	if ready_to_play and Time.get_ticks_msec() - worked > 6:
+		await get_tree().process_frame
+		worked = Time.get_ticks_msec()
+
+# Впереди ли кусок: грузим только то, куда смотрит камера, и то, что под ногами
+func in_view(key: String) -> bool:
+	if key == "base" or distance_to(key) < 25.0:
+		return true
+	var k := key.split("_")
+	var look := Vector2(sin(yaw), cos(yaw))
+	var me := Vector2(hero.position.x, hero.position.z)
+	for cx in [0.0, 0.5, 1.0]:
+		for cz in [0.0, 0.5, 1.0]:
+			var to := Vector2((float(k[0]) + cx) * CHUNK, (float(k[1]) + cz) * CHUNK) - me
+			if to.normalized().dot(look) > 0.45:
+				return true
+	return false
+
+func load_chunk(key: String) -> bool:
+	var bytes := await fetch("c_" + key + ".glb")
+	if bytes.size() == 0:
+		return false
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	if doc.append_from_buffer(bytes, "", st) != OK:
+		return false
+	var src := doc.generate_scene(st)
+	var holder := Node3D.new()
+	var solid := StaticBody3D.new()
+	holder.add_child(solid)
+	var list: Array = []
+	meshes(src, list)
+	var groups := {}
+	var shapes := {}
+	worked = Time.get_ticks_msec()
+	for node in list:
+		await breathe()
+		var mesh: Mesh = node.mesh.get_mesh() if node is ImporterMeshInstance3D else node.mesh
+		if mesh == null:
+			continue
+		var xf := Transform3D.IDENTITY
+		var p: Node = node
+		while p and p != src:
+			xf = (p as Node3D).transform * xf
+			p = p.get_parent()
+		for s in mesh.get_surface_count():
+			var mat := mesh.surface_get_material(s)
+			var id := mat.get_instance_id()
+			if not groups.has(id):
+				groups[id] = [SurfaceTool.new(), mat]
+			groups[id][0].append_from(mesh, s, xf)
+		var size: Vector3 = (xf * mesh.get_aabb()).size
+		if size.x > 0.25 or size.z > 0.25:
+			if not shapes.has(mesh):
+				shapes[mesh] = mesh.create_trimesh_shape()
+			if shapes[mesh]:
+				var cs := CollisionShape3D.new()
+				cs.shape = shapes[mesh]
+				cs.transform = xf
+				solid.add_child(cs)
+	for id in groups:
+		await breathe()
+		var mat: BaseMaterial3D = groups[id][1]
+		if mat.resource_name.begins_with("t"):
+			mat.albedo_texture = await texture(mat.resource_name)
+			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+		var mi := MeshInstance3D.new()
+		mi.mesh = groups[id][0].commit()
+		mi.material_override = mat
+		holder.add_child(mi)
+	src.free()
+	add_child(holder)
+	loaded[key] = holder
+	return true
+
+func distance_to(key: String) -> float:
+	if key == "base":
+		return 0.0
+	var k := key.split("_")
+	var x0 := float(k[0]) * CHUNK
+	var z0 := float(k[1]) * CHUNK
+	var dx: float = max(x0 - hero.position.x, 0.0, hero.position.x - x0 - CHUNK)
+	var dz: float = max(z0 - hero.position.z, 0.0, hero.position.z - z0 - CHUNK)
+	return Vector2(dx, dz).length()
+
+func stream():
+	if busy:
+		return
+	var best := ""
+	var near := 1e9
+	for key in data.chunks:
+		var d := distance_to(key)
+		if loaded.has(key):
+			if d > 230.0:
+				loaded[key].queue_free()
+				loaded.erase(key)
+		elif d < 150.0 and d < near and in_view(key):
+			near = d
+			best = key
+	if best != "":
+		busy = true
+		if not await load_chunk(best):
+			await get_tree().create_timer(2.0).timeout
+		busy = false
+
+func _ready():
+	data = JSON.parse_string(FileAccess.get_file_as_string(files["data.json"]))
+	start = Vector3(data.start[0], 0.1, data.start[2])
+	hero = CharacterBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	hero.add_child(cs)
+	hero.floor_snap_length = 0.3
+	add_child(hero)
+	body = glb(files["hero.bin"])
+	hero.add_child(body)
+	skel = find_skel(body)
+	make_gun()
+	hero.position = start
+	yaw = data.yaw
+	var f := FileAccess.open("user://save.json", FileAccess.READ)
+	if f:
+		var s = JSON.parse_string(f.get_as_text())
+		if s and s.has("p"):
+			hero.position = Vector3(s.p[0], s.p[1] + 0.1, s.p[2])
+			yaw = s.yaw
+	body.rotation.y = yaw
+	cam = Camera3D.new()
+	add_child(cam)
+	cam.fov = 60
+	cam.far = 165
+	get_viewport().scaling_3d_scale = 0.7
+	get_viewport().msaa_3d = Viewport.MSAA_DISABLED
+	cam.near = 0.3
+	cam.current = true
+	light()
+	ui()
+	if OS.has_feature("web"):
+		base_url = str(JavaScriptBridge.eval("new URL('city/', location.href).href"))
+	var first: Array = []
+	for key in data.chunks:
+		if distance_to(key) < 70.0 and in_view(key):
+			first.append(key)
+	for n in first.size():
+		cover_text.text = "SNTF MOBILE\nЗагрузка %d%%" % int(100.0 * n / first.size())
+		while not await load_chunk(first[n]):
+			cover_text.text = "SNTF MOBILE\nНет связи, пробую ещё раз"
+			await get_tree().create_timer(2.0).timeout
+	cover.get_parent().queue_free()
+	ready_to_play = true
+	if "--shot" in OS.get_cmdline_user_args():
+		for i in 120:
+			await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/gd3/out/%s.png" % ("tall" if tall else "game"))
+		print("chunks ", loaded.size(), " pos ", hero.position)
+		var shots := 0
+		for name in ["kick","roll","dance","gun","hit","sit"]:
+			if name == "sit":
+				var b = data.benches[0]
+				hero.position = Vector3(b.x + b.nx, 0.2, b.z + b.nz)
+				armed = false
+				gun.visible = false
+				action = ""
+				yaw = atan2(-b.nx, -b.nz)
+				for i in 200:
+					await get_tree().process_frame
+			press(name)
+			for i in (150 if name == "sit" else 14):
+				await get_tree().physics_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png("/tmp/gd3/out/a%d.png" % shots)
+			shots += 1
+			action = "" if name != "sit" else action
+		get_tree().quit()
+
+func light():
+	var sun := DirectionalLight3D.new()
+	add_child(sun)
+	var d := Vector3(data.sun[0], data.sun[1], data.sun[2])
+	sun.look_at_from_position(d * 10, Vector3.ZERO)
+	sun.light_energy = 0.45
+	sun.light_color = Color(1.0, 0.92, 0.8)
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 16
+	var env := Environment.new()
+	var sky := Sky.new()
+	var sm := ProceduralSkyMaterial.new()
+	sm.sky_top_color = Color(0.33, 0.5, 0.78)
+	sm.sky_horizon_color = Color(0.74, 0.76, 0.82)
+	sm.ground_horizon_color = Color(0.7, 0.72, 0.76)
+	sky.sky_material = sm
+	env.background_mode = Environment.BG_SKY
+	env.sky = sky
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	env.ambient_light_energy = 0.3
+	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.fog_enabled = true
+	env.fog_mode = Environment.FOG_MODE_DEPTH
+	env.fog_depth_begin = 70.0
+	env.fog_depth_end = 155.0
+	env.fog_light_color = Color(0.74, 0.76, 0.82)
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+
+func circle(size: float, color: Color) -> Panel:
+	var p := Panel.new()
+	var s := StyleBoxFlat.new()
+	s.bg_color = color
+	s.set_corner_radius_all(int(size / 2))
+	p.add_theme_stylebox_override("panel", s)
+	p.size = Vector2(size, size)
+	p.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return p
+
+func ui():
+	layer = CanvasLayer.new()
+	add_child(layer)
+	stick = circle(120, Color(0, 0, 0, 0.25))
+	knob = circle(50, Color(1, 1, 1, 0.5))
+	layer.add_child(stick)
+	stick.add_child(knob)
+	knob.position = Vector2(35, 35)
+	for spec in [["hit", 67.0], ["jump", 51.0], ["crouch", 47.0], ["cam", 43.0]]:
+		var id: String = spec[0]
+		var s: float = spec[1]
+		var bg := circle(s, Color(0.086, 0.094, 0.114, 0.38))
+		var img := Image.new()
+		img.load_svg_from_string(data.icons[id], 3.0)
+		var icon := TextureRect.new()
+		icon.texture = ImageTexture.create_from_image(img)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(s, s) * 0.68
+		icon.position = Vector2(s, s) * 0.16
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(icon)
+		layer.add_child(bg)
+		buttons[id] = bg
+	for spec in [["kick","Пинок"],["run","Рывок"],["sit","Сесть"],["menu","Действия"]] + MENU:
+		var bg := circle(86, Color(0.086, 0.094, 0.114, 0.55))
+		bg.size = Vector2(150, 58) if spec[0] == "menu" or MENU.any(func(x): return x[0] == spec[0]) else Vector2(62, 62)
+		var label := Label.new()
+		label.text = spec[1]
+		label.size = bg.size
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 19 if bg.size.x > 100 else 16)
+		bg.add_child(label)
+		layer.add_child(bg)
+		buttons[spec[0]] = bg
+	var over := CanvasLayer.new()
+	over.layer = 5
+	add_child(over)
+	cover = ColorRect.new()
+	cover.color = Color(0.03, 0.035, 0.047)
+	cover.size = Vector2(3000, 3000)
+	over.add_child(cover)
+	cover_text = Label.new()
+	cover_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	cover_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	cover_text.add_theme_font_size_override("font_size", 40)
+	cover.add_child(cover_text)
+
+func start_action(name: String):
+	action = name
+	t = 0.0
+
+func shoot():
+	if action == "Reload" or action == "GunShoot":
+		return
+	if ammo == 0:
+		start_action("Reload")
+		return
+	ammo -= 1
+	aim_time = 2.5
+	start_action("GunShoot")
+	body.rotation.y = yaw
+	flash.visible = true
+	sfx.play()
+	get_tree().create_timer(0.07).timeout.connect(func(): flash.visible = false)
+
+func press(id: String):
+	if id == "menu":
+		menu_open = not menu_open
+		return
+	menu_open = false
+	if id == "cam":
+		view = (view + 1) % 3
+		return
+	if id == "run":
+		sprint = not sprint
+		return
+	if seated:
+		if id == "sit":
+			start_action("SitOut")
+		return
+	if id == "jump":
+		crouching = false
+		action = ""
+		jump_wanted = true
+	elif id == "crouch":
+		crouching = not crouching
+		action = ""
+	elif id == "hit":
+		crouching = false
+		if armed:
+			shoot()
+		elif action != "Jab" and action != "Cross":
+			left_hand = not left_hand
+			start_action("Jab" if left_hand else "Cross")
+	elif id == "kick":
+		crouching = false
+		start_action(["Kick", "Kick2", "Kick3"][kick_n % 3])
+		kick_n += 1
+	elif id == "gun":
+		armed = not armed
+		gun.visible = armed
+		action = ""
+	elif id == "sit":
+		var b = near_bench()
+		if b:
+			seated = true
+			armed = false
+			gun.visible = false
+			crouching = false
+			hero.velocity = Vector3.ZERO
+			hero.position = Vector3(b.x + b.nx * 0.08, hero.position.y, b.z + b.nz * 0.08)
+			body.rotation.y = atan2(b.nx, b.nz)
+			start_action("SitIn")
+	else:
+		var map := {"roll": "Roll", "dodge": "Dodge", "block": "Block", "dance": "Dance", "talk": "Talk", "take": "Take", "door": "Door", "push": "Push", "repair": "Repair", "hurt": "HitChest", "fall": "Fall"}
+		if map.has(id):
+			crouching = false
+			if action == map[id]:
+				action = ""
+			else:
+				start_action(map[id])
+
+func near_bench():
+	for b in data.benches:
+		if Vector2(b.x - hero.position.x, b.z - hero.position.z).length() < 1.8:
+			return b
+	return null
+
+# Пистолет в правой руке и звук выстрела
+func make_gun():
+	var hand := BoneAttachment3D.new()
+	skel.add_child(hand)
+	for i in skel.get_bone_count():
+		if skel.get_bone_name(i).replace(" ", "_").ends_with("R_Hand"):
+			hand.bone_name = skel.get_bone_name(i)
+	gun = Node3D.new()
+	hand.add_child(gun)
+	var v = data.pistol
+	gun.transform = Transform3D(Vector3(v[0], v[1], v[2]), Vector3(v[4], v[5], v[6]), Vector3(v[8], v[9], v[10]), Vector3(v[12], v[13], v[14]))
+	gun.add_child(glb(files["pistol.bin"]))
+	gun.visible = false
+	flash = OmniLight3D.new()
+	flash.light_color = Color(1.0, 0.75, 0.35)
+	flash.light_energy = 3.0
+	flash.omni_range = 4.0
+	flash.position = Vector3(0, 0.1, 0.28)
+	flash.visible = false
+	gun.add_child(flash)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_8_BITS
+	w.mix_rate = 22050
+	var bytes := PackedByteArray()
+	bytes.resize(4000)
+	for i in 4000:
+		bytes[i] = int(randf_range(-110, 110) * pow(1.0 - i / 4000.0, 3)) & 255
+	w.data = bytes
+	sfx = AudioStreamPlayer.new()
+	sfx.stream = w
+	add_child(sfx)
+
+# Телефон стоит вертикально: поворачиваем картинку и кнопки, чтобы игра всегда была горизонтальной
+func turn_screen():
+	var win := get_window()
+	if Vector2(win.size) == screen:
+		return
+	screen = Vector2(win.size)
+	tall = screen.y > screen.x
+	win.content_scale_size = Vector2i(590, 1280) if tall else Vector2i(1280, 590)
+
+func logical_size() -> Vector2:
+	var s := get_viewport().get_visible_rect().size
+	return Vector2(s.y, s.x) if tall else s
+
+func _input(e):
+	var size := logical_size()
+	var back := layer.transform.affine_inverse()
+	var at := Vector2.ZERO
+	var rel := Vector2.ZERO
+	if e is InputEventScreenTouch or e is InputEventScreenDrag:
+		at = back * e.position
+	if e is InputEventScreenDrag:
+		rel = back.basis_xform(e.relative)
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			var id := ""
+			for key in buttons:
+				if buttons[key].visible and Rect2(buttons[key].position, buttons[key].size).grow(6).has_point(at):
+					id = key
+			if id != "":
+				press(id)
+			elif at.x < size.x * 0.4 and stick_id < 0:
+				stick_id = e.index
+			elif look_id < 0:
+				look_id = e.index
+		else:
+			if e.index == stick_id:
+				stick_id = -1
+				move = Vector2.ZERO
+				knob.position = Vector2(35, 35)
+			if e.index == look_id:
+				look_id = -1
+	elif e is InputEventScreenDrag:
+		if e.index == stick_id:
+			var v: Vector2 = (at - stick.position - Vector2(60, 60)) / 55.0
+			move = v.limit_length(1.0)
+			knob.position = Vector2(35, 35) + move * 38.0
+		elif e.index == look_id:
+			yaw -= rel.x * 0.006
+			pitch = clamp(pitch - rel.y * 0.004, -0.7, 0.35)
+
+func sample(name: String, time: float, n_bone: String):
+	var a = data.anims[name]
+	if not a.bones.has(n_bone):
+		return null
+	var q: Array = a.bones[n_bone].q
+	var n := q.size()
+	var f := fmod(time, float(a.dur)) / float(a.dur) * n
+	var i := int(f) % n
+	var j := i + 1
+	if j >= n:
+		j = 0 if name in LOOPS or not name == action else i
+	return Quaternion(q[i][0], q[i][1], q[i][2], q[i][3]).normalized().slerp(Quaternion(q[j][0], q[j][1], q[j][2], q[j][3]).normalized(), f - int(f))
+
+func pose(delta):
+	var a = data.anims[clip]
+	var k := 1.0 - exp(-18.0 * delta)
+	# с пистолетом на ходу ноги шагают, а руки держат оружие
+	var upper := ""
+	if armed and action == "" and clip != "GunIdle" and clip != "GunAim":
+		upper = "GunAim" if aim_time > 0 else "GunIdle"
+	for b in skel.get_bone_count():
+		var name := skel.get_bone_name(b).replace(" ", "_")
+		var from := clip
+		if upper != "" and ("Clavicle" in name or "Arm" in name or "Hand" in name or "Finger" in name):
+			from = upper
+		var target = sample(from, t, name)
+		if target == null:
+			continue
+		skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b).slerp(target, k))
+		var p = a.bones[name].p if a.bones.has(name) else null
+		if p:
+			var i: int = int(fmod(t, float(a.dur)) / float(a.dur) * p.size()) % int(p.size())
+			skel.set_bone_pose_position(b, skel.get_bone_pose_position(b).lerp(Vector3(p[i][0], p[i][1], p[i][2]), k))
+
+func _physics_process(delta):
+	if not ready_to_play:
+		return
+	stream()
+	var kb := Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
+	var v := move if move != Vector2.ZERO else kb
+	var fwd := Vector3(sin(yaw), 0, cos(yaw))
+	var right := Vector3(-cos(yaw), 0, sin(yaw))
+	var step := (fwd * -v.y + right * v.x).limit_length(1.0)
+	var amount := step.length()
+	var speed := 0.0
+	var floor := hero.is_on_floor()
+	if seated:
+		amount = 0.0
+	if amount > 0.12 and action != "Roll" and action != "Fall":
+		speed = 1.0 if crouching else (6.2 if sprint else (4.6 if amount > 0.85 else 1.7))
+		var dir := step.normalized()
+		hero.velocity.x = dir.x * speed
+		hero.velocity.z = dir.z * speed
+		var face := yaw if aim_time > 0 else atan2(dir.x, dir.z)
+		body.rotation.y = lerp_angle(body.rotation.y, face, 1.0 - exp(-12.0 * delta))
+		action = ""
+	else:
+		hero.velocity.x = 0
+		hero.velocity.z = 0
+		var way := Vector3(sin(body.rotation.y), 0, cos(body.rotation.y))
+		if action == "Roll":
+			hero.velocity.x = way.x * 3.2
+			hero.velocity.z = way.z * 3.2
+		elif action == "Dodge":
+			hero.velocity.x = -way.x * 1.6
+			hero.velocity.z = -way.z * 1.6
+	if not seated:
+		if floor:
+			hero.velocity.y = 4.2 if jump_wanted or Input.is_key_pressed(KEY_SPACE) else 0.0
+		else:
+			hero.velocity.y -= 12.0 * delta
+		hero.move_and_slide()
+		if floor and was_air and speed == 0 and action == "":
+			start_action("Land")
+		was_air = not floor
+	jump_wanted = false
+	if hero.position.y < -3:
+		hero.position = start
+	aim_time -= delta
+	t += delta
+	# одноразовые движения заканчиваются сами
+	if action != "" and action not in LOOPS and t >= float(data.anims[action].dur):
+		if action == "SitIn":
+			start_action("SitIdle")
+		elif action == "SitOut":
+			seated = false
+			action = ""
+		elif action == "Reload":
+			ammo = 12
+			action = ""
+		else:
+			action = ""
+	if action == "SitIdle" and t > 6.0:
+		start_action("SitTalk")
+	elif action == "SitTalk" and t > 6.0:
+		start_action("SitIdle")
+	var next := "Idle"
+	if armed:
+		next = "GunAim" if aim_time > 0 else "GunIdle"
+	if action != "":
+		next = action
+	elif not seated and not floor and abs(hero.velocity.y) > 1.0:
+		next = "RunJump" if speed > 3 else "JumpStart"
+	elif speed > 5:
+		next = "Sprint"
+	elif speed > 3:
+		next = "Run"
+	elif speed > 0:
+		next = "CrouchWalk" if crouching else "Walk"
+	elif crouching:
+		next = "CrouchIdle"
+	if next != clip:
+		clip = next
+		t = 0.0 if action == "" else t
+	if clip == "JumpStart" or clip == "RunJump":
+		t = min(t, float(data.anims[clip].dur) * 0.95)
+	save_t += delta
+	if save_t > 2.0 and floor and not seated:
+		save_t = 0.0
+		var f := FileAccess.open("user://save.json", FileAccess.WRITE)
+		if f:
+			f.store_string(JSON.stringify({"p": [hero.position.x, hero.position.y, hero.position.z], "yaw": yaw}))
+
+func _process(delta):
+	pose(delta)
+	var look := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
+	var head := hero.position + Vector3(0, 1.5, 0)
+	var want: Vector3 = head - look * [2.4, 1.6, 0.0][view]
+	body.visible = view != 2
+	if view == 2:
+		head += look * 0.2
+		want = head
+	var ray := PhysicsRayQueryParameters3D.create(head, want)
+	ray.exclude = [hero.get_rid()]
+	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
+	cam.position = head + (hit.position - head) * 0.9 if hit else want
+	cam.position.y = max(cam.position.y, hero.position.y + 0.3)
+	cam.look_at(head + look * 3.0)
+	turn_screen()
+	if tall:
+		cam.rotate_object_local(Vector3.BACK, PI / 2.0)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH if tall else Camera3D.KEEP_HEIGHT
+	layer.transform = Transform2D(PI / 2.0, Vector2(get_viewport().get_visible_rect().size.x, 0)) if tall else Transform2D.IDENTITY
+	var size := logical_size()
+	# места и размеры как в игре (экран 900x415, увеличено под 1280x590)
+	stick.position = Vector2(60, size.y - 48 - 120)
+	buttons.hit.position = Vector2(size.x - 76 - 67, size.y - 41 - 67)
+	buttons.jump.position = Vector2(size.x - 177 - 51, size.y - 47 - 51)
+	buttons.crouch.position = Vector2(size.x - 253 - 47, size.y - 48 - 47)
+	buttons.cam.position = Vector2(size.x - 42 - 43, 87)
+	buttons.kick.position = Vector2(size.x - 120, size.y - 185)
+	buttons.run.position = Vector2(size.x - 200, size.y - 185)
+	buttons.sit.position = Vector2(size.x - 290, size.y - 185)
+	buttons.sit.visible = ready_to_play and (seated or near_bench() != null)
+	buttons.run.modulate = Color(1.6, 1.3, 0.5) if sprint else Color.WHITE
+	buttons.menu.position = Vector2(size.x / 2.0 - 75, 14)
+	for i in MENU.size():
+		var b: Control = buttons[MENU[i][0]]
+		b.visible = menu_open
+		b.position = Vector2(size.x / 2.0 - 315 + (i % 4) * 160, 90 + (i / 4) * 68)
+	if cover and is_instance_valid(cover):
+		cover_text.size = logical_size()
+		cover.get_parent().transform = layer.transform

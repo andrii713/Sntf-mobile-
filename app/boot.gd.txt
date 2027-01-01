@@ -1,0 +1,106 @@
+extends Node
+# Самообновление: сверяемся с сайтом и докачиваем только изменившиеся файлы
+
+const SITE := "https://play.sntf.store/"
+var site := SITE
+var label: Label
+var bundled: Dictionary
+
+func read_manifest(path: String) -> Dictionary:
+	var m = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return m if m is Dictionary and m.has("ver") and m.has("files") else {}
+
+func get_url(url: String, seconds: float) -> PackedByteArray:
+	var req := HTTPRequest.new()
+	add_child(req)
+	req.timeout = seconds
+	if req.request(url) != OK:
+		req.queue_free()
+		return PackedByteArray()
+	var res = await req.request_completed
+	req.queue_free()
+	return res[3] if res[0] == HTTPRequest.RESULT_SUCCESS and res[1] == 200 else PackedByteArray()
+
+func md5(bytes: PackedByteArray) -> String:
+	var h := HashingContext.new()
+	h.start(HashingContext.HASH_MD5)
+	h.update(bytes)
+	return h.finish().hex_encode()
+
+# Где лежит файл: скачанный в телефоне или тот, что был в приложении
+func path_of(name: String, m: Dictionary) -> String:
+	var mine := "user://up/" + str(m.files[name][0])
+	return mine if FileAccess.file_exists(mine) else "res://" + name
+
+func update(current: Dictionary) -> Dictionary:
+	var bytes := await get_url(site + "app/manifest.json?t=%d" % int(Time.get_unix_time_from_system()), 6.0)
+	if bytes.size() == 0:
+		return current
+	var next = JSON.parse_string(bytes.get_string_from_utf8())
+	if not (next is Dictionary and next.has("ver") and next.has("files")) or int(next.ver) <= int(current.ver):
+		return current
+	DirAccess.make_dir_recursive_absolute("user://up")
+	var need: Array = []
+	for name in next.files:
+		var sum: String = next.files[name][0]
+		var in_app: bool = bundled.files.has(name) and bundled.files[name][0] == sum
+		if not in_app and not FileAccess.file_exists("user://up/" + sum):
+			need.append(name)
+	for i in need.size():
+		label.text = "SNTF MOBILE\nОбновление %d%%" % int(100.0 * i / need.size())
+		var sum: String = next.files[need[i]][0]
+		var data := await get_url(site + str(next.files[need[i]][1]) + "?v=" + sum, 60.0)
+		if md5(data) != sum:
+			return current
+		var f := FileAccess.open("user://up/" + sum, FileAccess.WRITE)
+		if f == null:
+			return current
+		f.store_buffer(data)
+		f.close()
+	var out := FileAccess.open("user://manifest.json", FileAccess.WRITE)
+	out.store_string(JSON.stringify(next))
+	out.close()
+	return next
+
+func start(m: Dictionary) -> bool:
+	var paths := {}
+	for name in m.files:
+		paths[name] = path_of(name, m)
+	var script := GDScript.new()
+	script.source_code = FileAccess.get_file_as_string(paths["game.txt"])
+	if script.source_code == "" or script.reload() != OK:
+		return false
+	var game := Node3D.new()
+	game.set_script(script)
+	game.set("files", paths)
+	add_child(game)
+	return true
+
+func _ready():
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--site="):
+			site = a.substr(7)
+	var layer := CanvasLayer.new()
+	add_child(layer)
+	var back := ColorRect.new()
+	back.color = Color(0.03, 0.035, 0.047)
+	back.set_anchors_preset(Control.PRESET_FULL_RECT)
+	layer.add_child(back)
+	label = Label.new()
+	label.set_anchors_preset(Control.PRESET_FULL_RECT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_size_override("font_size", 40)
+	label.text = "SNTF MOBILE\nПроверяю обновление"
+	back.add_child(label)
+	bundled = read_manifest("res://manifest.json")
+	var current := bundled
+	var saved := read_manifest("user://manifest.json")
+	if not saved.is_empty() and int(saved.ver) > int(bundled.ver):
+		current = saved
+	current = await update(current)
+	layer.queue_free()
+	# если обновление оказалось сломанным, запускаем то, что было в приложении
+	if not start(current):
+		DirAccess.remove_absolute("user://manifest.json")
+		start(bundled)
