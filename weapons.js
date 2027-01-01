@@ -1,6 +1,6 @@
 // Оружие (пока только по ссылке ?weapons=1): бита и пистолет, колесо выбора.
 // Движения рук: Quaternius Universal Animation Library (CC0), перенесены на скелет героя.
-// Пистолет: Quaternius Ultimate Gun Pack (CC0). Бита: opengameart.org «Old Wooden Baseball Bat» (CC0).
+// Пистолет: Poly Haven «Service Pistol» (CC0).
 import * as T from './lib/three.js';
 
 const ICONS = {
@@ -8,7 +8,8 @@ const ICONS = {
   bat: '<path fill="#fff" d="M-36 15 L-30 11 L18 -14 Q30 -21 34 -14 Q37 -8 27 -5 L-27 16 L-33 20 Z"/>',
   pistol: '<path fill="#fff" d="M-28 -13 H28 V-3 H6 Q6 5 -3 5 L-8 18 H-22 L-15 -3 H-28 Z"/>',
 };
-const LIST = [['fist', 'Кулаки', 180, 250], ['bat', 'Бита', 80, 110], ['pistol', 'Пистолет', 280, 110]];
+const LIST = [['fist', 'Кулаки'], ['pistol', 'Пистолет']]; // биту пока убрали из колеса
+const ANGLE = { fist: 180, pistol: 0 };
 const CLIP_SIZE = 12;
 
 export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, shot }) {
@@ -25,16 +26,11 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     }
     c.hit = at / (c.frames - 1) * c.duration; clips = d;
   }).catch((e) => console.error(e));
-  fetch('models/weapons/pistol.json?v=1').then((r) => r.json()).then((parts) => {
-    for (const p of parts) {
-      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p.p, 3)); g.computeVertexNormals();
-      const c = new T.Color(...p.color).multiplyScalar(2.2);
-      models.pistol.add(new T.Mesh(g, new T.MeshStandardMaterial({ color: c, roughness: 0.45, metalness: 0.5, side: T.DoubleSide })));
-    }
-    flash = new T.Mesh(new T.SphereGeometry(0.035, 8, 6), new T.MeshBasicMaterial({ color: 0xffd27a }));
-    flash.position.set(0, 0.04, 0.19); flash.scale.z = 2.2; flash.visible = false; models.pistol.add(flash);
-  }).catch((e) => console.error(e));
-  new T.GLTFLoader().load('models/weapons/bat.glb?v=1', (g) => models.bat.add(g.scene), undefined, (e) => console.error(e));
+  new T.GLTFLoader().load('models/weapons/pistol.glb?v=1', (g) => {
+    g.scene.rotation.y = -Math.PI / 2; g.scene.position.set(0, -0.008, 0); // ствол вперёд, рукоять в ладонь
+    flash = new T.Mesh(new T.SphereGeometry(0.03, 8, 6), new T.MeshBasicMaterial({ color: 0xffd27a }));
+    flash.position.set(0, 0.037, 0.2); flash.scale.z = 2.2; flash.visible = false; models.pistol.add(g.scene, flash);
+  }, undefined, (e) => console.error(e));
 
   // Крепление в ладони: считается по костям пальцев, поэтому подходит любому персонажу
   function attach() {
@@ -130,12 +126,12 @@ export function makeWeapons({ hero, bones, sound, gameEl, canUse, aim, batHit, s
     gameEl.classList.toggle('gun', now === 'pistol');
     if (wheel.hidden) return;
     const pt = (deg, r) => `${(180 + r * Math.sin(deg * Math.PI / 180)).toFixed(1)} ${(180 - r * Math.cos(deg * Math.PI / 180)).toFixed(1)}`;
-    const angle = { fist: 180, bat: 300, pistol: 60 }[now];
+    const angle = ANGLE[now];
     let s = '<circle cx="180" cy="180" r="160" fill="#10131acc" stroke="#ffffff30" stroke-width="2"/><circle cx="180" cy="180" r="74" fill="#0a0c11d0"/>';
-    for (const d of [0, 120, 240]) s += `<path d="M${pt(d, 76)} L${pt(d, 158)}" stroke="#ffffff22" stroke-width="2"/>`;
+    for (const d of [90, 270]) s += `<path d="M${pt(d, 76)} L${pt(d, 158)}" stroke="#ffffff22" stroke-width="2"/>`;
     s += `<path d="M${pt(angle - 40, 154)} A154 154 0 0 1 ${pt(angle + 40, 154)}" stroke="#ff3650" stroke-width="7" fill="none" stroke-linecap="round"/>`;
     for (const [id, label] of LIST) {
-      const [x, y] = pt({ fist: 180, bat: 300, pistol: 60 }[id], 116).split(' ').map(Number);
+      const [x, y] = pt(ANGLE[id], 116).split(' ').map(Number);
       s += `<g data-w="${id}" transform="translate(${x},${y})" opacity="${id === now ? 1 : 0.65}"><circle r="44" fill="#0000"/><g transform="scale(${id === now ? 1.25 : 1.05})">${icon(id)}</g>${id === 'pistol' ? `<text y="-28" fill="#fff" font-size="15" font-weight="700" text-anchor="middle">${ammo} / ${spare}</text>` : ''}</g>`;
     }
     s += `<text x="180" y="168" fill="#b9c0ca" font-size="13" text-anchor="middle">${at + 1} / ${LIST.length}</text><text x="180" y="192" fill="#fff" font-size="19" font-weight="700" text-anchor="middle">${name}</text>`;

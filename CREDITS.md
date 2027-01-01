@@ -67,6 +67,5 @@ Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.
 
 ## Оружие (?weapons=1)
 
-- Pistol: "Ultimate Gun Pack" by Quaternius, CC0 (https://opengameart.org/content/low-poly-guns-pack); converted and recoloured.
-- Bat: "Old Wooden Baseball Bat", CC0 (https://opengameart.org/content/old-wooden-baseball-bat), low-poly version.
+- Pistol: "Service Pistol" from Poly Haven, CC0 (https://polyhaven.com/a/service_pistol); one variant kept, textures reduced.
 - Weapon motions: Quaternius Universal Animation Library, CC0 (https://opengameart.org/content/universal-animation-library); retargeted to the hero skeleton.
