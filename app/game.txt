@@ -400,11 +400,14 @@ func shoot():
 	sfx.play()
 	get_tree().create_timer(0.07).timeout.connect(func(): flash.visible = false)
 
-# удары идут по очереди: вся серия из 10
+# удары идут по очереди: левый, правый
 func next_hit():
 	if combo_t <= 0:
 		combo = 0
-	combo = combo % 10 + 1
+	var hits := 1
+	while data.anims.has("Hit%d" % (hits + 1)):
+		hits += 1
+	combo = combo % hits + 1
 	combo_t = 0.9
 	queued = false
 	start_action("Hit%d" % combo)
