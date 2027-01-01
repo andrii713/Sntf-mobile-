@@ -30,7 +30,7 @@ var was_air := false
 var gun: Node3D
 var flash: OmniLight3D
 var sfx: AudioStreamPlayer
-const MENU := [["roll","Кувырок"],["dodge","Уклон"],["block","Блок"],["gun","Пистолет"],["dance","Танец"],["talk","Говорить"],["take","Взять"],["door","Дверь"],["push","Толкать"],["repair","Чинить"],["hurt","Удар по мне"],["fall","Упасть"]]
+const MENU := [["roll","Кувырок"],["gun","Пистолет"],["dance","Танец"],["talk","Говорить"],["take","Взять"],["door","Дверь"],["push","Толкать"],["repair","Чинить"],["hurt","Удар по мне"],["fall","Упасть"]]
 const LOOPS := ["Block","Dance","Talk","Push","Repair","SitIdle","SitTalk"]
 var worked := 0
 var cover: ColorRect
@@ -344,7 +344,7 @@ func ui():
 		bg.add_child(icon)
 		layer.add_child(bg)
 		buttons[id] = bg
-	for spec in [["kick","Пинок"],["run","Рывок"],["sit","Сесть"],["menu","Действия"]] + MENU:
+	for spec in [["run","Рывок"],["sit","Сесть"],["menu","Действия"]] + MENU:
 		var bg := circle(86, Color(0.086, 0.094, 0.114, 0.55))
 		bg.size = Vector2(150, 58) if spec[0] == "menu" or MENU.any(func(x): return x[0] == spec[0]) else Vector2(62, 62)
 		var label := Label.new()
@@ -416,10 +416,6 @@ func press(id: String):
 		elif action != "Jab" and action != "Cross":
 			left_hand = not left_hand
 			start_action("Jab" if left_hand else "Cross")
-	elif id == "kick":
-		crouching = false
-		start_action(["Kick", "Kick2", "Kick3"][kick_n % 3])
-		kick_n += 1
 	elif id == "gun":
 		armed = not armed
 		gun.visible = armed
@@ -682,7 +678,6 @@ func _process(delta):
 	buttons.jump.position = Vector2(size.x - 177 - 51, size.y - 47 - 51)
 	buttons.crouch.position = Vector2(size.x - 253 - 47, size.y - 48 - 47)
 	buttons.cam.position = Vector2(size.x - 42 - 43, 87)
-	buttons.kick.position = Vector2(size.x - 120, size.y - 185)
 	buttons.run.position = Vector2(size.x - 200, size.y - 185)
 	buttons.sit.position = Vector2(size.x - 290, size.y - 185)
 	buttons.sit.visible = ready_to_play and (seated or near_bench() != null)
