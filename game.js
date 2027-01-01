@@ -5,7 +5,7 @@ import { makeShop } from './shop.js?v=134';
 import { buildParked } from './parked.js?v=134';
 // SNTF MOBILE: персонаж, площадка, камера и управление.
 import * as THREE from './lib/three.js';
-import FENCE from './fence-data.js?v=127';
+import FENCE from './fence-data.js?v=141';
 import { buildSquare, CINE, WINTER } from './square.js?v=137';
 import { makeFx } from './fx.js?v=136';
 import { makePeople } from './people.js?v=127';
@@ -1060,12 +1060,7 @@ const snow = makeSnow({ scene, plaza, hero, sound, pay: earn, bones, onChange() 
 // видимая граница: аура там, где дальше не пускает. На экзамене убрана
 const fence = new THREE.Group(); scene.add(fence);
 { const cells = new Map(), add = (x, z, a) => { const key = Math.floor(x / 200) + ':' + Math.floor(z / 200); if (!cells.has(key)) cells.set(key, []); cells.get(key).push([x, z, a, 2.5]); };
-  const open = (x, z, pad) => OPENINGS.some(([w, e, n, s]) => x > w - pad && x < e + pad && z > n - pad && z < s + pad), probe = new THREE.Vector3();
-  for (let i = 0; i < FENCE.length; i += 3) if (!open(FENCE[i], FENCE[i + 1], 0.5)) add(FENCE[i], FENCE[i + 1], FENCE[i + 2]);
-  for (const [w, e, n, s] of OPENINGS) for (const [ax, az, bx, bz, ox, oz, a] of [[w, n, e, n, 0, -1, 0], [w, s, e, s, 0, 1, 0], [w, n, w, s, -1, 0, Math.PI / 2], [e, n, e, s, 1, 0, Math.PI / 2]]) {
-    const len = Math.hypot(bx - ax, bz - az);
-    for (let u = 1.2; u < len; u += 2.4) { const x = ax + (bx - ax) * u / len, z = az + (bz - az) * u / len; probe.set(x + ox * 0.8, 0, z + oz * 0.8); keepInside(probe); if (Math.hypot(probe.x - x - ox * 0.8, probe.z - z - oz * 0.8) > 0.05) add(x, z, a); }
-  }
+  for (let i = 0; i < FENCE.length; i += 3) add(FENCE[i], FENCE[i + 1], FENCE[i + 2]);
   for (const list of cells.values()) fence.add(auraWall(list)); }
 const cityMap = bigMap({ plaza, marks, path: way, onTap: setPin, edge: EDGE, hero, car, rotated, onToggle(on) { gameEl.classList.toggle('menu-open', on); dropStick(); for (const k in keys) keys[k] = false; } });
 function drawMap() {
