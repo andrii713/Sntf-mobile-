@@ -1382,20 +1382,14 @@ func make_car_ui():
 	dash.visible = false
 	dash.draw.connect(draw_dash)
 	layer.add_child(dash)
-	var hiss := PackedByteArray()
-	hiss.resize(22050)
-	var soft_noise := 0.0
-	for i in 22050:
-		var x := i / 22050.0 * TAU
-		soft_noise = lerpf(soft_noise, randf_range(-1.0, 1.0), 0.35)
-		var val := sin(x * 880.0 + sin(x * 13.0) * 3.0) * 0.35 + sin(x * 1320.0 + sin(x * 7.0) * 2.0) * 0.15 + soft_noise * 0.5
-		hiss[i] = int(clampf(val, -1.0, 1.0) * 70.0) & 255
+	# настоящая запись визга шин (Shift, MIT): 16 бит, моно, 44100
 	var screech := AudioStreamWAV.new()
-	screech.format = AudioStreamWAV.FORMAT_8_BITS
-	screech.mix_rate = 22050
-	screech.data = hiss
+	screech.format = AudioStreamWAV.FORMAT_16_BITS
+	screech.mix_rate = 44100
+	if files.has("car/skid.bin"):
+		screech.data = FileAccess.get_file_as_bytes(files["car/skid.bin"])
 	screech.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	screech.loop_end = 22049
+	screech.loop_end = maxi(screech.data.size() / 2 - 1, 0)
 	skid = AudioStreamPlayer.new()
 	skid.stream = screech
 	skid.volume_db = -9
@@ -1518,7 +1512,7 @@ func smoke_step(on: bool):
 	puff_wait -= dt
 	var side := absf(vbody.linear_velocity.dot(vbody.global_transform.basis.x))
 	var hard := on and (drifting > 0.5 and absf(car_speed) > 4.0 or side > 2.5)
-	var squeal: bool = hard and vbody.get_node("WheelRearLeft").is_colliding()
+	var squeal: bool = hard and skid.stream.data.size() > 0 and vbody.get_node("WheelRearLeft").is_colliding()
 	if squeal != skid.playing:
 		skid.playing = squeal
 	if hard and puff_wait <= 0.0:

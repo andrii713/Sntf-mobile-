@@ -72,3 +72,5 @@ Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.
 
 ## Приложение: машина
 Физика ВАЗ 2107 в Godot-версии: Godot Easy Vehicle Physics (MIT), https://github.com/DAShoe1/Godot-Easy-Vehicle-Physics, см. `app/car/LICENSE-gevp.txt`.
+
+- Визг шин: Shift (MIT, Kakoii Hito), app/car/LICENSE-shift.txt
