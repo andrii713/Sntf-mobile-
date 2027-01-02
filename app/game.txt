@@ -87,6 +87,13 @@ var drifting := 0.0
 var look_idle := 0.0
 var skid: AudioStreamPlayer
 var wheel_pos := 0.0
+var cam_near := 0.0
+# у каждой машины свои настройки; новую добавлять сюда же
+const CARS := {
+	"vaz2107": {"mass": 1100.0, "power": 0.72, "steer_angle": 0.46, "steer_speed": 1.4, "fast_speed": 32.0, "fast_steer": 0.3,
+		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0},
+}
+var tune: Dictionary = CARS["vaz2107"]
 var engine: AudioStreamPlayer
 var lights_on := false
 var health := 100.0
@@ -154,6 +161,13 @@ func cut_door(part: MeshInstance3D):
 	leaf.material_override = part.material_override
 	leaf.transform = Transform3D(Basis(), -door.position) * x
 	door.add_child(leaf)
+	for node in [part, leaf]:
+		for si in node.mesh.get_surface_count():
+			var mat = node.get_active_material(si)
+			if mat is BaseMaterial3D:
+				var two: BaseMaterial3D = mat.duplicate()
+				two.cull_mode = BaseMaterial3D.CULL_DISABLED
+				node.set_surface_override_material(si, two)
 
 func legs(show: bool):
 	for b in skel.get_bone_count():
@@ -204,6 +218,15 @@ func make_extra():
 		var part = model.find_child(part_name, true, false)
 		if part is MeshInstance3D:
 			cut_door(part)
+	var wall := MeshInstance3D.new()
+	var slab := BoxMesh.new()
+	slab.size = Vector3(1.36, 0.55, 0.04)
+	var dark := StandardMaterial3D.new()
+	dark.albedo_color = Color(0.05, 0.05, 0.06)
+	slab.material = dark
+	wall.mesh = slab
+	wall.position = Vector3(0, 0.62, 0.8)
+	car.add_child(wall)
 	var w = model.find_child("Wheel", true, false)
 	w.get_parent().remove_child(w)
 	vbody = load("res://addons/gevp/scenes/arcade_car.tscn").instantiate()
@@ -229,16 +252,16 @@ func make_extra():
 	w.free()
 	for p in ["front_tire_radius", "rear_tire_radius"]:
 		vbody.set(p, 0.311)
-	vbody.set("vehicle_mass", 1100.0)
+	vbody.set("vehicle_mass", tune.mass)
 	vbody.set("front_torque_split", 0.0)
 	vbody.set("variable_torque_split", false)
 	vbody.set("traction_control_max_slip", 8.0)
 	vbody.set("enable_stability", true)
-	vbody.set("countersteer_assist", 0.5)
-	vbody.set("max_steering_angle", 0.58)
+	vbody.set("countersteer_assist", tune.countersteer)
+	vbody.set("max_steering_angle", tune.steer_angle)
 	vbody.contact_monitor = true
 	vbody.max_contacts_reported = 4
-	torque = float(vbody.get("max_torque")) * 0.72
+	torque = float(vbody.get("max_torque")) * float(tune.power)
 	vbody.set("max_torque", torque)
 	add_child(car)
 	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
@@ -422,21 +445,21 @@ func car_step(delta):
 		var go := maxf(gas, 0.0)
 		var back := maxf(-gas, 0.0)
 		vbody.set("throttle_input", back if reverse else go)
-		vbody.set("brake_input", (go if reverse else back) * 0.75)
+		vbody.set("brake_input", (go if reverse else back) * float(tune.brake))
 		# руль крутится не мгновенно, а на скорости поворачивает меньше
-		wheel_pos = move_toward(wheel_pos, turn, delta * (2.2 if turn != 0.0 else 4.0))
-		vbody.set("steering_input", -wheel_pos * clampf(1.0 - absf(car_speed) / 45.0, 0.4, 1.0))
+		wheel_pos = move_toward(wheel_pos, turn, delta * (float(tune.steer_speed) if turn != 0.0 else 4.0))
+		vbody.set("steering_input", -wheel_pos * clampf(1.0 - absf(car_speed) / float(tune.fast_speed), float(tune.fast_steer), 1.0))
 		var hb := pad("hand", KEY_SPACE)
 		vbody.set("handbrake_input", hb)
 		vbody.set("clutch_input", hb)
-		var slide := hb > 0.0 or (absf(wheel_pos) > 0.9 and gas > 0.0 and absf(car_speed) > 18.0)
+		var slide := hb > 0.0 or (absf(wheel_pos) > 0.9 and gas > 0.0 and absf(car_speed) > float(tune.slide_speed))
 		drifting = move_toward(drifting, 1.0 if slide else 0.0, delta * (4.0 if slide else 1.5))
 		for n_ in ["WheelRearLeft", "WheelRearRight"]:
 			var w = vbody.get_node(n_)
 			var ground: String = w.get("surface_type")
 			var cofs: Dictionary = w.get("coefficient_of_friction")
 			if cofs.has(ground):
-				w.set("current_cof", float(cofs[ground]) * lerpf(1.0, 0.8 if hb > 0.0 else 0.92, drifting))
+				w.set("current_cof", float(cofs[ground]) * lerpf(1.0, float(tune.grip_hand) if hb > 0.0 else float(tune.grip_slide), drifting))
 		# урон только от настоящего удара кузовом, не при посадке и не от неровностей
 		var now := vbody.linear_velocity
 		var bump := Vector2(now.x - last_v.x, now.z - last_v.z).length()
@@ -450,7 +473,7 @@ func car_step(delta):
 		var ratios = vbody.get("gear_ratios")
 		if gas > 0.0 and g >= 1 and g < ratios.size() and not vbody.get("is_shifting"):
 			var rpm: float = float(ratios[g - 1]) * float(vbody.get("final_drive")) * now.length() / 0.311 * 9.5493
-			if rpm > float(vbody.get("max_rpm")) * 0.86:
+			if rpm > float(vbody.get("max_rpm")) * 0.79:
 				vbody.call("shift", 1)
 		car_age = 0.0
 		sync_car()
@@ -1284,6 +1307,9 @@ func _process(delta):
 		cam.position.y = max(cam.position.y, car.position.y + 0.6)
 		cam.look_at(top + look * 3.0)
 		body.visible = true
+	if cam_near == 0.0:
+		cam_near = cam.near
+	cam.near = 2.4 if drive == 2 else cam_near
 	turn_screen()
 	if tall:
 		cam.rotate_object_local(Vector3.BACK, PI / 2.0)
@@ -1353,12 +1379,12 @@ func make_car_ui():
 		var box := Vector2(70, 70)
 		match id:
 			"gas": box = Vector2(54, 100)
-			"hand": box = Vector2(38, 32)
+			"hand": box = Vector2(44, 44)
 			"lights", "horn": box = Vector2(42, 42)
 			"exit": box = Vector2(38, 38)
 		var bg := Panel.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" else Color(0, 0, 0, 0)
+		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" or id == "hand" else Color(0, 0, 0, 0)
 		st.set_corner_radius_all(int(box.x * K / 2.0))
 		bg.add_theme_stylebox_override("panel", st)
 		bg.size = box * K
@@ -1369,6 +1395,8 @@ func make_car_ui():
 		icon.texture = ImageTexture.create_from_image(img)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.size = Vector2(img.get_width(), img.get_height()) / 3.0 * K
+		if id == "hand":
+			icon.size *= 1.3
 		icon.position = (bg.size - icon.size) / 2.0
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		bg.add_child(icon)
