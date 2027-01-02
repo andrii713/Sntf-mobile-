@@ -85,6 +85,8 @@ var puff_n := 0
 var puff_wait := 0.0
 var drifting := 0.0
 var look_idle := 0.0
+var skid: AudioStreamPlayer
+var wheel_pos := 0.0
 var engine: AudioStreamPlayer
 var lights_on := false
 var health := 100.0
@@ -230,13 +232,14 @@ func make_extra():
 	vbody.set("vehicle_mass", 1100.0)
 	vbody.set("front_torque_split", 0.0)
 	vbody.set("variable_torque_split", false)
-	vbody.set("traction_control_max_slip", -1.0)
-	vbody.set("enable_stability", false)
-	vbody.set("countersteer_assist", 0.8)
-	vbody.set("max_steering_angle", 0.72)
+	vbody.set("traction_control_max_slip", 8.0)
+	vbody.set("enable_stability", true)
+	vbody.set("countersteer_assist", 0.5)
+	vbody.set("max_steering_angle", 0.58)
 	vbody.contact_monitor = true
 	vbody.max_contacts_reported = 4
-	torque = float(vbody.get("max_torque"))
+	torque = float(vbody.get("max_torque")) * 0.72
+	vbody.set("max_torque", torque)
 	add_child(car)
 	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
 	var side_way := Vector3(ahead.z, 0, -ahead.x)
@@ -419,19 +422,21 @@ func car_step(delta):
 		var go := maxf(gas, 0.0)
 		var back := maxf(-gas, 0.0)
 		vbody.set("throttle_input", back if reverse else go)
-		vbody.set("brake_input", go if reverse else back)
-		vbody.set("steering_input", -turn)
+		vbody.set("brake_input", (go if reverse else back) * 0.75)
+		# руль крутится не мгновенно, а на скорости поворачивает меньше
+		wheel_pos = move_toward(wheel_pos, turn, delta * (2.2 if turn != 0.0 else 4.0))
+		vbody.set("steering_input", -wheel_pos * clampf(1.0 - absf(car_speed) / 45.0, 0.4, 1.0))
 		var hb := pad("hand", KEY_SPACE)
 		vbody.set("handbrake_input", hb)
 		vbody.set("clutch_input", hb)
-		var slide := hb > 0.0 or (absf(turn) > 0.0 and gas > 0.0 and absf(car_speed) > 8.0)
+		var slide := hb > 0.0 or (absf(wheel_pos) > 0.9 and gas > 0.0 and absf(car_speed) > 18.0)
 		drifting = move_toward(drifting, 1.0 if slide else 0.0, delta * (4.0 if slide else 1.5))
 		for n_ in ["WheelRearLeft", "WheelRearRight"]:
 			var w = vbody.get_node(n_)
 			var ground: String = w.get("surface_type")
 			var cofs: Dictionary = w.get("coefficient_of_friction")
 			if cofs.has(ground):
-				w.set("current_cof", float(cofs[ground]) * lerpf(1.0, 0.78, drifting))
+				w.set("current_cof", float(cofs[ground]) * lerpf(1.0, 0.8 if hb > 0.0 else 0.92, drifting))
 		# урон только от настоящего удара кузовом, не при посадке и не от неровностей
 		var now := vbody.linear_velocity
 		var bump := Vector2(now.x - last_v.x, now.z - last_v.z).length()
@@ -1377,6 +1382,24 @@ func make_car_ui():
 	dash.visible = false
 	dash.draw.connect(draw_dash)
 	layer.add_child(dash)
+	var hiss := PackedByteArray()
+	hiss.resize(22050)
+	var soft_noise := 0.0
+	for i in 22050:
+		var x := i / 22050.0 * TAU
+		soft_noise = lerpf(soft_noise, randf_range(-1.0, 1.0), 0.35)
+		var val := sin(x * 880.0 + sin(x * 13.0) * 3.0) * 0.35 + sin(x * 1320.0 + sin(x * 7.0) * 2.0) * 0.15 + soft_noise * 0.5
+		hiss[i] = int(clampf(val, -1.0, 1.0) * 70.0) & 255
+	var screech := AudioStreamWAV.new()
+	screech.format = AudioStreamWAV.FORMAT_8_BITS
+	screech.mix_rate = 22050
+	screech.data = hiss
+	screech.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	screech.loop_end = 22049
+	skid = AudioStreamPlayer.new()
+	skid.stream = screech
+	skid.volume_db = -9
+	add_child(skid)
 	var tone := PackedByteArray()
 	tone.resize(22050)
 	for i in 22050:
@@ -1495,6 +1518,9 @@ func smoke_step(on: bool):
 	puff_wait -= dt
 	var side := absf(vbody.linear_velocity.dot(vbody.global_transform.basis.x))
 	var hard := on and (drifting > 0.5 and absf(car_speed) > 4.0 or side > 2.5)
+	var squeal: bool = hard and vbody.get_node("WheelRearLeft").is_colliding()
+	if squeal != skid.playing:
+		skid.playing = squeal
 	if hard and puff_wait <= 0.0:
 		puff_wait = 0.05
 		for n_ in ["WheelRearLeft", "WheelRearRight"]:
