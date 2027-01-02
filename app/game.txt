@@ -89,10 +89,13 @@ var skid: AudioStreamPlayer
 var wheel_pos := 0.0
 var cam_near := 0.0
 var engine_on := false
+var other: Dictionary = {}
 # у каждой машины свои настройки; новую добавлять сюда же
 const CARS := {
 	"vaz2107": {"mass": 1100.0, "power": 0.72, "steer_angle": 0.46, "steer_speed": 1.4, "fast_speed": 32.0, "fast_steer": 0.3,
-		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0},
+		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0, "radius": 0.311},
+	"e30": {"mass": 1150.0, "power": 0.95, "steer_angle": 0.58, "steer_speed": 2.2, "fast_speed": 45.0, "fast_steer": 0.4,
+		"countersteer": 0.6, "brake": 0.9, "grip_hand": 0.75, "grip_slide": 0.86, "slide_speed": 12.0, "radius": 0.3},
 }
 const KEY_ICON := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7.5\" cy=\"12\" r=\"4.5\"/><path d=\"M12 12h10M18 12v4M21.5 12v3\"/></svg>"
 var tune: Dictionary = CARS["vaz2107"]
@@ -274,6 +277,79 @@ func make_extra():
 	vbody.rotation.y = float(data.yaw) + PI
 	sync_car()
 	make_car_ui()
+	make_e30()
+
+# вторая машина: пока одна активная (car, vbody...), другая лежит в other
+func swap_car():
+	var was := {"car": car, "vbody": vbody, "door": door, "tune": tune, "health": health, "torque": torque, "beams": beams, "tails": tails, "car_age": car_age}
+	car = other.car
+	vbody = other.vbody
+	door = other.door
+	tune = other.tune
+	health = other.health
+	torque = other.torque
+	beams = other.beams
+	tails = other.tails
+	car_age = other.car_age
+	other = was
+
+func make_e30():
+	if not files.has("car/e30.bin"):
+		return
+	other = {"car": Node3D.new(), "vbody": null, "door": Node3D.new(), "tune": CARS["e30"], "health": 100.0, "torque": 0.0, "beams": [], "tails": [], "car_age": 0.0}
+	swap_car()
+	var model := glb(files["car/e30.bin"])
+	car.add_child(model)
+	door.position = Vector3(0.8, 0.0, 0.66)
+	car.add_child(door)
+	var w: MeshInstance3D = model.find_child("Wheel", true, false)
+	w.get_parent().remove_child(w)
+	for part in model.find_children("*", "MeshInstance3D", true, false):
+		cut_door(part)
+	vbody = load("res://addons/gevp/scenes/arcade_car.tscn").instantiate()
+	vbody.get_node("body").visible = false
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.6, 0.8, 4.0)
+	var cs: CollisionShape3D = vbody.get_node("CollisionShape3D")
+	cs.shape = shape
+	cs.position = Vector3(0, 0.75, 0)
+	for spot in [["WheelFrontLeft", -1, -1], ["WheelFrontRight", 1, -1], ["WheelRearLeft", -1, 1], ["WheelRearRight", 1, 1]]:
+		var ray: Node3D = vbody.get_node(spot[0])
+		ray.position = Vector3(spot[1] * 0.712, 0.45, spot[2] * 1.29)
+		var holder: Node3D = ray.get_child(0)
+		for old in holder.get_children():
+			old.visible = false
+		var tire := MeshInstance3D.new()
+		tire.mesh = w.mesh
+		tire.material_override = w.material_override
+		tire.transform = w.transform
+		if spot[1] < 0:
+			tire.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * tire.transform
+		holder.add_child(tire)
+	w.free()
+	for p in ["front_tire_radius", "rear_tire_radius"]:
+		vbody.set(p, tune.radius)
+	vbody.set("vehicle_mass", tune.mass)
+	vbody.set("front_torque_split", 0.0)
+	vbody.set("variable_torque_split", false)
+	vbody.set("traction_control_max_slip", 8.0)
+	vbody.set("enable_stability", true)
+	vbody.set("countersteer_assist", tune.countersteer)
+	vbody.set("max_steering_angle", tune.steer_angle)
+	vbody.contact_monitor = true
+	vbody.max_contacts_reported = 4
+	torque = float(vbody.get("max_torque")) * float(tune.power)
+	vbody.set("max_torque", torque)
+	add_child(car)
+	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
+	var side_way := Vector3(ahead.z, 0, -ahead.x)
+	add_child(vbody)
+	vbody.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	vbody.global_position = start + ahead * 3.0 + side_way * 5.8 + Vector3(0, 0.35, 0)
+	vbody.rotation.y = float(data.yaw) + PI
+	sync_car()
+	make_lamps()
+	swap_car()
 
 func sync_car():
 	car.transform = Transform3D(vbody.global_transform.basis * Basis(Vector3.UP, PI), vbody.global_position)
@@ -390,7 +466,11 @@ func foe_step(delta):
 			foe_skel.set_bone_pose_position(b, Vector3(p[i][0], p[i][1], p[i][2]))
 
 func near_car() -> bool:
-	return car != null and hero.position.distance_to(car.position) < 3.4
+	if car == null:
+		return false
+	if drive == 0 and other.has("car") and hero.position.distance_to(other.car.position) < hero.position.distance_to(car.position):
+		swap_car()
+	return hero.position.distance_to(car.position) < 3.4
 
 func seat() -> Vector3:
 	return car.transform * Vector3(0.36, 0.0, -0.2)
@@ -479,7 +559,7 @@ func car_step(delta):
 		var g := int(vbody.get("current_gear"))
 		var ratios = vbody.get("gear_ratios")
 		if gas > 0.0 and g >= 1 and g < ratios.size() and not vbody.get("is_shifting"):
-			var rpm: float = float(ratios[g - 1]) * float(vbody.get("final_drive")) * now.length() / 0.311 * 9.5493
+			var rpm: float = float(ratios[g - 1]) * float(vbody.get("final_drive")) * now.length() / float(tune.radius) * 9.5493
 			if rpm > float(vbody.get("max_rpm")) * 0.79:
 				vbody.call("shift", 1)
 		car_age = 0.0
@@ -722,7 +802,7 @@ func _ready():
 	light()
 	ui()
 	credit = Label.new()
-	credit.text = "Автоматы: wburton (CC BY 4.0), Charckes (Sketchfab) · ВАЗ-2107: Arkady Gribachev (CC BY 4.0), изменён · Физика: Easy Vehicle Physics (MIT, D. Shoemaker)"
+	credit.text = "Автоматы: wburton (CC BY 4.0), Charckes (Sketchfab) · BMW E30: ROH3D (CC BY 4.0), изменён · ВАЗ-2107: Arkady Gribachev (CC BY 4.0), изменён · Физика: Easy Vehicle Physics (MIT, D. Shoemaker)"
 	credit.add_theme_font_size_override("font_size", 14)
 	credit.visible = false
 	layer.add_child(credit)
@@ -1124,8 +1204,16 @@ func _physics_process(delta):
 	if foe:
 		foe_step(delta)
 	if drive > 0:
+		if other.has("car"):
+			swap_car()
+			car_idle(delta)
+			swap_car()
 		car_step(delta)
 		return
+	if other.has("car"):
+		swap_car()
+		car_idle(delta)
+		swap_car()
 	if car and drive == 0:
 		car_idle(delta)
 	var kb := Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
@@ -1447,19 +1535,7 @@ func make_car_ui():
 	horn = AudioStreamPlayer.new()
 	horn.stream = beep
 	add_child(horn)
-	for side in [-0.55, 0.55]:
-		var spot := SpotLight3D.new()
-		spot.position = Vector3(side, 0.7, 2.1)
-		spot.rotation = Vector3(-0.1, PI, 0)
-		spot.spot_range = 24.0
-		spot.spot_angle = 30.0
-		spot.light_energy = 6.0
-		spot.light_color = Color(1.0, 0.94, 0.8)
-		spot.visible = false
-		car.add_child(spot)
-		beams.append(spot)
-		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
-		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
+	make_lamps()
 	var loop := AudioStreamWAV.new()
 	loop.format = AudioStreamWAV.FORMAT_16_BITS
 	loop.mix_rate = 44100
@@ -1589,3 +1665,18 @@ func lamp(pos: Vector3, color: Color) -> MeshInstance3D:
 	m.visible = false
 	car.add_child(m)
 	return m
+
+func make_lamps():
+	for side in [-0.55, 0.55]:
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(side, 0.7, 2.1)
+		spot.rotation = Vector3(-0.1, PI, 0)
+		spot.spot_range = 24.0
+		spot.spot_angle = 30.0
+		spot.light_energy = 6.0
+		spot.light_color = Color(1.0, 0.94, 0.8)
+		spot.visible = false
+		car.add_child(spot)
+		beams.append(spot)
+		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
+		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
