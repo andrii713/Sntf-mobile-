@@ -916,7 +916,20 @@ func ui():
 	layer.add_child(stick)
 	stick.add_child(knob)
 	knob.position = Vector2(35, 35)
-	for spec in [["hit", 67.0], ["jump", 51.0], ["crouch", 47.0], ["cam", 43.0]]:
+	# удар, прыжок и присед — рисунки без фона
+	for spec in [["hit", 101.0], ["jump", 83.0], ["crouch", 83.0]]:
+		var pic := circle(spec[1], Color(0, 0, 0, 0))
+		var png := Image.new()
+		png.load_png_from_buffer(FileAccess.get_file_as_bytes(files["hud_%s.png" % spec[0]]))
+		var tr := TextureRect.new()
+		tr.texture = ImageTexture.create_from_image(png)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.size = pic.size
+		tr.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		pic.add_child(tr)
+		layer.add_child(pic)
+		buttons[spec[0]] = pic
+	for spec in [["cam", 43.0]]:
 		var id: String = spec[0]
 		var s: float = spec[1]
 		var bg := circle(s, Color(0.086, 0.094, 0.114, 0.38))
@@ -1434,10 +1447,10 @@ func _process(delta):
 	layer.transform = Transform2D(PI / 2.0, Vector2(get_viewport().get_visible_rect().size.x, 0)) if tall else Transform2D.IDENTITY
 	var size := logical_size()
 	# места и размеры как в игре (экран 900x415, увеличено под 1280x590)
-	stick.position = Vector2(60, size.y - 48 - 120)
-	buttons.hit.position = Vector2(size.x - 76 - 67, size.y - 41 - 67)
-	buttons.jump.position = Vector2(size.x - 177 - 51, size.y - 47 - 51)
-	buttons.crouch.position = Vector2(size.x - 253 - 47, size.y - 48 - 47)
+	stick.position = Vector2(126, size.y - 48 - 120)
+	buttons.hit.position = Vector2(size.x - 110, size.y - 79) - buttons.hit.size / 2.0
+	buttons.jump.position = Vector2(size.x - 110, size.y - 178) - buttons.jump.size / 2.0
+	buttons.crouch.position = Vector2(size.x - 212, size.y - 74) - buttons.crouch.size / 2.0
 	buttons.cam.position = Vector2(size.x - 42 - 43, 87)
 	buttons.run.position = Vector2(size.x - 200, size.y - 185)
 	buttons.sit.position = Vector2(size.x - 290, size.y - 185)
@@ -1449,6 +1462,7 @@ func _process(delta):
 			ch_.text = "Выйти" if drive == 2 else ("Авто" if near_car() and not seated else "Сесть")
 	for id_ in ["hit", "jump", "crouch", "run"]:
 		buttons[id_].visible = drive == 0
+	buttons.run.visible = false
 	stick.visible = drive == 0
 	car_ui(size)
 	credit.visible = menu_open
