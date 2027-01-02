@@ -60,6 +60,7 @@ var save_t := 0.0
 var jump_wanted := false
 var layer: CanvasLayer
 var tall := false
+var drive: Node3D
 var screen := Vector2.ZERO
 
 func glb(path: String) -> Node3D:
@@ -268,6 +269,7 @@ func _ready():
 			await get_tree().create_timer(2.0).timeout
 	cover.get_parent().queue_free()
 	ready_to_play = true
+	make_car()
 	if "--shot" in OS.get_cmdline_user_args():
 		for i in 120:
 			await get_tree().process_frame
@@ -293,6 +295,27 @@ func _ready():
 			shots += 1
 			action = "" if name != "sit" else action
 		get_tree().quit()
+
+func script_from(name: String) -> GDScript:
+	var s := GDScript.new()
+	s.source_code = FileAccess.get_file_as_string(files[name])
+	return s if s.reload() == OK else null
+
+func make_car():
+	if not files.has("car/car.txt"):
+		return
+	var code := script_from("car/car.txt")
+	var vehicle := script_from("car/vehicle.txt")
+	var wheel := script_from("car/wheel.txt")
+	if code == null or vehicle == null or wheel == null:
+		return
+	drive = Node3D.new()
+	drive.set_script(code)
+	add_child(drive)
+	drive.setup(self, vehicle, wheel)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	drive.place(hero.global_position, yaw)
 
 func light():
 	var sun := DirectionalLight3D.new()
@@ -522,6 +545,8 @@ func logical_size() -> Vector2:
 	return Vector2(s.y, s.x) if tall else s
 
 func _input(e):
+	if drive and drive.car and drive.touch(e):
+		return
 	var size := logical_size()
 	var back := layer.transform.affine_inverse()
 	var at := Vector2.ZERO
@@ -602,6 +627,8 @@ func _physics_process(delta):
 	if not ready_to_play:
 		return
 	stream()
+	if drive and drive.driving:
+		return
 	var kb := Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
 	var v := move if move != Vector2.ZERO else kb
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
@@ -732,6 +759,10 @@ func _physics_process(delta):
 			f.store_string(JSON.stringify({"p": [hero.position.x, hero.position.y, hero.position.z], "yaw": yaw}))
 
 func _process(delta):
+	if drive and drive.driving:
+		turn_screen()
+		layer.transform = Transform2D(PI / 2.0, Vector2(get_viewport().get_visible_rect().size.x, 0)) if tall else Transform2D.IDENTITY
+		return
 	pose(delta)
 	var look := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var head := hero.position + Vector3(0, 1.5, 0)

@@ -1,0 +1,375 @@
+extends Node3D
+# ВАЗ 2107 на физике Godot Easy Vehicle Physics (MIT): автомат, дрифт, фары, повреждения
+
+const R := 0.311
+const TRACK := 0.715
+const BASE := 2.41
+const SPRING := 0.14
+const REST := 0.5
+
+var game
+var car: RigidBody3D
+var wheels: Array = []
+var cam: Camera3D
+var driving := false
+var health := 100.0
+var lights_on := false
+var held := {}
+var fingers := {}
+var pads := {}
+var beams: Array = []
+var tails: Array = []
+var smoke: Array = []
+var hood_smoke: CPUParticles3D
+var engine: AudioStreamPlayer
+var info: Label
+var last_v := Vector3.ZERO
+var torque := 230.0
+
+func setup(g, Vehicle, Wheel):
+	game = g
+	car = RigidBody3D.new()
+	car.set_script(Vehicle)
+	car.collision_layer = 2
+	car.collision_mask = 1
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1.6, 0.95, 3.9)
+	shape.shape = box
+	shape.position = Vector3(0, 0.82, 0)
+	car.add_child(shape)
+	var model: Node3D = game.glb(game.files["car/vaz.bin"])
+	var wheel_mesh: Node3D = model.find_child("Wheel", true, false)
+	wheel_mesh.get_parent().remove_child(wheel_mesh)
+	# в модели перед смотрит в +Z, в физике вперёд это -Z
+	model.rotation.y = PI
+	car.add_child(model)
+	var names := ["front_left_wheel", "front_right_wheel", "rear_left_wheel", "rear_right_wheel"]
+	for i in 4:
+		var side := -1.0 if i % 2 == 0 else 1.0
+		var ray := RayCast3D.new()
+		ray.set_script(Wheel)
+		ray.position = Vector3(side * TRACK, R + SPRING * (1.0 - REST), (-1.0 if i < 2 else 1.0) * BASE / 2.0)
+		ray.collision_mask = 1
+		var spin := Node3D.new()
+		var mesh: Node3D = wheel_mesh.duplicate()
+		mesh.position = Vector3.ZERO
+		if side > 0:
+			mesh.rotate_y(PI)
+		spin.add_child(mesh)
+		ray.add_child(spin)
+		ray.set("wheel_node", spin)
+		car.add_child(ray)
+		car.set(names[i], ray)
+		wheels.append(ray)
+	wheel_mesh.free()
+	var curve := Curve.new()
+	curve.add_point(Vector2(0, 0.5))
+	curve.add_point(Vector2(0.75, 1.0))
+	curve.add_point(Vector2(1, 0.76))
+	var gears: Array[float] = [3.4, 2.1, 1.43, 1.0, 0.84]
+	var set := {"vehicle_mass": 1050.0, "max_torque": torque, "max_rpm": 7000.0, "idle_rpm": 850.0, "torque_curve": curve,
+		"gear_ratios": gears, "final_drive": 4.1, "reverse_ratio": 3.5, "shift_time": 0.25,
+		"max_steering_angle": 0.75, "steering_slip_assist": 0.5, "countersteer_assist": 0.75,
+		"stability_yaw_engage_angle": 0.1, "stability_yaw_strength": 2.0, "stability_yaw_ground_multiplier": 4.0,
+		"front_torque_split": 0.0, "traction_control_max_slip": -1.0, "variable_torque_split": false,
+		"front_weight_distribution": 0.54, "center_of_gravity_height_offset": -0.18,
+		"front_spring_length": SPRING, "rear_spring_length": SPRING, "front_resting_ratio": REST, "rear_resting_ratio": REST,
+		"front_damping_ratio": 0.8, "rear_damping_ratio": 0.8, "front_tire_radius": R, "rear_tire_radius": R,
+		"front_tire_width": 185.0, "rear_tire_width": 185.0,
+		"tire_stiffnesses": {"Road": 10.0}, "coefficient_of_friction": {"Road": 2.0}, "rolling_resistance": {"Road": 1.0},
+		"lateral_grip_assist": {"Road": 0.05}, "longitudinal_grip_ratio": {"Road": 0.6}}
+	for key in set:
+		car.set(key, set[key])
+	car.freeze = true
+	add_child(car)
+	_make_lights()
+	_make_smoke()
+	cam = Camera3D.new()
+	cam.fov = 62
+	cam.near = 0.3
+	cam.far = 165
+	add_child(cam)
+	var stream := AudioStreamOggVorbis.load_from_file(game.files["car/motor.ogg"])
+	stream.loop = true
+	engine = AudioStreamPlayer.new()
+	engine.stream = stream
+	engine.volume_db = -8
+	add_child(engine)
+	_make_pads()
+
+# Ставим рядом с героем, где есть место и земля под всеми колёсами
+func place(near: Vector3, yaw: float):
+	var space := get_world_3d().direct_space_state
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(2.0, 1.0, 4.2)
+	var best := near + Vector3(cos(yaw), 0, -sin(yaw)) * 3.0
+	for dist in [3.0, 4.5, 6.0, 8.0, 11.0]:
+		var found := false
+		for n in 8:
+			var a: float = yaw + PI / 2.0 + n * PI / 4.0
+			var at: Vector3 = near + Vector3(sin(a), 0, cos(a)) * dist
+			var q := PhysicsShapeQueryParameters3D.new()
+			q.shape = shape
+			q.transform = Transform3D(Basis(Vector3.UP, yaw + PI), at + Vector3(0, 1.0, 0))
+			q.collision_mask = 1
+			if space.intersect_shape(q, 1).is_empty():
+				best = at
+				found = true
+				break
+		if found:
+			break
+	var down := PhysicsRayQueryParameters3D.create(best + Vector3(0, 1.5, 0), best + Vector3(0, -3, 0), 1)
+	var hit := space.intersect_ray(down)
+	if hit:
+		best.y = hit.position.y
+	car.global_transform = Transform3D(Basis(Vector3.UP, yaw + PI), best + Vector3(0, 0.05, 0))
+
+func _lamp(pos: Vector3, color: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := BoxMesh.new()
+	q.size = Vector3(0.18, 0.09, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = mat
+	m.mesh = q
+	m.position = pos
+	m.visible = false
+	car.add_child(m)
+	return m
+
+func _make_lights():
+	for side in [-0.55, 0.55]:
+		var s := SpotLight3D.new()
+		s.position = Vector3(side, 0.7, -2.05)
+		s.rotation.x = -0.09
+		s.spot_range = 24.0
+		s.spot_angle = 28.0
+		s.light_energy = 5.0
+		s.light_color = Color(1.0, 0.94, 0.8)
+		s.visible = false
+		car.add_child(s)
+		beams.append(s)
+		beams.append(_lamp(Vector3(side, 0.66, -2.08), Color(1.0, 0.96, 0.85)))
+		tails.append(_lamp(Vector3(side, 0.72, 2.08), Color(1.0, 0.05, 0.03)))
+
+func _particles(color: Color, size: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	var grad := GradientTexture2D.new()
+	grad.fill = GradientTexture2D.FILL_RADIAL
+	grad.fill_from = Vector2(0.5, 0.5)
+	grad.fill_to = Vector2(0.5, 0.0)
+	grad.gradient = Gradient.new()
+	grad.gradient.set_color(0, Color.WHITE)
+	grad.gradient.set_color(1, Color(1, 1, 1, 0))
+	mat.albedo_texture = grad
+	q.material = mat
+	p.mesh = q
+	var ramp := Gradient.new()
+	ramp.set_color(0, color)
+	ramp.set_color(1, Color(color.r, color.g, color.b, 0))
+	p.color_ramp = ramp
+	p.amount = 24
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.gravity = Vector3(0, 0.6, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.0
+	p.emitting = false
+	return p
+
+func _make_smoke():
+	for side in [-TRACK, TRACK]:
+		var p := _particles(Color(0.85, 0.85, 0.85, 0.55), 0.9)
+		p.position = Vector3(side, 0.15, BASE / 2.0)
+		car.add_child(p)
+		smoke.append(p)
+	hood_smoke = _particles(Color(0.18, 0.18, 0.18, 0.7), 0.8)
+	hood_smoke.position = Vector3(0, 1.0, -1.5)
+	car.add_child(hood_smoke)
+
+func _make_pads():
+	for spec in [["enter", "Сесть", 62], ["left", "◀", 84], ["right", "▶", 84], ["gas", "Газ", 84], ["brake", "Тормоз", 70], ["hand", "Ручник", 62], ["light", "Фары", 52], ["exit", "Выйти", 52]]:
+		var s: float = spec[2]
+		var bg: Panel = game.circle(s, Color(0.086, 0.094, 0.114, 0.45))
+		var label := Label.new()
+		label.text = spec[1]
+		label.size = Vector2(s, s)
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		label.add_theme_font_size_override("font_size", 28 if spec[1].length() == 1 else 15)
+		bg.add_child(label)
+		bg.visible = false
+		game.layer.add_child(bg)
+		pads[spec[0]] = bg
+	info = Label.new()
+	info.add_theme_font_size_override("font_size", 20)
+	info.visible = false
+	game.layer.add_child(info)
+
+func _near() -> bool:
+	return game.hero.global_position.distance_to(car.global_position) < 3.4
+
+func enter():
+	driving = true
+	car.freeze = false
+	car.sleeping = false
+	last_v = Vector3.ZERO
+	game.hero.visible = false
+	game.hero.process_mode = Node.PROCESS_MODE_DISABLED
+	game.move = Vector2.ZERO
+	game.stick_id = -1
+	game.look_id = -1
+	game.hold_id = -1
+	game.knob.position = Vector2(35, 35)
+	game.stick.visible = false
+	for k in game.buttons:
+		game.buttons[k].visible = false
+	game.menu_open = false
+	cam.global_position = car.global_position + car.global_basis.z * 5.5 + Vector3(0, 2.3, 0)
+	cam.current = true
+	engine.play()
+
+func leave():
+	if car.linear_velocity.length() > 3.0:
+		return
+	driving = false
+	held.clear()
+	fingers.clear()
+	var space := get_world_3d().direct_space_state
+	var out := car.global_position - car.global_basis.x * 1.5
+	for side in [-1.5, 1.5]:
+		var at: Vector3 = car.global_position + car.global_basis.x * side
+		var ray := PhysicsRayQueryParameters3D.create(car.global_position + Vector3(0, 1, 0), at + Vector3(0, 1, 0), 1)
+		if space.intersect_ray(ray).is_empty():
+			out = at
+			break
+	game.hero.global_position = out + Vector3(0, 0.1, 0)
+	game.hero.velocity = Vector3.ZERO
+	game.hero.visible = true
+	game.hero.process_mode = Node.PROCESS_MODE_INHERIT
+	game.cam.current = true
+	game.stick.visible = true
+	for k in ["hit", "jump", "crouch", "cam", "run", "menu"]:
+		game.buttons[k].visible = true
+	engine.stop()
+	for p in smoke:
+		p.emitting = false
+
+# true — касание забрала машина
+func touch(e) -> bool:
+	if not (e is InputEventScreenTouch or e is InputEventScreenDrag):
+		return driving
+	var at: Vector2 = game.layer.transform.affine_inverse() * e.position
+	var id := ""
+	for k in pads:
+		if pads[k].visible and Rect2(pads[k].position, pads[k].size).grow(8).has_point(at):
+			id = k
+	if not driving:
+		if id == "enter" and e is InputEventScreenTouch and e.pressed:
+			enter()
+			return true
+		return false
+	if e is InputEventScreenTouch and not e.pressed:
+		fingers.erase(e.index)
+		return true
+	# палец можно переводить между кнопками
+	if e is InputEventScreenTouch:
+		if id == "exit":
+			leave()
+		elif id == "light":
+			lights_on = not lights_on
+		else:
+			fingers[e.index] = id
+	elif fingers.has(e.index):
+		fingers[e.index] = id
+	return true
+
+func _down(id: String, key: int) -> float:
+	return 1.0 if fingers.values().has(id) or Input.is_key_pressed(key) else 0.0
+
+func _physics_process(delta):
+	if car == null or not driving:
+		# без водителя стоит на месте
+		if car and not car.freeze and car.linear_velocity.length() < 0.3:
+			car.freeze = true
+		return
+	var gas := _down("gas", KEY_W)
+	var brake := _down("brake", KEY_S)
+	car.steering_input = _down("left", KEY_A) - _down("right", KEY_D)
+	car.handbrake_input = _down("hand", KEY_SPACE)
+	car.clutch_input = car.handbrake_input
+	if car.current_gear == -1:
+		car.throttle_input = brake
+		car.brake_input = gas
+	else:
+		car.throttle_input = gas
+		car.brake_input = brake
+	var v := car.linear_velocity
+	var bump := (v - last_v).length()
+	last_v = v
+	if bump > 2.6:
+		health = max(0.0, health - (bump - 2.6) * 7.0)
+	car.max_torque = torque * (0.55 if health < 30.0 else 1.0)
+	if car.global_position.y < -3.0:
+		car.linear_velocity = Vector3.ZERO
+		car.global_position = game.start + Vector3(0, 0.5, 0)
+	game.hero.global_position = car.global_position
+
+func _process(_delta):
+	if car == null:
+		return
+	var size: Vector2 = game.logical_size()
+	var near: bool = not driving and game.ready_to_play and not game.seated and _near()
+	pads.enter.visible = near
+	pads.enter.position = Vector2(size.x - 370, size.y - 185)
+	for k in pads:
+		if k != "enter":
+			pads[k].visible = driving
+	info.visible = driving
+	var braking: bool = driving and car.brake_input > 0.1
+	for m in tails:
+		m.visible = braking or lights_on
+	for b in beams:
+		b.visible = lights_on
+	hood_smoke.emitting = health < 35.0
+	if not driving:
+		return
+	pads.left.position = Vector2(40, size.y - 130)
+	pads.right.position = Vector2(140, size.y - 130)
+	pads.gas.position = Vector2(size.x - 120, size.y - 140)
+	pads.brake.position = Vector2(size.x - 215, size.y - 100)
+	pads.hand.position = Vector2(size.x - 118, size.y - 225)
+	pads.light.position = Vector2(size.x - 80, 90)
+	pads.exit.position = Vector2(size.x - 145, 90)
+	info.position = Vector2(size.x / 2.0 - 120, size.y - 45)
+	info.text = "%d км/ч   %s   машина %d%%" % [int(car.speed * 3.6), "R" if car.current_gear == -1 else str(car.current_gear), int(health)]
+	for i in 2:
+		var w = wheels[2 + i]
+		smoke[i].emitting = w.is_colliding() and car.speed > 2.0 and (absf(w.slip_vector.x) > 0.5 or absf(w.slip_vector.y) > 0.8)
+	engine.pitch_scale = clamp(car.motor_rpm / 3000.0, 0.5, 2.6)
+	var back := car.global_basis.z
+	back.y = 0
+	back = back.normalized()
+	var head := car.global_position + Vector3(0, 1.3, 0)
+	var want := head + back * 5.5 + Vector3(0, 1.1, 0)
+	var q := PhysicsRayQueryParameters3D.create(head, want, 1)
+	var hit := get_world_3d().direct_space_state.intersect_ray(q)
+	if hit:
+		want = head + (hit.position - head) * 0.9
+	cam.global_position = cam.global_position.lerp(want, 0.18)
+	cam.look_at(head - back * 2.0)
+	if game.tall:
+		cam.rotate_object_local(Vector3.BACK, PI / 2.0)
+	cam.keep_aspect = Camera3D.KEEP_WIDTH if game.tall else Camera3D.KEEP_HEIGHT
+	game.yaw = atan2(-back.x, -back.z)
