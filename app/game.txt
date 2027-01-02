@@ -18,6 +18,8 @@ var loaded := {}
 var queue: Array = []
 var busy := false
 var ready_to_play := false
+var guard_t := 0.0
+var zoom := 0.0
 var combo := 0
 var combo_t := 0.0
 var queued := false
@@ -40,8 +42,8 @@ var was_air := false
 var gun: Node3D
 var flash: OmniLight3D
 var sfx: AudioStreamPlayer
-const MENU := [["roll","Кувырок"],["gun","Пистолет"],["dance","Танец"],["talk","Говорить"],["take","Взять"],["door","Дверь"],["push","Толкать"],["repair","Чинить"],["hurt","Удар по мне"],["fall","Упасть"]]
-const LOOPS := ["Block","Dance","Talk","Push","Repair","SitIdle","SitTalk"]
+const MENU := [["roll","Кувырок"],["gun","Оружие"],["dance","Танец"],["talk","Говорить"],["take","Взять"],["door","Дверь"],["push","Толкать"],["repair","Чинить"],["hurt","Удар по мне"],["fall","Упасть"]]
+const LOOPS := ["RifleIdle", "RifleWalk", "RifleRun", "RifleAim", "StrafeLeft", "StrafeRight", "RunBack", "JogFL", "JogFR", "JogBR", "Float", "Block","Dance","Talk","Push","Repair","SitIdle","SitTalk"]
 var worked := 0
 var cover: ColorRect
 var cover_text: Label
@@ -60,8 +62,404 @@ var save_t := 0.0
 var jump_wanted := false
 var layer: CanvasLayer
 var tall := false
-var drive: Node3D
 var screen := Vector2.ZERO
+
+var meta := {}
+var weapon := 1
+var rifle: Node3D
+var rflash: OmniLight3D
+var car: Node3D
+var vbody: RigidBody3D
+var brake_id := -1
+var car_age := 0.0
+# управление машиной как в старой веб-версии, фары и повреждения
+const K := 1.422
+const ICONS := {"left": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 4.500 7.500 12l7.500 7.500\"/></svg>", "right": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 4.500 7.500 7.500L9 19.500\"/></svg>", "lights": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5.500c5.500 0 9 2.500 9 6.500s-3.500 6.500-9 6.500c-1.500-4-1.500-9 0-13z\"/><path d=\"M8 7 3 8.500M7.500 12H2.500M8 17l-5-1.500\"/></svg>", "horn": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.500h3.500L14 5v14l-7.500-4.500H3z\"/><path d=\"M17.500 9 21 7.500M18 12h3.500M17.500 15l3.500 1.500\"/></svg>", "brake": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"40\" viewBox=\"0 0 56 40\" fill=\"none\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 11 28 30 47 11\" stroke=\"#ff5a5f\"/></svg>", "gas": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"64\" viewBox=\"0 0 56 64\" fill=\"none\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 28 28 10 47 28\" stroke=\"#4ee07a\"/><path d=\"M9 52 28 34 47 52\" stroke=\"#4ee07a\" opacity=\".45\"/></svg>", "hand": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ff9d96\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"6.500\"/><path d=\"M4.200 5.600a11 11 0 0 0 0 12.800M19.800 5.600a11 11 0 0 1 0 12.800\"/><path d=\"M10.600 15V9h2a1.900 1.900 0 0 1 0 3.800h-2\" stroke-width=\"1.700\"/></svg>", "exit": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7\"/><path d=\"M13 12H3m4-4-4 4 4 4\"/></svg>"}
+var pads := {}
+var fingers := {}
+var dash: Control
+var horn: AudioStreamPlayer
+var engine: AudioStreamPlayer
+var lights_on := false
+var health := 100.0
+var grace := 0.0
+var last_v := Vector3.ZERO
+var torque := 0.0
+var beams: Array = []
+var tails: Array = []
+var smoke: Array = []
+var hood_smoke: CPUParticles3D
+var drive := 0
+var car_speed := 0.0
+var wheels: Array = []
+var roll := 0.0
+var steer := 0.0
+var fall_v := 0.0
+var credit: Label
+var rifle2: Node3D
+var foe: CharacterBody3D
+var foe_body: Node3D
+var foe_skel: Skeleton3D
+var foe_anims := {}
+var foe_clip := "Idle"
+var foe_t := 0.0
+var foe_hp := 4
+var foe_dead := 0.0
+var foe_wait := 0.0
+var foe_home := Vector3.ZERO
+var landed := false
+var door: Node3D
+
+func cut_door(part: MeshInstance3D):
+	var keep := ArrayMesh.new()
+	var out := ArrayMesh.new()
+	var x: Transform3D = part.transform
+	for si in part.mesh.get_surface_count():
+		var arr: Array = part.mesh.surface_get_arrays(si)
+		var v: PackedVector3Array = arr[Mesh.ARRAY_VERTEX]
+		var ids: PackedInt32Array = arr[Mesh.ARRAY_INDEX] if arr[Mesh.ARRAY_INDEX] != null else PackedInt32Array(range(v.size()))
+		var a := PackedInt32Array()
+		var b := PackedInt32Array()
+		for i in range(0, ids.size(), 3):
+			var c: Vector3 = x * ((v[ids[i]] + v[ids[i + 1]] + v[ids[i + 2]]) / 3.0)
+			var into: bool = c.x > 0.6 and c.z > -0.45 and c.z < 0.66 and c.y > 0.38
+			for k in 3:
+				if into:
+					b.append(ids[i + k])
+				else:
+					a.append(ids[i + k])
+		for pair in [[a, keep], [b, out]]:
+			if pair[0].size() > 0:
+				var copy := arr.duplicate()
+				copy[Mesh.ARRAY_INDEX] = pair[0]
+				pair[1].add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, copy)
+				pair[1].surface_set_material(pair[1].get_surface_count() - 1, part.get_active_material(si))
+	if out.get_surface_count() == 0:
+		return
+	part.mesh = keep
+	var leaf := MeshInstance3D.new()
+	leaf.mesh = out
+	leaf.material_override = part.material_override
+	leaf.transform = Transform3D(Basis(), -door.position) * x
+	door.add_child(leaf)
+
+func legs(show: bool):
+	for b in skel.get_bone_count():
+		if skel.get_bone_name(b).ends_with("_Calf"):
+			skel.set_bone_pose_scale(b, Vector3.ONE if show else Vector3.ONE * 0.01)
+
+func xf(v: Array) -> Transform3D:
+	return Transform3D(Vector3(v[0], v[1], v[2]), Vector3(v[3], v[4], v[5]), Vector3(v[6], v[7], v[8]), Vector3(v[9], v[10], v[11]))
+
+func make_extra():
+	meta = JSON.parse_string(FileAccess.get_file_as_string("res://hero.json"))
+	var hand := BoneAttachment3D.new()
+	skel.add_child(hand)
+	hand.bone_name = "Bip01_R_Hand"
+	rifle = Node3D.new()
+	hand.add_child(rifle)
+	rifle.transform = xf(meta.rifle_d)
+	rifle.add_child(glb("res://ak.bin"))
+	rifle.visible = false
+	rifle2 = Node3D.new()
+	hand.add_child(rifle2)
+	rifle2.transform = xf(meta.rifle2_c)
+	rifle2.add_child(glb("res://ak2.bin"))
+	rifle2.visible = false
+	make_foe()
+	rflash = OmniLight3D.new()
+	rflash.light_color = Color(1.0, 0.75, 0.35)
+	rflash.light_energy = 3.0
+	rflash.omni_range = 4.0
+	rflash.visible = false
+	hand.add_child(rflash)
+	rflash.position = Vector3(0, 0.3, 0)
+	car = Node3D.new()
+	var model := glb("res://car.bin")
+	car.add_child(model)
+	var win = model.find_child("Windows", true, false)
+	if win:
+		var gm := StandardMaterial3D.new()
+		gm.albedo_color = Color(0.16, 0.2, 0.22, 0.34)
+		gm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		gm.roughness = 0.1
+		gm.cull_mode = BaseMaterial3D.CULL_DISABLED
+		win.material_override = gm
+	door = Node3D.new()
+	door.position = Vector3(0.78, 0.0, 0.66)
+	car.add_child(door)
+	for part_name in ["CarBody", "Windows", "Details"]:
+		var part = model.find_child(part_name, true, false)
+		if part is MeshInstance3D:
+			cut_door(part)
+	var w = model.find_child("Wheel", true, false)
+	w.get_parent().remove_child(w)
+	vbody = load("res://addons/gevp/scenes/arcade_car.tscn").instantiate()
+	vbody.get_node("body").visible = false
+	var shape := BoxShape3D.new()
+	shape.size = Vector3(1.6, 0.8, 4.0)
+	var cs: CollisionShape3D = vbody.get_node("CollisionShape3D")
+	cs.shape = shape
+	cs.position = Vector3(0, 0.75, 0)
+	for spot in [["WheelFrontLeft", -1, -1], ["WheelFrontRight", 1, -1], ["WheelRearLeft", -1, 1], ["WheelRearRight", 1, 1]]:
+		var ray: Node3D = vbody.get_node(spot[0])
+		ray.position = Vector3(spot[1] * 0.715, 0.46, spot[2] * 1.205)
+		var holder: Node3D = ray.get_child(0)
+		for old in holder.get_children():
+			old.visible = false
+		var tire := MeshInstance3D.new()
+		tire.mesh = w.mesh
+		tire.material_override = w.material_override
+		tire.basis = w.transform.basis
+		if spot[1] < 0:
+			tire.basis = Basis(Vector3.UP, PI) * tire.basis
+		holder.add_child(tire)
+	w.free()
+	for p in ["front_tire_radius", "rear_tire_radius"]:
+		vbody.set(p, 0.311)
+	vbody.set("vehicle_mass", 1100.0)
+	vbody.contact_monitor = true
+	vbody.max_contacts_reported = 4
+	torque = float(vbody.get("max_torque"))
+	add_child(car)
+	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
+	var side_way := Vector3(ahead.z, 0, -ahead.x)
+	add_child(vbody)
+	vbody.freeze_mode = RigidBody3D.FREEZE_MODE_STATIC
+	vbody.global_position = start + ahead * 3.0 + side_way * 2.6 + Vector3(0, 0.35, 0)
+	vbody.rotation.y = float(data.yaw) + PI
+	sync_car()
+	make_car_ui()
+
+func sync_car():
+	car.transform = Transform3D(vbody.global_transform.basis * Basis(Vector3.UP, PI), vbody.global_position)
+
+func car_idle(delta):
+	sync_car()
+	car_age += delta
+	vbody.set("throttle_input", 0.0)
+	vbody.set("steering_input", 0.0)
+	vbody.set("brake_input", 0.6)
+	vbody.set("handbrake_input", 1.0)
+	# замораживаем только далеко от героя, где город под машиной может выгрузиться
+	var far := hero.position.distance_to(vbody.global_position) > 45.0
+	if vbody.freeze != far:
+		vbody.freeze = far
+
+func make_foe():
+	foe_anims = JSON.parse_string(FileAccess.get_file_as_string("res://enemy.json"))
+	foe = CharacterBody3D.new()
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.28
+	cap.height = 1.7
+	cs.shape = cap
+	cs.position.y = 0.85
+	foe.add_child(cs)
+	foe_body = glb("res://enemy.bin")
+	foe.add_child(foe_body)
+	foe_skel = find_skel(foe_body)
+	add_child(foe)
+	hero.add_collision_exception_with(foe)
+	foe.add_collision_exception_with(hero)
+	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
+	foe_home = start + ahead * 10.0 - Vector3(ahead.z, 0, -ahead.x) * 5.0 + Vector3(0, 0.3, 0)
+	foe.position = foe_home
+
+func foe_hurt():
+	if foe_dead > 0:
+		return
+	foe_hp -= 1
+	if foe_hp <= 0:
+		foe_dead = 7.0
+		foe.get_child(0).set_deferred("disabled", true)
+	foe_wait = 0.7
+	foe_clip = "Idle"
+	foe_t = 0.0
+
+func hit_foe_shot():
+	var to := foe.position - hero.position
+	if to.length() < 30.0 and abs(angle_difference(yaw, atan2(to.x, to.z))) < 0.16 + 0.5 / max(to.length(), 1.0):
+		foe_hurt()
+
+func foe_step(delta):
+	var to := hero.position - foe.position
+	to.y = 0
+	var dist := to.length()
+	# мои удары
+	var punching := action.begins_with("Hit") and action != "HitChest"
+	if not punching or t < 0.1:
+		landed = false
+	elif not landed and t > float(data.anims[action].dur) * 0.45 and dist < 1.5 and abs(angle_difference(body.rotation.y, atan2(-to.x, -to.z))) < 1.2:
+		landed = true
+		foe_hurt()
+	if foe_dead > 0:
+		foe_dead -= delta
+		foe_body.rotation.x = move_toward(foe_body.rotation.x, -PI / 2.0, 4.0 * delta)
+		foe_body.position.y = move_toward(foe_body.position.y, 0.15, delta)
+		if foe_dead <= 0:
+			foe.position = foe_home
+			foe_hp = 4
+			foe_body.rotation.x = 0.0
+			foe_body.position.y = 0.0
+			foe.get_child(0).disabled = false
+		return
+	foe_wait -= delta
+	var next := "Idle"
+	var speed := 0.0
+	if drive == 0 and dist < 5.0:
+		foe_body.rotation.y = lerp_angle(foe_body.rotation.y, atan2(to.x, to.z), 1.0 - exp(-8.0 * delta))
+		if foe_clip == "Hit1" and foe_t < float(foe_anims.Hit1.dur):
+			next = "Hit1"
+			if foe_t > float(foe_anims.Hit1.dur) * 0.5 and foe_t - delta <= float(foe_anims.Hit1.dur) * 0.5 and dist < 1.4 and action == "":
+				start_action("HitChest")
+		elif foe_wait <= 0:
+			if dist < 1.1:
+				next = "Hit1"
+				foe_wait = 1.6
+				foe_t = 0.0
+			elif dist > 1.1:
+				next = "Walk"
+				speed = 1.5
+	if dist < 0.8 and drive == 0:
+		speed = -2.0
+	foe.velocity = to.normalized() * speed + Vector3(0, 0.0 if foe.is_on_floor() else foe.velocity.y - 12.0 * delta, 0)
+	foe.move_and_slide()
+	if next != foe_clip:
+		foe_clip = next
+		foe_t = 0.0
+	foe_t += delta
+	var a = foe_anims[foe_clip]
+	var k := 1.0 - exp(-18.0 * delta)
+	for b in foe_skel.get_bone_count():
+		var n := foe_skel.get_bone_name(b)
+		if not a.bones.has(n):
+			continue
+		var q: Array = a.bones[n].q
+		var i := int(fmod(foe_t, float(a.dur)) / float(a.dur) * q.size()) % q.size()
+		foe_skel.set_bone_pose_rotation(b, foe_skel.get_bone_pose_rotation(b).slerp(Quaternion(q[i][0], q[i][1], q[i][2], q[i][3]).normalized(), k))
+		var p = a.bones[n].get("p")
+		if p:
+			foe_skel.set_bone_pose_position(b, Vector3(p[i][0], p[i][1], p[i][2]))
+
+func near_car() -> bool:
+	return car != null and hero.position.distance_to(car.position) < 3.4
+
+func seat() -> Vector3:
+	return car.transform * Vector3(0.36, 0.0, -0.2)
+
+# где должен стоять герой, чтобы движение закончилось на сиденье
+func seated_place():
+	var e: Array = meta.CarIn1
+	var turn := car.rotation.y - float(e[3])
+	var p := seat() - Basis(Vector3.UP, turn) * Vector3(e[0], 0, e[2])
+	hero.position = Vector3(p.x, car.position.y, p.z)
+	body.rotation.y = turn
+
+func enter_car():
+	drive = 1
+	fingers.clear()
+	grace = 1.5
+	last_v = Vector3.ZERO
+	stick_id = -1
+	move = Vector2.ZERO
+	knob.position = Vector2(35, 35)
+	armed = false
+	crouching = false
+	sprint = false
+	car_speed = 0.0
+	hero.velocity = Vector3.ZERO
+	hero.get_child(0).disabled = true
+	seated_place()
+	snap = true
+	start_action("CarIn")
+
+func exit_car():
+	drive = 3
+	car_speed = 0.0
+	vbody.linear_velocity = Vector3.ZERO
+	vbody.angular_velocity = Vector3.ZERO
+	brake_id = -1
+	fingers.clear()
+	var turn := car.rotation.y - float(meta.CarOut0[3])
+	var p := seat() - Basis(Vector3.UP, turn) * Vector3(meta.CarOut0[0], 0, meta.CarOut0[2])
+	hero.position = Vector3(p.x, car.position.y, p.z)
+	body.rotation.y = turn
+	snap = true
+	start_action("CarOut")
+
+func car_step(delta):
+	var v := move
+	if v == Vector2.ZERO:
+		v = Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
+	var gas := 0.0
+	var turn := 0.0
+	if drive == 2:
+		gas = clampf(pad("gas", KEY_W) - pad("brake", KEY_S), -1.0, 1.0)
+		turn = pad("right", KEY_D) - pad("left", KEY_A)
+	if drive == 2:
+		vbody.sleeping = false
+		var reverse: bool = vbody.get("current_gear") == -1
+		var go := maxf(gas, 0.0)
+		var back := maxf(-gas, 0.0)
+		vbody.set("throttle_input", back if reverse else go)
+		vbody.set("brake_input", go if reverse else back)
+		vbody.set("steering_input", -turn)
+		var hb := pad("hand", KEY_SPACE)
+		vbody.set("handbrake_input", hb)
+		vbody.set("clutch_input", hb)
+		# урон только от настоящего удара кузовом, не при посадке и не от неровностей
+		var now := vbody.linear_velocity
+		var bump := Vector2(now.x - last_v.x, now.z - last_v.z).length()
+		last_v = now
+		grace -= delta
+		if grace <= 0.0 and vbody.get_contact_count() > 0 and bump > 2.6:
+			health = maxf(0.0, health - (bump - 2.6) * 7.0)
+		vbody.set("max_torque", torque * (0.55 if health < 30.0 else 1.0))
+		car_age = 0.0
+		sync_car()
+		car_speed = vbody.linear_velocity.dot(car.transform.basis.z)
+	else:
+		car_idle(delta)
+	t += delta * (1.8 if drive != 2 else 1.0)
+	var dur := float(data.anims[action].dur)
+	var part_ := clampf(t / dur, 0.0, 1.0)
+	var open := 0.0
+	if drive == 1:
+		open = smoothstep(0.08, 0.28, part_) * (1.0 - smoothstep(0.78, 0.98, part_))
+	elif drive == 3:
+		open = smoothstep(0.08, 0.28, part_) * (1.0 - smoothstep(0.7, 0.95, part_))
+	door.rotation.y = -1.15 * open
+	legs(not (drive == 2 or (drive == 1 and part_ > 0.7) or (drive == 3 and part_ < 0.25)))
+	if drive == 1:
+		seated_place()
+		body.position.y = -0.25 * smoothstep(0.35, 0.75, t / dur)
+		if t >= dur * 0.99:
+			drive = 2
+	if drive == 2:
+		seated_place()
+		t = dur * 0.99
+		body.position.y = -0.25
+		if look_id < 0 and abs(car_speed) > 1.0:
+			yaw = lerp_angle(yaw, car.rotation.y, 1.0 - exp(-3.0 * delta))
+	elif drive == 3:
+		body.position.y = -0.25 * (1.0 - smoothstep(0.1, 0.5, t / dur))
+		if t >= dur * 0.99:
+			var e: Array = meta.CarOut1
+			var base := body.rotation.y
+			hero.position += Basis(Vector3.UP, base) * Vector3(e[0], 0, e[2])
+			body.rotation.y = base + float(e[3])
+			body.position.y = 0.0
+			hero.get_child(0).disabled = false
+			drive = 0
+			door.rotation.y = 0.0
+			legs(true)
+			action = ""
+			clip = "Idle"
+			t = 0.0
+			snap = true
+			return
+	clip = action
 
 func glb(path: String) -> Node3D:
 	var doc := GLTFDocument.new()
@@ -256,6 +654,11 @@ func _ready():
 	cam.current = true
 	light()
 	ui()
+	credit = Label.new()
+	credit.text = "Автоматы: wburton (CC BY 4.0), Charckes (Sketchfab) · ВАЗ-2107: Arkady Gribachev (CC BY 4.0), изменён · Физика: Easy Vehicle Physics (MIT, D. Shoemaker)"
+	credit.add_theme_font_size_override("font_size", 14)
+	credit.visible = false
+	layer.add_child(credit)
 	if OS.has_feature("web"):
 		base_url = str(JavaScriptBridge.eval("new URL('city/', location.href).href"))
 	var first: Array = []
@@ -268,8 +671,8 @@ func _ready():
 			cover_text.text = "SNTF MOBILE\nНет связи, пробую ещё раз"
 			await get_tree().create_timer(2.0).timeout
 	cover.get_parent().queue_free()
+	make_extra()
 	ready_to_play = true
-	make_car()
 	if "--shot" in OS.get_cmdline_user_args():
 		for i in 120:
 			await get_tree().process_frame
@@ -295,27 +698,6 @@ func _ready():
 			shots += 1
 			action = "" if name != "sit" else action
 		get_tree().quit()
-
-func script_from(name: String) -> GDScript:
-	var s := GDScript.new()
-	s.source_code = FileAccess.get_file_as_string(files[name])
-	return s if s.reload() == OK else null
-
-func make_car():
-	if not files.has("car/car.txt"):
-		return
-	var code := script_from("car/car.txt")
-	var vehicle := script_from("car/vehicle.txt")
-	var wheel := script_from("car/wheel.txt")
-	if code == null or vehicle == null or wheel == null:
-		return
-	drive = Node3D.new()
-	drive.set_script(code)
-	add_child(drive)
-	drive.setup(self, vehicle, wheel)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	drive.place(hero.global_position, yaw)
 
 func light():
 	var sun := DirectionalLight3D.new()
@@ -380,7 +762,7 @@ func ui():
 		bg.add_child(icon)
 		layer.add_child(bg)
 		buttons[id] = bg
-	for spec in [["run","Рывок"],["sit","Сесть"],["menu","Действия"]] + MENU:
+	for spec in [["run","Рывок"],["brake","Ручник"],["sit","Сесть"],["menu","Действия"]] + MENU:
 		var bg := circle(86, Color(0.086, 0.094, 0.114, 0.55))
 		bg.size = Vector2(150, 58) if spec[0] == "menu" or MENU.any(func(x): return x[0] == spec[0]) else Vector2(62, 62)
 		var label := Label.new()
@@ -410,6 +792,21 @@ func start_action(name: String):
 	t = 0.0
 
 func shoot():
+	if weapon >= 2:
+		if action == "RifleReload" or action == "RifleFire":
+			return
+		if ammo == 0:
+			start_action("RifleReload")
+			return
+		ammo -= 1
+		aim_time = 2.5
+		start_action("RifleFire")
+		body.rotation.y = yaw
+		rflash.visible = true
+		hit_foe_shot()
+		sfx.play()
+		get_tree().create_timer(0.06).timeout.connect(func(): rflash.visible = false)
+		return
 	if action == "Reload" or action == "GunShoot":
 		return
 	if ammo == 0:
@@ -420,6 +817,7 @@ func shoot():
 	start_action("GunShoot")
 	body.rotation.y = yaw
 	flash.visible = true
+	hit_foe_shot()
 	sfx.play()
 	get_tree().create_timer(0.07).timeout.connect(func(): flash.visible = false)
 
@@ -436,6 +834,14 @@ func next_hit():
 	start_action("Hit%d" % combo)
 
 func press(id: String):
+	if id != "menu" and id != "cam" and drive > 0:
+		if id == "sit" and drive == 2:
+			exit_car()
+		return
+	if id == "sit" and not seated and near_car():
+		menu_open = false
+		enter_car()
+		return
 	if id == "menu":
 		menu_open = not menu_open
 		return
@@ -456,7 +862,10 @@ func press(id: String):
 		jump_wanted = true
 	elif id == "crouch":
 		crouching = not crouching
-		action = ""
+		if armed:
+			action = ""
+		else:
+			start_action("CrouchIn" if crouching else "CrouchOut")
 	elif id == "hit":
 		crouching = false
 		if armed:
@@ -470,9 +879,17 @@ func press(id: String):
 			left_hand = not left_hand
 			start_action("Jab" if left_hand else "Cross")
 	elif id == "gun":
-		armed = not armed
-		gun.visible = armed
 		action = ""
+		if not armed:
+			armed = true
+			weapon = 1
+			ammo = 12
+		elif weapon < 3:
+			weapon += 1
+			ammo = 30
+			start_action("RiflePull")
+		else:
+			armed = false
 	elif id == "sit":
 		var b = near_bench()
 		if b:
@@ -509,6 +926,8 @@ func make_gun():
 	gun = Node3D.new()
 	hand.add_child(gun)
 	var v = data.pistol
+	if "Bip01" in hand.bone_name and FileAccess.file_exists("res://hero.json"):
+		v = JSON.parse_string(FileAccess.get_file_as_string("res://hero.json")).pistol
 	gun.transform = Transform3D(Vector3(v[0], v[1], v[2]), Vector3(v[4], v[5], v[6]), Vector3(v[8], v[9], v[10]), Vector3(v[12], v[13], v[14]))
 	gun.add_child(glb(files["pistol.bin"]))
 	gun.visible = false
@@ -545,14 +964,14 @@ func logical_size() -> Vector2:
 	return Vector2(s.y, s.x) if tall else s
 
 func _input(e):
-	if drive and drive.car and drive.touch(e):
-		return
 	var size := logical_size()
 	var back := layer.transform.affine_inverse()
 	var at := Vector2.ZERO
 	var rel := Vector2.ZERO
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		at = back * e.position
+		if drive == 2 and car_touch(e, at):
+			return
 	if e is InputEventScreenDrag:
 		rel = back.basis_xform(e.relative)
 	if e is InputEventScreenTouch:
@@ -565,8 +984,10 @@ func _input(e):
 				if id == "hit":
 					hold_id = e.index
 					hold_t = 0.0
+				if id == "brake":
+					brake_id = e.index
 				press(id)
-			elif at.x < size.x * 0.4 and stick_id < 0:
+			elif drive == 0 and at.x < size.x * 0.4 and stick_id < 0:
 				stick_id = e.index
 			elif look_id < 0:
 				look_id = e.index
@@ -575,6 +996,8 @@ func _input(e):
 				stick_id = -1
 				move = Vector2.ZERO
 				knob.position = Vector2(35, 35)
+			if e.index == brake_id:
+				brake_id = -1
 			if e.index == hold_id:
 				hold_id = -1
 			if e.index == look_id:
@@ -608,17 +1031,21 @@ func pose(delta):
 	# с пистолетом на ходу ноги шагают, а руки держат оружие
 	var upper := ""
 	if armed and action == "" and clip != "GunIdle" and clip != "GunAim":
-		upper = "GunAim" if aim_time > 0 else "GunIdle"
+		upper = "GunAim" if aim_time > 0 else ("GunIdle" if clip == "Idle" else "")
+	if armed and weapon >= 2:
+		upper = ""
+		if action == "" and not clip.begins_with("Rifle"):
+			upper = "RifleAim" if aim_time > 0 else "RifleIdle"
 	for b in skel.get_bone_count():
 		var name := skel.get_bone_name(b).replace(" ", "_")
 		var from := clip
-		if upper != "" and ("Clavicle" in name or "Arm" in name or "Hand" in name or "Finger" in name):
+		if upper != "" and (("Spine" in name and weapon == 1) or "Clavicle" in name or "Arm" in name or "Hand" in name or "Finger" in name):
 			from = upper
 		var target = sample(from, t, name)
 		if target == null:
 			continue
 		skel.set_bone_pose_rotation(b, skel.get_bone_pose_rotation(b).slerp(target, k))
-		var p = a.bones[name].p if a.bones.has(name) else null
+		var p = a.bones[name].get("p") if a.bones.has(name) else null
 		if p:
 			var i: int = int(fmod(t, float(a.dur)) / float(a.dur) * p.size()) % int(p.size())
 			skel.set_bone_pose_position(b, skel.get_bone_pose_position(b).lerp(Vector3(p[i][0], p[i][1], p[i][2]), k))
@@ -627,8 +1054,13 @@ func _physics_process(delta):
 	if not ready_to_play:
 		return
 	stream()
-	if drive and drive.driving:
+	if foe:
+		foe_step(delta)
+	if drive > 0:
+		car_step(delta)
 		return
+	if car and drive == 0:
+		car_idle(delta)
 	var kb := Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
 	var v := move if move != Vector2.ZERO else kb
 	var fwd := Vector3(sin(yaw), 0, cos(yaw))
@@ -681,8 +1113,9 @@ func _physics_process(delta):
 			hero.velocity.y -= 12.0 * delta
 		hero.move_and_slide()
 		if floor and was_air and speed == 0 and action == "":
-			start_action("Land")
+			start_action("LandHard" if fall_v < -7.0 else "Land")
 		was_air = not floor
+		fall_v = hero.velocity.y if not floor else 0.0
 	jump_wanted = false
 	if turning <= 0:
 		was_still = speed == 0
@@ -690,7 +1123,7 @@ func _physics_process(delta):
 	if hero.position.y < -3:
 		hero.position = start
 	aim_time -= delta
-	t += delta
+	t += delta * (2.5 if action == "RiflePull" else 1.0)
 	# если удар держать, идёт сразу третий
 	if hold_id >= 0 and not armed and data.anims.has("Hit10"):
 		hold_t += delta
@@ -720,6 +1153,9 @@ func _physics_process(delta):
 		elif action == "SitOut":
 			seated = false
 			action = ""
+		elif action == "RifleReload":
+			ammo = 30
+			action = ""
 		elif action == "Reload":
 			ammo = 12
 			action = ""
@@ -732,8 +1168,12 @@ func _physics_process(delta):
 	var next := "Idle"
 	if armed:
 		next = "GunAim" if aim_time > 0 else "GunIdle"
+	if armed and weapon >= 2:
+		next = "RifleAim" if aim_time > 0 else "RifleIdle"
 	if action != "":
 		next = action
+	elif not seated and not floor and hero.velocity.y < -7.0:
+		next = "Float"
 	elif not seated and not floor and abs(hero.velocity.y) > 1.0:
 		next = "RunJump" if speed > 3 else "JumpStart"
 	elif speed > 5:
@@ -744,6 +1184,22 @@ func _physics_process(delta):
 		next = "CrouchWalk" if crouching else ("StartWalk" if starting > 0 else "Walk")
 	elif crouching:
 		next = "CrouchIdle"
+	if armed and weapon >= 2 and action == "" and floor and speed > 0 and not crouching:
+		next = "RifleRun" if speed > 3 else "RifleWalk"
+		if aim_time > 0:
+			var a2: float = angle_difference(body.rotation.y, atan2(step.x, step.z))
+			var ways := ["RifleWalk", "JogFL", "StrafeLeft", "RunBack", "RunBack", "JogBR", "StrafeRight", "JogFR"]
+			next = ways[posmod(int(round(a2 / (PI / 4.0))), 8)]
+	if armed and weapon >= 2 and hold_id >= 0 and action == "":
+		shoot()
+	# после удара герой ещё держит стойку, камера чуть ближе
+	if action.begins_with("Hit") and action != "HitChest":
+		guard_t = 2.0
+	else:
+		guard_t -= delta
+	if guard_t > 0 and next == "Idle" and data.anims.has("Guard"):
+		next = "Guard"
+	zoom = lerpf(zoom, 1.0 if guard_t > 0 else 0.0, 1.0 - exp(-4.0 * delta))
 	if turning > 0:
 		next = "Turn"
 	if next != clip:
@@ -759,24 +1215,38 @@ func _physics_process(delta):
 			f.store_string(JSON.stringify({"p": [hero.position.x, hero.position.y, hero.position.z], "yaw": yaw}))
 
 func _process(delta):
-	if drive and drive.driving:
-		turn_screen()
-		layer.transform = Transform2D(PI / 2.0, Vector2(get_viewport().get_visible_rect().size.x, 0)) if tall else Transform2D.IDENTITY
-		return
 	pose(delta)
+	if gun:
+		gun.visible = armed and weapon == 1
+	if rifle:
+		rifle.visible = armed and weapon == 2
+	if rifle2:
+		rifle2.visible = armed and weapon == 3
 	var look := Vector3(sin(yaw) * cos(pitch), sin(pitch), cos(yaw) * cos(pitch))
 	var head := hero.position + Vector3(0, 1.5, 0)
-	var want: Vector3 = head - look * [2.4, 1.6, 0.0][view]
+	var want: Vector3 = head - look * [2.4, 1.6, 0.0][view] * (1.0 - 0.12 * zoom)
 	body.visible = view != 2
 	if view == 2:
 		head += look * 0.2
 		want = head
 	var ray := PhysicsRayQueryParameters3D.create(head, want)
-	ray.exclude = [hero.get_rid()]
+	ray.exclude = [hero.get_rid(), vbody.get_rid()] if car else [hero.get_rid()]
 	var hit := get_world_3d().direct_space_state.intersect_ray(ray)
 	cam.position = head + (hit.position - head) * 0.9 if hit else want
 	cam.position.y = max(cam.position.y, hero.position.y + 0.3)
 	cam.look_at(head + look * 3.0)
+	if view != 2:
+		cam.position += cam.basis.x * 0.35
+	if drive == 2:
+		var top := car.position + Vector3(0, 1.6, 0)
+		var far_ := top - look * (5.5 if view == 0 else 4.0)
+		var q := PhysicsRayQueryParameters3D.create(top, far_)
+		q.exclude = [hero.get_rid(), vbody.get_rid()]
+		var h2 := get_world_3d().direct_space_state.intersect_ray(q)
+		cam.position = top + (h2.position - top) * 0.9 if h2 else far_
+		cam.position.y = max(cam.position.y, car.position.y + 0.6)
+		cam.look_at(top + look * 3.0)
+		body.visible = true
 	turn_screen()
 	if tall:
 		cam.rotate_object_local(Vector3.BACK, PI / 2.0)
@@ -791,7 +1261,18 @@ func _process(delta):
 	buttons.cam.position = Vector2(size.x - 42 - 43, 87)
 	buttons.run.position = Vector2(size.x - 200, size.y - 185)
 	buttons.sit.position = Vector2(size.x - 290, size.y - 185)
-	buttons.sit.visible = ready_to_play and (seated or near_bench() != null)
+	buttons.brake.position = Vector2(size.x - 210, size.y - 100)
+	buttons.brake.visible = false
+	buttons.sit.visible = ready_to_play and (drive == 0 and (seated or near_bench() != null or near_car()))
+	for ch_ in buttons.sit.get_children():
+		if ch_ is Label:
+			ch_.text = "Выйти" if drive == 2 else ("Авто" if near_car() and not seated else "Сесть")
+	for id_ in ["hit", "jump", "crouch", "run"]:
+		buttons[id_].visible = drive == 0
+	stick.visible = drive == 0
+	car_ui(size)
+	credit.visible = menu_open
+	credit.position = Vector2(size.x / 2.0 - 260, size.y - 28)
 	buttons.run.modulate = Color(1.6, 1.3, 0.5) if sprint else Color.WHITE
 	buttons.menu.position = Vector2(size.x / 2.0 - 75, 14)
 	for i in MENU.size():
@@ -801,3 +1282,212 @@ func _process(delta):
 	if cover and is_instance_valid(cover):
 		cover_text.size = logical_size()
 		cover.get_parent().transform = layer.transform
+
+func pad(id: String, key: int) -> float:
+	return 1.0 if fingers.values().has(id) or Input.is_key_pressed(key) else 0.0
+
+# true — касание забрала кнопка машины; палец можно переводить между кнопками
+func car_touch(e, at: Vector2) -> bool:
+	var id := ""
+	for k in pads:
+		if pads[k].visible and Rect2(pads[k].position, pads[k].size).grow(8).has_point(at):
+			id = k
+	if e is InputEventScreenDrag:
+		if not fingers.has(e.index):
+			return false
+		if id != "exit" and id != "lights":
+			fingers[e.index] = id
+		return true
+	if not e.pressed:
+		return fingers.erase(e.index)
+	if id == "":
+		return false
+	if id == "exit":
+		exit_car()
+	elif id == "lights":
+		lights_on = not lights_on
+		fingers[e.index] = ""
+	else:
+		fingers[e.index] = id
+	return true
+
+func make_car_ui():
+	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit"]:
+		var box := Vector2(70, 70)
+		match id:
+			"gas": box = Vector2(54, 100)
+			"hand": box = Vector2(38, 32)
+			"lights", "horn": box = Vector2(42, 42)
+			"exit": box = Vector2(38, 38)
+		var bg := Panel.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" else Color(0, 0, 0, 0)
+		st.set_corner_radius_all(int(box.x * K / 2.0))
+		bg.add_theme_stylebox_override("panel", st)
+		bg.size = box * K
+		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var img := Image.new()
+		img.load_svg_from_string(ICONS[id], 3.0)
+		var icon := TextureRect.new()
+		icon.texture = ImageTexture.create_from_image(img)
+		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		icon.size = Vector2(img.get_width(), img.get_height()) / 3.0 * K
+		icon.position = (bg.size - icon.size) / 2.0
+		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		bg.add_child(icon)
+		bg.pivot_offset = bg.size / 2.0
+		bg.visible = false
+		layer.add_child(bg)
+		pads[id] = bg
+	dash = Control.new()
+	dash.size = Vector2(140, 104) * K
+	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dash.visible = false
+	dash.draw.connect(draw_dash)
+	layer.add_child(dash)
+	var w := AudioStreamWAV.new()
+	w.format = AudioStreamWAV.FORMAT_8_BITS
+	w.mix_rate = 22050
+	var bytes := PackedByteArray()
+	bytes.resize(22050)
+	for i in 22050:
+		var x := i / 22050.0
+		bytes[i] = int((fmod(x * 415.0, 1.0) + fmod(x * 520.0, 1.0) - 1.0) * 55.0) & 255
+	w.data = bytes
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_end = 22050
+	horn = AudioStreamPlayer.new()
+	horn.stream = w
+	add_child(horn)
+	if files.has("car/motor.ogg"):
+		var motor := AudioStreamOggVorbis.load_from_file(files["car/motor.ogg"])
+		if motor:
+			motor.loop = true
+			engine = AudioStreamPlayer.new()
+			engine.stream = motor
+			engine.volume_db = -8
+			add_child(engine)
+	# перед машины смотрит в +Z
+	for side in [-0.55, 0.55]:
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(side, 0.7, 2.05)
+		spot.rotation = Vector3(-0.09, PI, 0)
+		spot.spot_range = 24.0
+		spot.spot_angle = 28.0
+		spot.light_energy = 5.0
+		spot.light_color = Color(1.0, 0.94, 0.8)
+		spot.visible = false
+		car.add_child(spot)
+		beams.append(spot)
+		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
+		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
+	for side in [-0.715, 0.715]:
+		var p := particles(Color(0.85, 0.85, 0.85, 0.55), 0.9)
+		p.position = Vector3(side, 0.15, -1.2)
+		car.add_child(p)
+		smoke.append(p)
+	hood_smoke = particles(Color(0.18, 0.18, 0.18, 0.7), 0.8)
+	hood_smoke.position = Vector3(0, 1.0, 1.5)
+	car.add_child(hood_smoke)
+
+func lamp(pos: Vector3, color: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := BoxMesh.new()
+	q.size = Vector3(0.18, 0.09, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = mat
+	m.mesh = q
+	m.position = pos
+	m.visible = false
+	car.add_child(m)
+	return m
+
+func particles(color: Color, size: float) -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var q := QuadMesh.new()
+	q.size = Vector2(size, size)
+	var mat := StandardMaterial3D.new()
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	mat.vertex_color_use_as_albedo = true
+	var grad := GradientTexture2D.new()
+	grad.fill = GradientTexture2D.FILL_RADIAL
+	grad.fill_from = Vector2(0.5, 0.5)
+	grad.fill_to = Vector2(0.5, 0.0)
+	grad.gradient = Gradient.new()
+	grad.gradient.set_color(0, Color.WHITE)
+	grad.gradient.set_color(1, Color(1, 1, 1, 0))
+	mat.albedo_texture = grad
+	q.material = mat
+	p.mesh = q
+	var ramp := Gradient.new()
+	ramp.set_color(0, color)
+	ramp.set_color(1, Color(color.r, color.g, color.b, 0))
+	p.color_ramp = ramp
+	p.amount = 24
+	p.lifetime = 0.9
+	p.local_coords = false
+	p.direction = Vector3.UP
+	p.spread = 35.0
+	p.gravity = Vector3(0, 0.6, 0)
+	p.initial_velocity_min = 0.3
+	p.initial_velocity_max = 1.0
+	p.emitting = false
+	return p
+
+func draw_dash():
+	var c := Vector2(70, 58) * K
+	var font := ThemeDB.fallback_font
+	var from := PI * 0.75
+	var full := PI * 1.5
+	var rev := clampf(float(vbody.get("motor_rpm")) / 7000.0, 0.0, 1.0)
+	var gear := int(vbody.get("current_gear"))
+	dash.draw_arc(c, 44 * K, from, from + full, 48, Color(1, 1, 1, 0.24), 6 * K, true)
+	dash.draw_arc(c, 44 * K, from, from + full * rev, 48, Color(1.0, 0.35, 0.37) if rev > 0.85 else Color.WHITE, 6 * K, true)
+	dash.draw_string(font, c + Vector2(-40 * K, 4 * K), str(int(absf(car_speed) * 3.6)), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(28 * K))
+	dash.draw_string(font, c + Vector2(-40 * K, 18 * K), "R" if gear == -1 else str(gear), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(13 * K))
+	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(50, 5) * K), Color(1, 1, 1, 0.24))
+	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(0.5 * health, 5) * K), Color(1.0, 0.35, 0.37) if health < 35.0 else Color(0.5, 0.94, 0.64))
+
+func car_ui(size: Vector2):
+	if pads.is_empty():
+		return
+	var on := drive == 2
+	for k in pads:
+		pads[k].visible = on
+		pads[k].modulate = Color(1.0, 0.85, 0.35) if (k == "lights" and lights_on) else Color.WHITE
+		pads[k].scale = Vector2.ONE * (1.18 if fingers.values().has(k) else 1.0)
+	dash.visible = on
+	var honk := on and pad("horn", KEY_H) > 0.0
+	if honk != horn.playing:
+		horn.playing = honk
+	if engine:
+		if on != engine.playing:
+			engine.playing = on
+		engine.pitch_scale = clampf(float(vbody.get("motor_rpm")) / 3000.0, 0.5, 2.6)
+	var braking := on and float(vbody.get("brake_input")) > 0.1
+	for m in tails:
+		m.visible = braking or lights_on
+	for b in beams:
+		b.visible = lights_on
+	hood_smoke.emitting = health < 35.0
+	var rear := ["WheelRearLeft", "WheelRearRight"]
+	for i in 2:
+		var w = vbody.get_node(rear[i])
+		var slip: Vector2 = w.get("slip_vector")
+		smoke[i].emitting = on and w.is_colliding() and absf(car_speed) > 2.0 and (absf(slip.x) > 0.5 or absf(slip.y) > 0.8)
+	if not on:
+		return
+	pads.left.position = Vector2(22 * K, size.y - (20 + 72) * K)
+	pads.right.position = Vector2((22 + 80) * K, size.y - (20 + 72) * K)
+	pads.gas.position = Vector2(size.x - (24 + 54) * K, size.y - (20 + 100) * K)
+	pads.brake.position = Vector2(size.x - (24 + 64 + 70) * K, size.y - (20 + 70) * K)
+	pads.hand.position = Vector2(size.x / 2.0 - 19 * K, size.y - (2 + 32) * K)
+	pads.lights.position = Vector2(size.x / 2.0 - 108 * K, size.y - (10 + 42) * K)
+	pads.horn.position = Vector2(size.x / 2.0 + 66 * K, size.y - (10 + 42) * K)
+	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
+	dash.position = Vector2(size.x / 2.0 - 70 * K, size.y - (8 + 104) * K)
+	dash.queue_redraw()
