@@ -72,23 +72,6 @@ var car: Node3D
 var vbody: RigidBody3D
 var brake_id := -1
 var car_age := 0.0
-# управление машиной как в старой веб-версии, фары и повреждения
-const K := 1.422
-const ICONS := {"left": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 4.500 7.500 12l7.500 7.500\"/></svg>", "right": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"56\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"3.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m9 4.500 7.500 7.500L9 19.500\"/></svg>", "lights": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M12 5.500c5.500 0 9 2.500 9 6.500s-3.500 6.500-9 6.500c-1.500-4-1.500-9 0-13z\"/><path d=\"M8 7 3 8.500M7.500 12H2.500M8 17l-5-1.500\"/></svg>", "horn": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M3 9.500h3.500L14 5v14l-7.500-4.500H3z\"/><path d=\"M17.500 9 21 7.500M18 12h3.500M17.500 15l3.500 1.500\"/></svg>", "brake": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"40\" viewBox=\"0 0 56 40\" fill=\"none\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 11 28 30 47 11\" stroke=\"#ff5a5f\"/></svg>", "gas": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"56\" height=\"64\" viewBox=\"0 0 56 64\" fill=\"none\" stroke-width=\"7\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M9 28 28 10 47 28\" stroke=\"#4ee07a\"/><path d=\"M9 52 28 34 47 52\" stroke=\"#4ee07a\" opacity=\".45\"/></svg>", "hand": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ff9d96\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"6.500\"/><path d=\"M4.200 5.600a11 11 0 0 0 0 12.800M19.800 5.600a11 11 0 0 1 0 12.800\"/><path d=\"M10.600 15V9h2a1.900 1.900 0 0 1 0 3.800h-2\" stroke-width=\"1.700\"/></svg>", "exit": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M10 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7\"/><path d=\"M13 12H3m4-4-4 4 4 4\"/></svg>"}
-var pads := {}
-var fingers := {}
-var dash: Control
-var horn: AudioStreamPlayer
-var engine: AudioStreamPlayer
-var lights_on := false
-var health := 100.0
-var grace := 0.0
-var last_v := Vector3.ZERO
-var torque := 0.0
-var beams: Array = []
-var tails: Array = []
-var smoke: Array = []
-var hood_smoke: CPUParticles3D
 var drive := 0
 var car_speed := 0.0
 var wheels: Array = []
@@ -218,9 +201,6 @@ func make_extra():
 	for p in ["front_tire_radius", "rear_tire_radius"]:
 		vbody.set(p, 0.311)
 	vbody.set("vehicle_mass", 1100.0)
-	vbody.contact_monitor = true
-	vbody.max_contacts_reported = 4
-	torque = float(vbody.get("max_torque"))
 	add_child(car)
 	var ahead := Vector3(sin(float(data.yaw)), 0, cos(float(data.yaw)))
 	var side_way := Vector3(ahead.z, 0, -ahead.x)
@@ -229,7 +209,6 @@ func make_extra():
 	vbody.global_position = start + ahead * 3.0 + side_way * 2.6 + Vector3(0, 0.35, 0)
 	vbody.rotation.y = float(data.yaw) + PI
 	sync_car()
-	make_car_ui()
 
 func sync_car():
 	car.transform = Transform3D(vbody.global_transform.basis * Basis(Vector3.UP, PI), vbody.global_position)
@@ -358,12 +337,6 @@ func seated_place():
 
 func enter_car():
 	drive = 1
-	fingers.clear()
-	grace = 1.5
-	last_v = Vector3.ZERO
-	stick_id = -1
-	move = Vector2.ZERO
-	knob.position = Vector2(35, 35)
 	armed = false
 	crouching = false
 	sprint = false
@@ -380,7 +353,6 @@ func exit_car():
 	vbody.linear_velocity = Vector3.ZERO
 	vbody.angular_velocity = Vector3.ZERO
 	brake_id = -1
-	fingers.clear()
 	var turn := car.rotation.y - float(meta.CarOut0[3])
 	var p := seat() - Basis(Vector3.UP, turn) * Vector3(meta.CarOut0[0], 0, meta.CarOut0[2])
 	hero.position = Vector3(p.x, car.position.y, p.z)
@@ -392,11 +364,8 @@ func car_step(delta):
 	var v := move
 	if v == Vector2.ZERO:
 		v = Vector2(int(Input.is_key_pressed(KEY_D)) - int(Input.is_key_pressed(KEY_A)), int(Input.is_key_pressed(KEY_S)) - int(Input.is_key_pressed(KEY_W)))
-	var gas := 0.0
-	var turn := 0.0
-	if drive == 2:
-		gas = clampf(pad("gas", KEY_W) - pad("brake", KEY_S), -1.0, 1.0)
-		turn = pad("right", KEY_D) - pad("left", KEY_A)
+	var gas := -v.y if drive == 2 else 0.0
+	var turn := v.x if drive == 2 else 0.0
 	if drive == 2:
 		vbody.sleeping = false
 		var reverse: bool = vbody.get("current_gear") == -1
@@ -405,17 +374,7 @@ func car_step(delta):
 		vbody.set("throttle_input", back if reverse else go)
 		vbody.set("brake_input", go if reverse else back)
 		vbody.set("steering_input", -turn)
-		var hb := pad("hand", KEY_SPACE)
-		vbody.set("handbrake_input", hb)
-		vbody.set("clutch_input", hb)
-		# урон только от настоящего удара кузовом, не при посадке и не от неровностей
-		var now := vbody.linear_velocity
-		var bump := Vector2(now.x - last_v.x, now.z - last_v.z).length()
-		last_v = now
-		grace -= delta
-		if grace <= 0.0 and vbody.get_contact_count() > 0 and bump > 2.6:
-			health = maxf(0.0, health - (bump - 2.6) * 7.0)
-		vbody.set("max_torque", torque * (0.55 if health < 30.0 else 1.0))
+		vbody.set("handbrake_input", 1.0 if brake_id >= 0 or Input.is_key_pressed(KEY_SPACE) else 0.0)
 		car_age = 0.0
 		sync_car()
 		car_speed = vbody.linear_velocity.dot(car.transform.basis.z)
@@ -970,8 +929,6 @@ func _input(e):
 	var rel := Vector2.ZERO
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:
 		at = back * e.position
-		if drive == 2 and car_touch(e, at):
-			return
 	if e is InputEventScreenDrag:
 		rel = back.basis_xform(e.relative)
 	if e is InputEventScreenTouch:
@@ -987,7 +944,7 @@ func _input(e):
 				if id == "brake":
 					brake_id = e.index
 				press(id)
-			elif drive == 0 and at.x < size.x * 0.4 and stick_id < 0:
+			elif at.x < size.x * 0.4 and stick_id < 0:
 				stick_id = e.index
 			elif look_id < 0:
 				look_id = e.index
@@ -1262,15 +1219,13 @@ func _process(delta):
 	buttons.run.position = Vector2(size.x - 200, size.y - 185)
 	buttons.sit.position = Vector2(size.x - 290, size.y - 185)
 	buttons.brake.position = Vector2(size.x - 210, size.y - 100)
-	buttons.brake.visible = false
-	buttons.sit.visible = ready_to_play and (drive == 0 and (seated or near_bench() != null or near_car()))
+	buttons.brake.visible = drive == 2
+	buttons.sit.visible = ready_to_play and (seated or near_bench() != null or drive == 2 or (drive == 0 and near_car()))
 	for ch_ in buttons.sit.get_children():
 		if ch_ is Label:
 			ch_.text = "Выйти" if drive == 2 else ("Авто" if near_car() and not seated else "Сесть")
 	for id_ in ["hit", "jump", "crouch", "run"]:
 		buttons[id_].visible = drive == 0
-	stick.visible = drive == 0
-	car_ui(size)
 	credit.visible = menu_open
 	credit.position = Vector2(size.x / 2.0 - 260, size.y - 28)
 	buttons.run.modulate = Color(1.6, 1.3, 0.5) if sprint else Color.WHITE
@@ -1282,212 +1237,3 @@ func _process(delta):
 	if cover and is_instance_valid(cover):
 		cover_text.size = logical_size()
 		cover.get_parent().transform = layer.transform
-
-func pad(id: String, key: int) -> float:
-	return 1.0 if fingers.values().has(id) or Input.is_key_pressed(key) else 0.0
-
-# true — касание забрала кнопка машины; палец можно переводить между кнопками
-func car_touch(e, at: Vector2) -> bool:
-	var id := ""
-	for k in pads:
-		if pads[k].visible and Rect2(pads[k].position, pads[k].size).grow(8).has_point(at):
-			id = k
-	if e is InputEventScreenDrag:
-		if not fingers.has(e.index):
-			return false
-		if id != "exit" and id != "lights":
-			fingers[e.index] = id
-		return true
-	if not e.pressed:
-		return fingers.erase(e.index)
-	if id == "":
-		return false
-	if id == "exit":
-		exit_car()
-	elif id == "lights":
-		lights_on = not lights_on
-		fingers[e.index] = ""
-	else:
-		fingers[e.index] = id
-	return true
-
-func make_car_ui():
-	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit"]:
-		var box := Vector2(70, 70)
-		match id:
-			"gas": box = Vector2(54, 100)
-			"hand": box = Vector2(38, 32)
-			"lights", "horn": box = Vector2(42, 42)
-			"exit": box = Vector2(38, 38)
-		var bg := Panel.new()
-		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" else Color(0, 0, 0, 0)
-		st.set_corner_radius_all(int(box.x * K / 2.0))
-		bg.add_theme_stylebox_override("panel", st)
-		bg.size = box * K
-		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var img := Image.new()
-		img.load_svg_from_string(ICONS[id], 3.0)
-		var icon := TextureRect.new()
-		icon.texture = ImageTexture.create_from_image(img)
-		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		icon.size = Vector2(img.get_width(), img.get_height()) / 3.0 * K
-		icon.position = (bg.size - icon.size) / 2.0
-		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		bg.add_child(icon)
-		bg.pivot_offset = bg.size / 2.0
-		bg.visible = false
-		layer.add_child(bg)
-		pads[id] = bg
-	dash = Control.new()
-	dash.size = Vector2(140, 104) * K
-	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dash.visible = false
-	dash.draw.connect(draw_dash)
-	layer.add_child(dash)
-	var w := AudioStreamWAV.new()
-	w.format = AudioStreamWAV.FORMAT_8_BITS
-	w.mix_rate = 22050
-	var bytes := PackedByteArray()
-	bytes.resize(22050)
-	for i in 22050:
-		var x := i / 22050.0
-		bytes[i] = int((fmod(x * 415.0, 1.0) + fmod(x * 520.0, 1.0) - 1.0) * 55.0) & 255
-	w.data = bytes
-	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	w.loop_end = 22050
-	horn = AudioStreamPlayer.new()
-	horn.stream = w
-	add_child(horn)
-	if files.has("car/motor.ogg"):
-		var motor := AudioStreamOggVorbis.load_from_file(files["car/motor.ogg"])
-		if motor:
-			motor.loop = true
-			engine = AudioStreamPlayer.new()
-			engine.stream = motor
-			engine.volume_db = -8
-			add_child(engine)
-	# перед машины смотрит в +Z
-	for side in [-0.55, 0.55]:
-		var spot := SpotLight3D.new()
-		spot.position = Vector3(side, 0.7, 2.05)
-		spot.rotation = Vector3(-0.09, PI, 0)
-		spot.spot_range = 24.0
-		spot.spot_angle = 28.0
-		spot.light_energy = 5.0
-		spot.light_color = Color(1.0, 0.94, 0.8)
-		spot.visible = false
-		car.add_child(spot)
-		beams.append(spot)
-		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
-		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
-	for side in [-0.715, 0.715]:
-		var p := particles(Color(0.85, 0.85, 0.85, 0.55), 0.9)
-		p.position = Vector3(side, 0.15, -1.2)
-		car.add_child(p)
-		smoke.append(p)
-	hood_smoke = particles(Color(0.18, 0.18, 0.18, 0.7), 0.8)
-	hood_smoke.position = Vector3(0, 1.0, 1.5)
-	car.add_child(hood_smoke)
-
-func lamp(pos: Vector3, color: Color) -> MeshInstance3D:
-	var m := MeshInstance3D.new()
-	var q := BoxMesh.new()
-	q.size = Vector3(0.18, 0.09, 0.03)
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = color
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	q.material = mat
-	m.mesh = q
-	m.position = pos
-	m.visible = false
-	car.add_child(m)
-	return m
-
-func particles(color: Color, size: float) -> CPUParticles3D:
-	var p := CPUParticles3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(size, size)
-	var mat := StandardMaterial3D.new()
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
-	mat.vertex_color_use_as_albedo = true
-	var grad := GradientTexture2D.new()
-	grad.fill = GradientTexture2D.FILL_RADIAL
-	grad.fill_from = Vector2(0.5, 0.5)
-	grad.fill_to = Vector2(0.5, 0.0)
-	grad.gradient = Gradient.new()
-	grad.gradient.set_color(0, Color.WHITE)
-	grad.gradient.set_color(1, Color(1, 1, 1, 0))
-	mat.albedo_texture = grad
-	q.material = mat
-	p.mesh = q
-	var ramp := Gradient.new()
-	ramp.set_color(0, color)
-	ramp.set_color(1, Color(color.r, color.g, color.b, 0))
-	p.color_ramp = ramp
-	p.amount = 24
-	p.lifetime = 0.9
-	p.local_coords = false
-	p.direction = Vector3.UP
-	p.spread = 35.0
-	p.gravity = Vector3(0, 0.6, 0)
-	p.initial_velocity_min = 0.3
-	p.initial_velocity_max = 1.0
-	p.emitting = false
-	return p
-
-func draw_dash():
-	var c := Vector2(70, 58) * K
-	var font := ThemeDB.fallback_font
-	var from := PI * 0.75
-	var full := PI * 1.5
-	var rev := clampf(float(vbody.get("motor_rpm")) / 7000.0, 0.0, 1.0)
-	var gear := int(vbody.get("current_gear"))
-	dash.draw_arc(c, 44 * K, from, from + full, 48, Color(1, 1, 1, 0.24), 6 * K, true)
-	dash.draw_arc(c, 44 * K, from, from + full * rev, 48, Color(1.0, 0.35, 0.37) if rev > 0.85 else Color.WHITE, 6 * K, true)
-	dash.draw_string(font, c + Vector2(-40 * K, 4 * K), str(int(absf(car_speed) * 3.6)), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(28 * K))
-	dash.draw_string(font, c + Vector2(-40 * K, 18 * K), "R" if gear == -1 else str(gear), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(13 * K))
-	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(50, 5) * K), Color(1, 1, 1, 0.24))
-	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(0.5 * health, 5) * K), Color(1.0, 0.35, 0.37) if health < 35.0 else Color(0.5, 0.94, 0.64))
-
-func car_ui(size: Vector2):
-	if pads.is_empty():
-		return
-	var on := drive == 2
-	for k in pads:
-		pads[k].visible = on
-		pads[k].modulate = Color(1.0, 0.85, 0.35) if (k == "lights" and lights_on) else Color.WHITE
-		pads[k].scale = Vector2.ONE * (1.18 if fingers.values().has(k) else 1.0)
-	dash.visible = on
-	var honk := on and pad("horn", KEY_H) > 0.0
-	if honk != horn.playing:
-		horn.playing = honk
-	if engine:
-		if on != engine.playing:
-			engine.playing = on
-		engine.pitch_scale = clampf(float(vbody.get("motor_rpm")) / 3000.0, 0.5, 2.6)
-	var braking := on and float(vbody.get("brake_input")) > 0.1
-	for m in tails:
-		m.visible = braking or lights_on
-	for b in beams:
-		b.visible = lights_on
-	hood_smoke.emitting = health < 35.0
-	var rear := ["WheelRearLeft", "WheelRearRight"]
-	for i in 2:
-		var w = vbody.get_node(rear[i])
-		var slip: Vector2 = w.get("slip_vector")
-		smoke[i].emitting = on and w.is_colliding() and absf(car_speed) > 2.0 and (absf(slip.x) > 0.5 or absf(slip.y) > 0.8)
-	if not on:
-		return
-	pads.left.position = Vector2(22 * K, size.y - (20 + 72) * K)
-	pads.right.position = Vector2((22 + 80) * K, size.y - (20 + 72) * K)
-	pads.gas.position = Vector2(size.x - (24 + 54) * K, size.y - (20 + 100) * K)
-	pads.brake.position = Vector2(size.x - (24 + 64 + 70) * K, size.y - (20 + 70) * K)
-	pads.hand.position = Vector2(size.x / 2.0 - 19 * K, size.y - (2 + 32) * K)
-	pads.lights.position = Vector2(size.x / 2.0 - 108 * K, size.y - (10 + 42) * K)
-	pads.horn.position = Vector2(size.x / 2.0 + 66 * K, size.y - (10 + 42) * K)
-	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
-	dash.position = Vector2(size.x / 2.0 - 70 * K, size.y - (8 + 104) * K)
-	dash.queue_redraw()
