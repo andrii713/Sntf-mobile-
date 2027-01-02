@@ -84,6 +84,7 @@ var puffs: Array = []
 var puff_n := 0
 var puff_wait := 0.0
 var drifting := 0.0
+var look_idle := 0.0
 var engine: AudioStreamPlayer
 var lights_on := false
 var health := 100.0
@@ -128,6 +129,10 @@ func cut_door(part: MeshInstance3D):
 		for i in range(0, ids.size(), 3):
 			var c: Vector3 = x * ((v[ids[i]] + v[ids[i + 1]] + v[ids[i + 2]]) / 3.0)
 			var into: bool = c.x > 0.6 and c.z > -0.45 and c.z < 0.66 and c.y > 0.38
+			for k in 3:
+				var q: Vector3 = x * v[ids[i + k]]
+				if q.x < 0.52 or q.z < -0.53 or q.z > 0.74 or q.y < 0.3:
+					into = false
 			for k in 3:
 				if into:
 					b.append(ids[i + k])
@@ -433,8 +438,15 @@ func car_step(delta):
 		last_v = now
 		grace -= delta
 		if grace <= 0.0 and vbody.get_contact_count() > 0 and bump > 2.6:
-			health = maxf(0.0, health - (bump - 2.6) * 7.0)
+			health = maxf(0.0, health - minf((bump - 2.6) * 1.5, 18.0))
+			grace = 0.8
 		vbody.set("max_torque", torque * (0.55 if health < 30.0 else 1.0))
+		var g := int(vbody.get("current_gear"))
+		var ratios = vbody.get("gear_ratios")
+		if gas > 0.0 and g >= 1 and g < ratios.size() and not vbody.get("is_shifting"):
+			var rpm: float = float(ratios[g - 1]) * float(vbody.get("final_drive")) * now.length() / 0.311 * 9.5493
+			if rpm > float(vbody.get("max_rpm")) * 0.86:
+				vbody.call("shift", 1)
 		car_age = 0.0
 		sync_car()
 		car_speed = vbody.linear_velocity.dot(car.transform.basis.z)
@@ -459,7 +471,8 @@ func car_step(delta):
 		seated_place()
 		t = dur * 0.99
 		body.position.y = -0.25
-		if look_id < 0 and abs(car_speed) > 1.0:
+		look_idle = look_idle + delta if look_id < 0 else 0.0
+		if look_id < 0 and (abs(car_speed) > 1.0 or look_idle > 1.5):
 			yaw = lerp_angle(yaw, car.rotation.y, 1.0 - exp(-3.0 * delta))
 	elif drive == 3:
 		body.position.y = -0.25 * (1.0 - smoothstep(0.1, 0.5, t / dur))
@@ -1364,6 +1377,33 @@ func make_car_ui():
 	dash.visible = false
 	dash.draw.connect(draw_dash)
 	layer.add_child(dash)
+	var tone := PackedByteArray()
+	tone.resize(22050)
+	for i in 22050:
+		var x := i / 22050.0
+		tone[i] = int((fmod(x * 415.0, 1.0) + fmod(x * 520.0, 1.0) - 1.0) * 55.0) & 255
+	var beep := AudioStreamWAV.new()
+	beep.format = AudioStreamWAV.FORMAT_8_BITS
+	beep.mix_rate = 22050
+	beep.data = tone
+	beep.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	beep.loop_end = 22049
+	horn = AudioStreamPlayer.new()
+	horn.stream = beep
+	add_child(horn)
+	for side in [-0.55, 0.55]:
+		var spot := SpotLight3D.new()
+		spot.position = Vector3(side, 0.7, 2.1)
+		spot.rotation = Vector3(-0.1, PI, 0)
+		spot.spot_range = 24.0
+		spot.spot_angle = 30.0
+		spot.light_energy = 6.0
+		spot.light_color = Color(1.0, 0.94, 0.8)
+		spot.visible = false
+		car.add_child(spot)
+		beams.append(spot)
+		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
+		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
 	var hum := PackedByteArray()
 	hum.resize(22050)
 	for i in 22050:
@@ -1428,13 +1468,21 @@ func car_ui(size: Vector2):
 		motor_snd.playing = on
 	motor_snd.pitch_scale = clampf(float(vbody.get("motor_rpm")) / 2800.0, 0.6, 2.8)
 	smoke_step(on)
+	var honk := on and pad("horn", KEY_H) > 0.0
+	if honk != horn.playing:
+		horn.playing = honk
+	var braking := on and float(vbody.get("brake_input")) > 0.1
+	for m in tails:
+		m.visible = braking or lights_on
+	for b in beams:
+		b.visible = lights_on
 	if not on:
 		return
 	pads.left.position = Vector2(22 * K, size.y - (20 + 72) * K)
 	pads.right.position = Vector2((22 + 80) * K, size.y - (20 + 72) * K)
 	pads.gas.position = Vector2(size.x - (24 + 54) * K, size.y - (20 + 100) * K)
 	pads.brake.position = Vector2(size.x - (24 + 64 + 70) * K, size.y - (20 + 70) * K)
-	pads.hand.position = Vector2(size.x / 2.0 - 19 * K, size.y - (2 + 32) * K)
+	pads.hand.position = Vector2(size.x - (24 + 64 + 70 + 52) * K, size.y - (20 + 50) * K)
 	pads.lights.position = Vector2(size.x / 2.0 - 108 * K, size.y - (10 + 42) * K)
 	pads.horn.position = Vector2(size.x / 2.0 + 66 * K, size.y - (10 + 42) * K)
 	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
@@ -1461,6 +1509,20 @@ func smoke_step(on: bool):
 		p.age += dt
 		p.node.visible = p.age < 0.8
 		if p.node.visible:
-			p.node.scale = Vector3.ONE * (0.6 + p.age * 2.2)
+			p.node.scale = Vector3.ONE * (0.3 + p.age * 1.1)
 			p.node.position.y += dt * 0.6
-			p.mat.albedo_color = Color(0.86, 0.86, 0.86, 0.5 * (1.0 - p.age / 0.8))
+			p.mat.albedo_color = Color(0.86, 0.86, 0.86, 0.25 * (1.0 - p.age / 0.8))
+
+func lamp(pos: Vector3, color: Color) -> MeshInstance3D:
+	var m := MeshInstance3D.new()
+	var q := BoxMesh.new()
+	q.size = Vector3(0.18, 0.09, 0.03)
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	q.material = mat
+	m.mesh = q
+	m.position = pos
+	m.visible = false
+	car.add_child(m)
+	return m
