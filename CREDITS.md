@@ -75,3 +75,4 @@ Driving_Loop, Universal Animation Library, Quaternius (CC0), https://quaternius.
 
 - Визг шин и звук мотора: Shift (MIT, Kakoii Hito), app/car/LICENSE-shift.txt
 - BMW E30: "Low Poly Car - BMW E30 1985 White" by ROH3D, CC BY 4.0, изменён (взята из демо Shift)
+- Значки приборки car-wrench и gas-station-outline: Material Design Icons (Pictogrammers), Apache 2.0

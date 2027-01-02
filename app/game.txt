@@ -89,14 +89,24 @@ var skid: AudioStreamPlayer
 var wheel_pos := 0.0
 var cam_near := 0.0
 var engine_on := false
+# поворотники: -1 левый, 1 правый, 2 аварийка, 0 выключено
+var sig := 0
+var sig_turned := false
+var blinks: Array = []
+var wrench_tex: ImageTexture
+var fuel_tex: ImageTexture
+var tick: AudioStreamPlayer
+var tick_on := false
 var other: Dictionary = {}
 # у каждой машины свои настройки; новую добавлять сюда же
 const CARS := {
 	"vaz2107": {"mass": 1100.0, "power": 0.72, "steer_angle": 0.46, "steer_speed": 1.4, "fast_speed": 32.0, "fast_steer": 0.3,
-		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0, "radius": 0.311},
+		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0, "radius": 0.311, "dial": 180, "step": 20},
 	"e30": {"mass": 1150.0, "power": 0.95, "steer_angle": 0.58, "steer_speed": 2.2, "fast_speed": 45.0, "fast_steer": 0.4,
-		"countersteer": 0.6, "brake": 0.9, "grip_hand": 0.75, "grip_slide": 0.86, "slide_speed": 12.0, "radius": 0.3},
+		"countersteer": 0.6, "brake": 0.9, "grip_hand": 0.75, "grip_slide": 0.86, "slide_speed": 12.0, "radius": 0.3, "dial": 240, "step": 30},
 }
+const WRENCH_ICON := "<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"mdi-car-wrench\" viewBox=\"0 0 24 24\"><path fill=\"#ffffff\" d=\"M20.96 16.45C20.97 16.3 21 16.15 21 16V16.5L20.96 16.45M11 16C11 16.71 11.15 17.39 11.42 18H6V19C6 19.55 5.55 20 5 20H4C3.45 20 3 19.55 3 19V11L5.08 5C5.28 4.42 5.84 4 6.5 4H17.5C18.16 4 18.72 4.42 18.92 5L21 11V16C21 13.24 18.76 11 16 11S11 13.24 11 16M8 13.5C8 12.67 7.33 12 6.5 12S5 12.67 5 13.5 5.67 15 6.5 15 8 14.33 8 13.5M19 10L17.5 5.5H6.5L5 10H19M22.87 21.19L18.76 17.08C19.17 16.04 18.94 14.82 18.08 13.97C17.18 13.06 15.83 12.88 14.74 13.38L16.68 15.32L15.33 16.68L13.34 14.73C12.8 15.82 13.05 17.17 13.93 18.08C14.79 18.94 16 19.16 17.05 18.76L21.16 22.86C21.34 23.05 21.61 23.05 21.79 22.86L22.83 21.83C23.05 21.65 23.05 21.33 22.87 21.19Z\" /></svg>"
+const FUEL_ICON := "<svg xmlns=\"http://www.w3.org/2000/svg\" id=\"mdi-gas-station-outline\" viewBox=\"0 0 24 24\"><path fill=\"#ffffff\" d=\"M19.77,7.23L19.78,7.22L16.06,3.5L15,4.56L17.11,6.67C16.17,7.03 15.5,7.93 15.5,9A2.5,2.5 0 0,0 18,11.5C18.36,11.5 18.69,11.42 19,11.29V18.5A1,1 0 0,1 18,19.5A1,1 0 0,1 17,18.5V14A2,2 0 0,0 15,12H14V5A2,2 0 0,0 12,3H6A2,2 0 0,0 4,5V21H14V13.5H15.5V18.5A2.5,2.5 0 0,0 18,21A2.5,2.5 0 0,0 20.5,18.5V9C20.5,8.31 20.22,7.68 19.77,7.23M12,13.5V19H6V12H12V13.5M12,10H6V5H12V10M18,10A1,1 0 0,1 17,9A1,1 0 0,1 18,8A1,1 0 0,1 19,9A1,1 0 0,1 18,10Z\" /></svg>"
 const KEY_ICON := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7.5\" cy=\"12\" r=\"4.5\"/><path d=\"M12 12h10M18 12v4M21.5 12v3\"/></svg>"
 var tune: Dictionary = CARS["vaz2107"]
 var engine: AudioStreamPlayer
@@ -281,7 +291,7 @@ func make_extra():
 
 # вторая машина: пока одна активная (car, vbody...), другая лежит в other
 func swap_car():
-	var was := {"car": car, "vbody": vbody, "door": door, "tune": tune, "health": health, "torque": torque, "beams": beams, "tails": tails, "car_age": car_age}
+	var was := {"car": car, "vbody": vbody, "door": door, "tune": tune, "health": health, "torque": torque, "beams": beams, "tails": tails, "car_age": car_age, "sig": sig, "blinks": blinks}
 	car = other.car
 	vbody = other.vbody
 	door = other.door
@@ -291,12 +301,14 @@ func swap_car():
 	beams = other.beams
 	tails = other.tails
 	car_age = other.car_age
+	sig = other.sig
+	blinks = other.blinks
 	other = was
 
 func make_e30():
 	if not files.has("car/e30.bin"):
 		return
-	other = {"car": Node3D.new(), "vbody": null, "door": Node3D.new(), "tune": CARS["e30"], "health": 100.0, "torque": 0.0, "beams": [], "tails": [], "car_age": 0.0}
+	other = {"car": Node3D.new(), "vbody": null, "door": Node3D.new(), "tune": CARS["e30"], "health": 100.0, "torque": 0.0, "beams": [], "tails": [], "car_age": 0.0, "sig": 0, "blinks": []}
 	swap_car()
 	var model := glb(files["car/e30.bin"])
 	car.add_child(model)
@@ -507,6 +519,8 @@ func enter_car():
 
 func exit_car():
 	drive = 3
+	if sig != 2:
+		sig = 0
 	engine_on = false
 	car_speed = 0.0
 	vbody.linear_velocity = Vector3.ZERO
@@ -1450,25 +1464,33 @@ func pad(id: String, key: int) -> float:
 # true — касание забрала кнопка машины; палец можно переводить между кнопками
 func car_touch(e, at: Vector2) -> bool:
 	var id := ""
+	var near := INF
 	for k in pads:
-		if pads[k].visible and Rect2(pads[k].position, pads[k].size).grow(8).has_point(at):
+		var r := Rect2(pads[k].position, pads[k].size)
+		if pads[k].visible and r.grow(8).has_point(at) and r.get_center().distance_to(at) < near:
+			near = r.get_center().distance_to(at)
 			id = k
 	if e is InputEventScreenDrag:
 		if not fingers.has(e.index):
 			return false
-		if id != "exit" and id != "lights" and id != "key":
+		if id in ["", "left", "right", "gas", "brake", "hand", "horn"]:
 			fingers[e.index] = id
 		return true
 	if not e.pressed:
 		return fingers.erase(e.index)
 	if id == "":
 		return false
-	if id == "exit":
+	if id == "exit" or id == "d_door":
 		exit_car()
-	elif id == "key":
+	elif id == "sig_l" or id == "sig_r" or id == "hazard":
+		var want := -1 if id == "sig_l" else (1 if id == "sig_r" else 2)
+		sig = 0 if sig == want else want
+		sig_turned = false
+		fingers[e.index] = ""
+	elif id == "key" or id == "d_engine":
 		engine_on = not engine_on
 		fingers[e.index] = ""
-	elif id == "lights":
+	elif id == "lights" or id == "d_lights":
 		lights_on = not lights_on
 		fingers[e.index] = ""
 	else:
@@ -1476,12 +1498,17 @@ func car_touch(e, at: Vector2) -> bool:
 	return true
 
 func make_car_ui():
-	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit", "key"]:
+	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit", "key", "sig_l", "sig_r", "hazard", "d_lights", "d_engine", "d_door"]:
 		var box := Vector2(70, 70)
+		# кнопки приборки нарисованы на самой приборке, здесь только место для пальца
+		var bare: bool = id.begins_with("sig_") or id.begins_with("d_") or id == "hazard" or id == "lights"
 		match id:
+			"left", "right": box = Vector2(88, 88)
+			"sig_l", "sig_r", "hazard", "lights": box = Vector2(29, 34)
+			"d_lights", "d_engine", "d_door": box = Vector2(18, 22)
 			"gas": box = Vector2(54, 100)
 			"hand": box = Vector2(44, 44)
-			"lights", "horn": box = Vector2(42, 42)
+			"horn": box = Vector2(42, 42)
 			"exit": box = Vector2(38, 38)
 			"key": box = Vector2(44, 44)
 		var bg := Panel.new()
@@ -1491,8 +1518,14 @@ func make_car_ui():
 		bg.add_theme_stylebox_override("panel", st)
 		bg.size = box * K
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		if bare:
+			bg.pivot_offset = bg.size / 2.0
+			bg.visible = false
+			layer.add_child(bg)
+			pads[id] = bg
+			continue
 		var img := Image.new()
-		img.load_svg_from_string(ICONS.get(id, KEY_ICON), 3.0)
+		img.load_svg_from_string(ICONS.get(id, KEY_ICON), 3.75 if id == "left" or id == "right" else 3.0)
 		var icon := TextureRect.new()
 		icon.texture = ImageTexture.create_from_image(img)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1506,8 +1539,26 @@ func make_car_ui():
 		bg.visible = false
 		layer.add_child(bg)
 		pads[id] = bg
+	for pair in [[WRENCH_ICON, "wrench"], [FUEL_ICON, "fuel"]]:
+		var pic := Image.new()
+		pic.load_svg_from_string(pair[0], 4.0)
+		if pair[1] == "wrench":
+			wrench_tex = ImageTexture.create_from_image(pic)
+		else:
+			fuel_tex = ImageTexture.create_from_image(pic)
+	var click := PackedByteArray()
+	click.resize(660)
+	for i in 660:
+		click[i] = int(sin(i * 0.9) * 70.0 * (1.0 - i / 660.0)) & 255
+	var tk := AudioStreamWAV.new()
+	tk.format = AudioStreamWAV.FORMAT_8_BITS
+	tk.mix_rate = 22050
+	tk.data = click
+	tick = AudioStreamPlayer.new()
+	tick.stream = tk
+	add_child(tick)
 	dash = Control.new()
-	dash.size = Vector2(140, 104) * K
+	dash.size = Vector2.ZERO
 	dash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	dash.visible = false
 	dash.draw.connect(draw_dash)
@@ -1571,19 +1622,116 @@ func make_car_ui():
 		puff.visible = false
 		add_child(puff)
 		puffs.append({"node": puff, "mat": mat, "age": 9.0})
+func hud(x: float, y: float, size: Vector2) -> Vector2:
+	var f := size.y / 1080.0
+	return Vector2(size.x / 2.0 + (x - 1170.0) * f, size.y + (y - 1080.0) * f)
+
+func say(at: Vector2, text: String, px: float, f: float, color := Color.WHITE):
+	var n := maxi(int(round(px * f * 1.08)), 6)
+	dash.draw_string(ThemeDB.fallback_font, at + Vector2(-100, n * 0.36), text, HORIZONTAL_ALIGNMENT_CENTER, 200, n, color)
+
 func draw_dash():
-	var c := Vector2(70, 58) * K
-	var font := ThemeDB.fallback_font
-	var from := PI * 0.75
-	var full := PI * 1.5
-	var rev := clampf(float(vbody.get("motor_rpm")) / 7000.0, 0.0, 1.0)
+	var size := logical_size()
+	var f := size.y / 1080.0
+	var white := Color(1, 1, 1, 0.96)
+	var soft := Color(1, 1, 1, 0.55)
+	var dim := Color(1, 1, 1, 0.38)
+	var green := Color(0.31, 0.9, 0.51)
+	var c := hud(1170, 1054, size)
+	var radius := 192.0 * f
+	var back := PackedVector2Array()
+	for i in 50:
+		var a := deg_to_rad(172.0 + i * 4.0)
+		back.append(c + Vector2(cos(a), sin(a)) * (radius + 6.0 * f))
+	dash.draw_colored_polygon(back, Color(0.19, 0.2, 0.24, 0.72))
+	dash.draw_arc(c, radius, deg_to_rad(175), deg_to_rad(365), 64, soft, maxf(3.0 * f, 1.2), true)
+	for i in 37:
+		var a := deg_to_rad(180.0 + i * 5.0)
+		var d := Vector2(cos(a), sin(a))
+		var big := i % 4 == 0
+		dash.draw_line(c + d * radius, c + d * (radius - (18.0 if big else 10.0) * f), white if big else soft, maxf((4.0 if big else 2.0) * f, 1.0), true)
+	var top: int = tune.dial
+	var step: int = tune.step
+	for i in range(top / step + 1):
+		var a := deg_to_rad(180.0 + 180.0 * i * step / top)
+		say(c + Vector2(cos(a), sin(a)) * (radius - 40.0 * f), str(i * step), 20, f)
+	var kmh := absf(car_speed) * 3.6
+	var at := PI + PI * clampf(kmh / top, 0.0, 1.0)
+	dash.draw_arc(c, radius + 2.0 * f, PI, at, 48, white, 7.0 * f, true)
+	var dir := Vector2(cos(at), sin(at))
+	dash.draw_line(c + dir * (radius - 20.0 * f), c + dir * (radius + 6.0 * f), white, 6.0 * f, true)
+	say(hud(1170, 962, size), str(int(kmh)), 60, f)
 	var gear := int(vbody.get("current_gear"))
-	dash.draw_arc(c, 44 * K, from, from + full, 48, Color(1, 1, 1, 0.24), 6 * K, true)
-	dash.draw_arc(c, 44 * K, from, from + full * rev, 48, Color(1.0, 0.35, 0.37) if rev > 0.85 else Color.WHITE, 6 * K, true)
-	dash.draw_string(font, c + Vector2(-40 * K, 4 * K), str(int(absf(car_speed) * 3.6)), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(28 * K))
-	dash.draw_string(font, c + Vector2(-40 * K, 18 * K), "R" if gear == -1 else str(gear), HORIZONTAL_ALIGNMENT_CENTER, 80 * K, int(13 * K))
-	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(50, 5) * K), Color(1, 1, 1, 0.24))
-	dash.draw_rect(Rect2(c + Vector2(-25, 30) * K, Vector2(0.5 * health, 5) * K), Color(1.0, 0.35, 0.37) if health < 35.0 else Color(0.5, 0.94, 0.64))
+	say(hud(1170, 995, size), "км/ч · " + ("R" if gear == -1 else str(gear)), 17, f, soft)
+	# значки внизу круга: фары, двигатель, дверь
+	draw_beam(hud(1118, 1034, size), f, white if lights_on else dim)
+	var engine := PackedVector2Array()
+	for p in [Vector2(-19, -2), Vector2(-14, -2), Vector2(-9, -8), Vector2(9, -8), Vector2(9, -3), Vector2(18, -3), Vector2(18, 12), Vector2(-3, 12), Vector2(-9, 7), Vector2(-19, 7)]:
+		engine.append(hud(1170, 1034, size) + p * f)
+	dash.draw_colored_polygon(engine, green if engine_on else dim)
+	var door_ := PackedVector2Array()
+	for p in [Vector2(-12, 12), Vector2(-12, -4), Vector2(-1, -14), Vector2(12, -14), Vector2(12, 12)]:
+		door_.append(hud(1215, 1034, size) + p * f)
+	dash.draw_colored_polygon(door_, white)
+	dash.draw_line(hud(1216, 1036, size), hud(1224, 1036, size), Color(0.2, 0.21, 0.25), maxf(3.0 * f, 1.0))
+	# поворотники, аварийка, фары
+	var lit := blink_on()
+	for s_ in [-1, 1]:
+		var p := hud(862 if s_ < 0 else 1491, 978, size)
+		var arrow := PackedVector2Array()
+		for q in [Vector2(21, 0), Vector2(1, -18), Vector2(1, -8), Vector2(-20, -8), Vector2(-20, 8), Vector2(1, 8), Vector2(1, 18)]:
+			arrow.append(p + Vector2(q.x * s_, q.y) * f)
+		dash.draw_colored_polygon(arrow, green if lit and (sig == s_ or sig == 2) else white)
+	var h := hud(940, 978, size)
+	var tri := PackedVector2Array([h + Vector2(0, -17) * f, h + Vector2(18, 14) * f, h + Vector2(-18, 14) * f])
+	dash.draw_colored_polygon(tri, Color(1.0, 0.3, 0.3) if lit and sig == 2 else white)
+	dash.draw_line(h + Vector2(0, -5) * f, h + Vector2(0, 6) * f, Color(0.25, 0.27, 0.3), maxf(4.0 * f, 1.0))
+	draw_beam(hud(1401, 978, size), f, Color(0.45, 0.75, 1.0) if lights_on else white)
+	# состояние машины и бак
+	var good := int(ceil(health / 100.0 * 9.0))
+	var bad := green if health >= 35.0 else Color(1.0, 0.35, 0.37)
+	for i in 9:
+		draw_tick(hud(830 + i * 10.2, 1046, size), f, bad if 8 - i < good else Color(0.19, 0.2, 0.24, 0.55))
+		# заправок пока нет, поэтому бак всегда полный
+		draw_tick(hud(1408 + i * 10.2, 1046, size), f, Color(1.0, 0.77, 0.2))
+	var w := 34.0 * f
+	dash.draw_texture_rect(wrench_tex, Rect2(hud(950, 1047, size) - Vector2(w, w) / 2.0, Vector2(w, w)), false)
+	dash.draw_texture_rect(fuel_tex, Rect2(hud(1390, 1046, size) - Vector2(w, w) / 2.0, Vector2(w, w)), false)
+
+func draw_tick(p: Vector2, f: float, color: Color):
+	dash.draw_colored_polygon(PackedVector2Array([p + Vector2(3, -9) * f, p + Vector2(11, -9) * f, p + Vector2(7, 9) * f, p + Vector2(-1, 9) * f]), color)
+
+func draw_beam(p: Vector2, f: float, color: Color):
+	var half := PackedVector2Array()
+	for i in 13:
+		var a := deg_to_rad(-90.0 + i * 15.0)
+		half.append(p + Vector2(2.0 + cos(a) * 12.0, sin(a) * 12.0) * f)
+	dash.draw_colored_polygon(half, color)
+	for y in [-8.0, 0.0, 8.0]:
+		dash.draw_line(p + Vector2(-19, y) * f, p + Vector2(-5, y) * f, color, maxf(3.5 * f, 1.0), true)
+
+func blink_on() -> bool:
+	return (Time.get_ticks_msec() / 400) % 2 == 0
+
+func blink_step(on: bool):
+	# после поворота рычаг возвращается сам, как в настоящей машине
+	if on and (sig == -1 or sig == 1):
+		if wheel_pos * sig > 0.6:
+			sig_turned = true
+		elif sig_turned and absf(wheel_pos) < 0.1:
+			sig = 0
+			sig_turned = false
+	var lit := blink_on()
+	for m in blinks:
+		m.visible = lit and (sig == 2 or sig == int(m.get_meta("side")))
+	# аварийка мигает и на той машине, из которой вышли
+	for m in other.get("blinks", []):
+		m.visible = lit and other.sig == 2
+	var now := on and sig != 0 and lit
+	if now != tick_on:
+		tick_on = now
+		if now:
+			tick.play()
 
 func car_ui(size: Vector2):
 	if pads.is_empty():
@@ -1591,9 +1739,10 @@ func car_ui(size: Vector2):
 	var on := drive == 2
 	for k in pads:
 		pads[k].visible = on
-		pads[k].modulate = Color(1.0, 0.85, 0.35) if (k == "lights" and lights_on) else Color.WHITE
+		pads[k].modulate = Color.WHITE
 		pads[k].scale = Vector2.ONE * (1.18 if fingers.values().has(k) else 1.0)
 	dash.visible = on
+	blink_step(on)
 	var run: bool = on and engine_on and motor_snd.stream.data.size() > 0
 	if run != motor_snd.playing:
 		motor_snd.playing = run
@@ -1609,17 +1758,19 @@ func car_ui(size: Vector2):
 		b.visible = lights_on
 	if not on:
 		return
-	pads.left.position = Vector2(22 * K, size.y - (20 + 72) * K)
-	pads.right.position = Vector2((22 + 80) * K, size.y - (20 + 72) * K)
+	pads.left.position = Vector2(12 * K, size.y - (12 + 88) * K)
+	pads.right.position = Vector2((12 + 88 + 18) * K, size.y - (12 + 88) * K)
 	pads.gas.position = Vector2(size.x - (24 + 54) * K, size.y - (20 + 100) * K)
 	pads.brake.position = Vector2(size.x - (24 + 64 + 70) * K, size.y - (20 + 70) * K)
 	pads.hand.position = Vector2(size.x - (24 + 64 + 70 + 52) * K, size.y - (20 + 50) * K)
-	pads.lights.position = Vector2(size.x / 2.0 - 108 * K, size.y - (10 + 42) * K)
-	pads.horn.position = Vector2(size.x / 2.0 + 66 * K, size.y - (10 + 42) * K)
+	for spot in [["sig_l", 862, 978], ["hazard", 940, 978], ["lights", 1401, 978], ["sig_r", 1491, 978],
+			["d_lights", 1121, 1034], ["d_engine", 1170, 1034], ["d_door", 1215, 1034]]:
+		pads[spot[0]].position = hud(spot[1], spot[2], size) - pads[spot[0]].size / 2.0
+	pads.horn.position = Vector2(size.x - (22 + 43) * K, 334.0)
 	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
 	pads.key.position = Vector2(size.x - (22 + 44) * K, 262.0)
 	pads.key.modulate = Color(0.5, 1.0, 0.6) if engine_on else Color(1.0, 0.5, 0.5)
-	dash.position = Vector2(size.x / 2.0 - 70 * K, size.y - (8 + 104) * K)
+	dash.position = Vector2.ZERO
 	dash.queue_redraw()
 
 # дым из-под задних колёс: несколько мягких облачков по кругу
@@ -1683,3 +1834,9 @@ func make_lamps():
 		beams.append(spot)
 		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
 		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
+	# перед машины +Z, левый борт +X
+	for x in [0.74, -0.74]:
+		for z in [2.08, -2.08]:
+			var m := lamp(Vector3(x, 0.69, z), Color(1.0, 0.6, 0.05))
+			m.set_meta("side", -1 if x > 0 else 1)
+			blinks.append(m)
