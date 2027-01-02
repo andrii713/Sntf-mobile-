@@ -788,7 +788,7 @@ func _ready():
 	# движения, которые лежат только внутри приложения
 	if FileAccess.file_exists("res://mixamo.json"):
 		data.anims.merge(JSON.parse_string(FileAccess.get_file_as_string("res://mixamo.json")), true)
-	# бег и прыжки из Universal Animation Library (Quaternius)
+	# бег из Universal Animation Library, прыжки из Mixamo
 	if files.has("jump.json"):
 		data.anims.merge(JSON.parse_string(FileAccess.get_file_as_string(files["jump.json"])), true)
 	start = Vector3(data.start[0], 0.1, data.start[2])
