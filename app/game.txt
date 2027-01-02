@@ -79,6 +79,11 @@ var pads := {}
 var fingers := {}
 var dash: Control
 var horn: AudioStreamPlayer
+var motor_snd: AudioStreamPlayer
+var puffs: Array = []
+var puff_n := 0
+var puff_wait := 0.0
+var drifting := 0.0
 var engine: AudioStreamPlayer
 var lights_on := false
 var health := 100.0
@@ -218,6 +223,12 @@ func make_extra():
 	for p in ["front_tire_radius", "rear_tire_radius"]:
 		vbody.set(p, 0.311)
 	vbody.set("vehicle_mass", 1100.0)
+	vbody.set("front_torque_split", 0.0)
+	vbody.set("variable_torque_split", false)
+	vbody.set("traction_control_max_slip", -1.0)
+	vbody.set("enable_stability", false)
+	vbody.set("countersteer_assist", 0.8)
+	vbody.set("max_steering_angle", 0.72)
 	vbody.contact_monitor = true
 	vbody.max_contacts_reported = 4
 	torque = float(vbody.get("max_torque"))
@@ -408,6 +419,14 @@ func car_step(delta):
 		var hb := pad("hand", KEY_SPACE)
 		vbody.set("handbrake_input", hb)
 		vbody.set("clutch_input", hb)
+		var slide := hb > 0.0 or (absf(turn) > 0.0 and gas > 0.0 and absf(car_speed) > 8.0)
+		drifting = move_toward(drifting, 1.0 if slide else 0.0, delta * (4.0 if slide else 1.5))
+		for n_ in ["WheelRearLeft", "WheelRearRight"]:
+			var w = vbody.get_node(n_)
+			var ground: String = w.get("surface_type")
+			var cofs: Dictionary = w.get("coefficient_of_friction")
+			if cofs.has(ground):
+				w.set("current_cof", float(cofs[ground]) * lerpf(1.0, 0.78, drifting))
 		# урон только от настоящего удара кузовом, не при посадке и не от неровностей
 		var now := vbody.linear_velocity
 		var bump := Vector2(now.x - last_v.x, now.z - last_v.z).length()
@@ -1345,6 +1364,43 @@ func make_car_ui():
 	dash.visible = false
 	dash.draw.connect(draw_dash)
 	layer.add_child(dash)
+	var hum := PackedByteArray()
+	hum.resize(22050)
+	for i in 22050:
+		var x := i / 22050.0 * TAU
+		var val := sin(x * 55.0) * 0.5 + sin(x * 110.0) * 0.3 + sin(x * 165.0) * 0.15 + sin(x * 27.0) * 0.2
+		hum[i] = int(val * 90.0) & 255
+	var loop := AudioStreamWAV.new()
+	loop.format = AudioStreamWAV.FORMAT_8_BITS
+	loop.mix_rate = 22050
+	loop.data = hum
+	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	loop.loop_end = 22049
+	motor_snd = AudioStreamPlayer.new()
+	motor_snd.stream = loop
+	motor_snd.volume_db = -6
+	add_child(motor_snd)
+	var soft := GradientTexture2D.new()
+	soft.fill = GradientTexture2D.FILL_RADIAL
+	soft.fill_from = Vector2(0.5, 0.5)
+	soft.fill_to = Vector2(0.5, 0.0)
+	soft.gradient = Gradient.new()
+	soft.gradient.set_color(0, Color.WHITE)
+	soft.gradient.set_color(1, Color(1, 1, 1, 0))
+	for i in 28:
+		var quad := QuadMesh.new()
+		var mat := StandardMaterial3D.new()
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		mat.billboard_keep_scale = true
+		mat.albedo_texture = soft
+		quad.material = mat
+		var puff := MeshInstance3D.new()
+		puff.mesh = quad
+		puff.visible = false
+		add_child(puff)
+		puffs.append({"node": puff, "mat": mat, "age": 9.0})
 func draw_dash():
 	var c := Vector2(70, 58) * K
 	var font := ThemeDB.fallback_font
@@ -1368,6 +1424,10 @@ func car_ui(size: Vector2):
 		pads[k].modulate = Color(1.0, 0.85, 0.35) if (k == "lights" and lights_on) else Color.WHITE
 		pads[k].scale = Vector2.ONE * (1.18 if fingers.values().has(k) else 1.0)
 	dash.visible = on
+	if on != motor_snd.playing:
+		motor_snd.playing = on
+	motor_snd.pitch_scale = clampf(float(vbody.get("motor_rpm")) / 2800.0, 0.6, 2.8)
+	smoke_step(on)
 	if not on:
 		return
 	pads.left.position = Vector2(22 * K, size.y - (20 + 72) * K)
@@ -1380,3 +1440,27 @@ func car_ui(size: Vector2):
 	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
 	dash.position = Vector2(size.x / 2.0 - 70 * K, size.y - (8 + 104) * K)
 	dash.queue_redraw()
+
+# дым из-под задних колёс: несколько мягких облачков по кругу
+func smoke_step(on: bool):
+	var dt := get_process_delta_time()
+	puff_wait -= dt
+	var side := absf(vbody.linear_velocity.dot(vbody.global_transform.basis.x))
+	var hard := on and (drifting > 0.5 and absf(car_speed) > 4.0 or side > 2.5)
+	if hard and puff_wait <= 0.0:
+		puff_wait = 0.05
+		for n_ in ["WheelRearLeft", "WheelRearRight"]:
+			var w = vbody.get_node(n_)
+			if not w.is_colliding():
+				continue
+			var p: Dictionary = puffs[puff_n]
+			puff_n = (puff_n + 1) % puffs.size()
+			p.age = 0.0
+			p.node.global_position = w.get_collision_point() + Vector3(0, 0.25, 0)
+	for p in puffs:
+		p.age += dt
+		p.node.visible = p.age < 0.8
+		if p.node.visible:
+			p.node.scale = Vector3.ONE * (0.6 + p.age * 2.2)
+			p.node.position.y += dt * 0.6
+			p.mat.albedo_color = Color(0.86, 0.86, 0.86, 0.5 * (1.0 - p.age / 0.8))
