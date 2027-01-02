@@ -804,7 +804,8 @@ func _ready():
 	var f := FileAccess.open("user://save.json", FileAccess.READ)
 	if f:
 		var s = JSON.parse_string(f.get_as_text())
-		if s and s.has("p"):
+		# tp=1: один раз вернуть в начальную точку, дальше место снова запоминается
+		if s and s.has("p") and int(s.get("tp", 0)) == 1:
 			hero.position = Vector3(s.p[0], s.p[1] + 0.1, s.p[2])
 			yaw = s.yaw
 	body.rotation.y = yaw
@@ -1384,7 +1385,7 @@ func _physics_process(delta):
 		save_t = 0.0
 		var f := FileAccess.open("user://save.json", FileAccess.WRITE)
 		if f:
-			f.store_string(JSON.stringify({"p": [hero.position.x, hero.position.y, hero.position.z], "yaw": yaw}))
+			f.store_string(JSON.stringify({"p": [hero.position.x, hero.position.y, hero.position.z], "yaw": yaw, "tp": 1}))
 
 func _process(delta):
 	pose(delta)
