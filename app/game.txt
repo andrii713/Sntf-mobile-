@@ -745,6 +745,10 @@ func load_chunk(key: String) -> bool:
 		mi.material_override = mat
 		holder.add_child(mi)
 	src.free()
+	# куски лежат поверх общей земли на той же высоте и мелькают: разводим на миллиметры
+	if key != "base":
+		var k := key.split("_")
+		holder.position.y = 0.002 * (1 + posmod(int(k[0]), 2) + 2 * posmod(int(k[1]), 2))
 	add_child(holder)
 	loaded[key] = holder
 	return true
