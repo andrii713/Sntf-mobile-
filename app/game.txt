@@ -305,6 +305,8 @@ func make_e30():
 	var w: MeshInstance3D = model.find_child("Wheel", true, false)
 	w.get_parent().remove_child(w)
 	for part in model.find_children("*", "MeshInstance3D", true, false):
+		# перед модели смотрит в +Z, в файле кузов был развёрнут
+		part.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * part.transform
 		cut_door(part)
 	vbody = load("res://addons/gevp/scenes/arcade_car.tscn").instantiate()
 	vbody.get_node("body").visible = false
@@ -322,7 +324,8 @@ func make_e30():
 		var tire := MeshInstance3D.new()
 		tire.mesh = w.mesh
 		tire.material_override = w.material_override
-		tire.transform = w.transform
+		# диск наружу
+		tire.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * w.transform
 		if spot[1] < 0:
 			tire.transform = Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO) * tire.transform
 		holder.add_child(tire)
