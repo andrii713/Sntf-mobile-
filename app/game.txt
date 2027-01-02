@@ -88,11 +88,13 @@ var look_idle := 0.0
 var skid: AudioStreamPlayer
 var wheel_pos := 0.0
 var cam_near := 0.0
+var engine_on := false
 # у каждой машины свои настройки; новую добавлять сюда же
 const CARS := {
 	"vaz2107": {"mass": 1100.0, "power": 0.72, "steer_angle": 0.46, "steer_speed": 1.4, "fast_speed": 32.0, "fast_steer": 0.3,
 		"countersteer": 0.4, "brake": 0.75, "grip_hand": 0.8, "grip_slide": 0.94, "slide_speed": 19.0},
 }
+const KEY_ICON := "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"7.5\" cy=\"12\" r=\"4.5\"/><path d=\"M12 12h10M18 12v4M21.5 12v3\"/></svg>"
 var tune: Dictionary = CARS["vaz2107"]
 var engine: AudioStreamPlayer
 var lights_on := false
@@ -283,6 +285,9 @@ func car_idle(delta):
 	vbody.set("steering_input", 0.0)
 	vbody.set("brake_input", 0.6)
 	vbody.set("handbrake_input", 1.0)
+	if car_age > 1.5 and Vector2(vbody.linear_velocity.x, vbody.linear_velocity.z).length() < 1.0:
+		vbody.linear_velocity = Vector3(0, vbody.linear_velocity.y, 0)
+		vbody.angular_velocity = Vector3.ZERO
 	# замораживаем только далеко от героя, где город под машиной может выгрузиться
 	var far := hero.position.distance_to(vbody.global_position) > 45.0
 	if vbody.freeze != far:
@@ -400,6 +405,7 @@ func seated_place():
 
 func enter_car():
 	drive = 1
+	engine_on = false
 	fingers.clear()
 	grace = 1.5
 	last_v = Vector3.ZERO
@@ -418,6 +424,7 @@ func enter_car():
 
 func exit_car():
 	drive = 3
+	engine_on = false
 	car_speed = 0.0
 	vbody.linear_velocity = Vector3.ZERO
 	vbody.angular_velocity = Vector3.ZERO
@@ -444,8 +451,8 @@ func car_step(delta):
 		var reverse: bool = vbody.get("current_gear") == -1
 		var go := maxf(gas, 0.0)
 		var back := maxf(-gas, 0.0)
-		vbody.set("throttle_input", back if reverse else go)
-		vbody.set("brake_input", (go if reverse else back) * float(tune.brake))
+		vbody.set("throttle_input", (back if reverse else go) if engine_on else 0.0)
+		vbody.set("brake_input", (go if reverse else back) * (1.0 if absf(car_speed) < 1.5 else float(tune.brake)))
 		# руль крутится не мгновенно, а на скорости поворачивает меньше
 		wheel_pos = move_toward(wheel_pos, turn, delta * (float(tune.steer_speed) if turn != 0.0 else 4.0))
 		vbody.set("steering_input", -wheel_pos * clampf(1.0 - absf(car_speed) / float(tune.fast_speed), float(tune.fast_steer), 1.0))
@@ -1358,7 +1365,7 @@ func car_touch(e, at: Vector2) -> bool:
 	if e is InputEventScreenDrag:
 		if not fingers.has(e.index):
 			return false
-		if id != "exit" and id != "lights":
+		if id != "exit" and id != "lights" and id != "key":
 			fingers[e.index] = id
 		return true
 	if not e.pressed:
@@ -1367,6 +1374,9 @@ func car_touch(e, at: Vector2) -> bool:
 		return false
 	if id == "exit":
 		exit_car()
+	elif id == "key":
+		engine_on = not engine_on
+		fingers[e.index] = ""
 	elif id == "lights":
 		lights_on = not lights_on
 		fingers[e.index] = ""
@@ -1375,22 +1385,23 @@ func car_touch(e, at: Vector2) -> bool:
 	return true
 
 func make_car_ui():
-	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit"]:
+	for id in ["left", "right", "gas", "brake", "hand", "lights", "horn", "exit", "key"]:
 		var box := Vector2(70, 70)
 		match id:
 			"gas": box = Vector2(54, 100)
 			"hand": box = Vector2(44, 44)
 			"lights", "horn": box = Vector2(42, 42)
 			"exit": box = Vector2(38, 38)
+			"key": box = Vector2(44, 44)
 		var bg := Panel.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" or id == "hand" else Color(0, 0, 0, 0)
+		st.bg_color = Color(0.17, 0.18, 0.2, 0.55) if id == "exit" or id == "hand" or id == "key" else Color(0, 0, 0, 0)
 		st.set_corner_radius_all(int(box.x * K / 2.0))
 		bg.add_theme_stylebox_override("panel", st)
 		bg.size = box * K
 		bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var img := Image.new()
-		img.load_svg_from_string(ICONS[id], 3.0)
+		img.load_svg_from_string(ICONS.get(id, KEY_ICON), 3.0)
 		var icon := TextureRect.new()
 		icon.texture = ImageTexture.create_from_image(img)
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -1449,18 +1460,13 @@ func make_car_ui():
 		beams.append(spot)
 		beams.append(lamp(Vector3(side, 0.66, 2.08), Color(1.0, 0.96, 0.85)))
 		tails.append(lamp(Vector3(side, 0.72, -2.08), Color(1.0, 0.05, 0.03)))
-	var hum := PackedByteArray()
-	hum.resize(22050)
-	for i in 22050:
-		var x := i / 22050.0 * TAU
-		var val := sin(x * 55.0) * 0.5 + sin(x * 110.0) * 0.3 + sin(x * 165.0) * 0.15 + sin(x * 27.0) * 0.2
-		hum[i] = int(val * 90.0) & 255
 	var loop := AudioStreamWAV.new()
-	loop.format = AudioStreamWAV.FORMAT_8_BITS
-	loop.mix_rate = 22050
-	loop.data = hum
+	loop.format = AudioStreamWAV.FORMAT_16_BITS
+	loop.mix_rate = 44100
+	if files.has("car/motor.bin"):
+		loop.data = FileAccess.get_file_as_bytes(files["car/motor.bin"])
 	loop.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	loop.loop_end = 22049
+	loop.loop_end = maxi(loop.data.size() / 2 - 1, 0)
 	motor_snd = AudioStreamPlayer.new()
 	motor_snd.stream = loop
 	motor_snd.volume_db = -6
@@ -1509,8 +1515,9 @@ func car_ui(size: Vector2):
 		pads[k].modulate = Color(1.0, 0.85, 0.35) if (k == "lights" and lights_on) else Color.WHITE
 		pads[k].scale = Vector2.ONE * (1.18 if fingers.values().has(k) else 1.0)
 	dash.visible = on
-	if on != motor_snd.playing:
-		motor_snd.playing = on
+	var run: bool = on and engine_on and motor_snd.stream.data.size() > 0
+	if run != motor_snd.playing:
+		motor_snd.playing = run
 	motor_snd.pitch_scale = clampf(float(vbody.get("motor_rpm")) / 2800.0, 0.6, 2.8)
 	smoke_step(on)
 	var honk := on and pad("horn", KEY_H) > 0.0
@@ -1531,6 +1538,8 @@ func car_ui(size: Vector2):
 	pads.lights.position = Vector2(size.x / 2.0 - 108 * K, size.y - (10 + 42) * K)
 	pads.horn.position = Vector2(size.x / 2.0 + 66 * K, size.y - (10 + 42) * K)
 	pads.exit.position = Vector2(size.x - (22 + 38) * K, 190.0)
+	pads.key.position = Vector2(size.x - (22 + 44) * K, 262.0)
+	pads.key.modulate = Color(0.5, 1.0, 0.6) if engine_on else Color(1.0, 0.5, 0.5)
 	dash.position = Vector2(size.x / 2.0 - 70 * K, size.y - (8 + 104) * K)
 	dash.queue_redraw()
 
@@ -1541,8 +1550,14 @@ func smoke_step(on: bool):
 	var side := absf(vbody.linear_velocity.dot(vbody.global_transform.basis.x))
 	var hard := on and (drifting > 0.5 and absf(car_speed) > 4.0 or side > 2.5)
 	var squeal: bool = hard and skid.stream.data.size() > 0 and vbody.get_node("WheelRearLeft").is_colliding()
-	if squeal != skid.playing:
-		skid.playing = squeal
+	var loud := move_toward(db_to_linear(skid.volume_db) if skid.playing else 0.0, 0.3 if squeal else 0.0, dt * 1.2)
+	if loud > 0.001:
+		skid.volume_db = linear_to_db(loud)
+		skid.pitch_scale = lerpf(0.9, 1.1, clampf(side / 8.0, 0.0, 1.0))
+		if not skid.playing:
+			skid.play()
+	elif skid.playing:
+		skid.stop()
 	if hard and puff_wait <= 0.0:
 		puff_wait = 0.05
 		for n_ in ["WheelRearLeft", "WheelRearRight"]:
